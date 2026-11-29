@@ -339,7 +339,7 @@ fun RotationCard(services: Services, modifier: Modifier = Modifier, glass: Boole
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text("See your rotation ›", color = Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Spotifried ›", color = Palette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                    "Utako ›", color = Palette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onSpotifried),
                 )
             }
