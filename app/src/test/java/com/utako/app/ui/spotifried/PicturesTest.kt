@@ -130,11 +130,11 @@ class PicturesTest {
         b.recycle()
     }
 
-    @Test fun drawCardStillMatchesBeforeRefactor() {
+    @Test fun drawCardMatchesUtakoWatermarkBaseline() {
         val b = drawCard(ApplicationProvider.getApplicationContext(), "Paper Lanterns", "Hollow Birds", null, listOf(null), false, true, CardBackground.BLACK, null, Color(0xFFFF7A3D))
-        // the hash recorded from drawCard before its watermark was moved into drawWatermark
+        // Pixel baseline updated for the intentional watermark rename from Spotifry to Utako.
         val band = IntArray(1080 * 160).also { b.getPixels(it, 0, 1080, 0, 0, 1080, 160) }
-        assertEquals(-609345572, band.contentHashCode())
+        assertEquals(1988257031, band.contentHashCode())
     }
 
     @Test fun topSongWaitsForTheCover() {
