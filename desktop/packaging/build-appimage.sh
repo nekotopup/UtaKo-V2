@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds desktop/build/appimage/Spotifry-<version>-x86_64.AppImage from the app folder Gradle makes.
+# Builds desktop/build/appimage/Utako-<version>-x86_64.AppImage from the app folder Gradle makes.
 # Needs a JDK with jpackage (21 or newer), curl, strip (binutils) and zip. The listener also needs mpv installed.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -9,7 +9,7 @@ cd "$root"
 version="$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts)"
 ./gradlew :desktop:createReleaseDistributable
 
-app="desktop/build/compose/binaries/main-release/app/spotifry"
+app="desktop/build/compose/binaries/main-release/app/utako"
 out="desktop/build/appimage"
 dir="$out/AppDir"
 rm -rf "$dir"; mkdir -p "$dir/usr"
@@ -22,24 +22,24 @@ for j in "$dir"/usr/lib/app/sqlite-bundled-jvm-*.jar; do zip -qd "$j" 'natives/l
 cat > "$dir/AppRun" <<'RUN'
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
-exec "$here/usr/bin/spotifry" "$@"
+exec "$here/usr/bin/utako" "$@"
 RUN
 chmod +x "$dir/AppRun"
 
-cat > "$dir/spotifry.desktop" <<'DESKTOP'
+cat > "$dir/utako.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=Spotifry
+Name=Utako
 Comment=Music from YouTube, with no ads and no skip limit
-Exec=spotifry
-Icon=spotifry
+Exec=utako
+Icon=utako
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 # the window's class, so a dock or taskbar can match the open window to this entry and its icon
-StartupWMClass=com-spotifry-desktop-MainKt
+StartupWMClass=com-utako-desktop-MainKt
 DESKTOP
-cp "$here/spotifry.png" "$dir/spotifry.png"
-cp "$here/spotifry.png" "$dir/.DirIcon"
+cp "$here/utako.png" "$dir/utako.png"
+cp "$here/utako.png" "$dir/.DirIcon"
 
 tool="$out/appimagetool-x86_64.AppImage"
 if [ ! -x "$tool" ]; then
@@ -48,5 +48,5 @@ if [ ! -x "$tool" ]; then
 fi
 # --appimage-extract-and-run: works without FUSE
 # zstd at its strongest with 1 MB blocks packs about 4 MB tighter than the default
-ARCH=x86_64 "$tool" --appimage-extract-and-run --mksquashfs-opt -b --mksquashfs-opt 1M --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 "$dir" "$out/Spotifry-$version-x86_64.AppImage"
-echo "Built $out/Spotifry-$version-x86_64.AppImage"
+ARCH=x86_64 "$tool" --appimage-extract-and-run --mksquashfs-opt -b --mksquashfs-opt 1M --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 "$dir" "$out/Utako-$version-x86_64.AppImage"
+echo "Built $out/Utako-$version-x86_64.AppImage"

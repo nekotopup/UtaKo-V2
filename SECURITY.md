@@ -10,6 +10,6 @@ You can expect an answer within a few days. A fix ships in the next release, and
 
 Only the latest release gets fixes.
 
-## What Spotifry stores
+## What Utako stores
 
-Spotifry has no accounts and no server of its own. Your lists, history and settings stay on your device.
+Utako has no accounts and no server of its own. Your lists, history and settings stay on your device.

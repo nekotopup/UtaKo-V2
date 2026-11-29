@@ -1,6 +1,6 @@
 name: windows
 
-# Builds Spotifry for desktop on a Windows machine GitHub lends for a few minutes, runs the tests there, starts the
+# Builds Utako for desktop on a Windows machine GitHub lends for a few minutes, runs the tests there, starts the
 # packaged app and takes a picture of it. The installer and the pictures are kept under "Artifacts" on the run's page.
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
       - name: Start the packaged app and take a picture
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Recurse desktop/build/compose/binaries/main/app -Filter spotifry.exe | Select-Object -First 1
+          $exe = Get-ChildItem -Recurse desktop/build/compose/binaries/main/app -Filter utako.exe | Select-Object -First 1
           Write-Host "starting $($exe.FullName)"
           $app = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 30
@@ -67,7 +67,7 @@ jobs:
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($screen.Left, $screen.Top, 0, 0, $bmp.Size)
           $bmp.Save("$env:GITHUB_WORKSPACE\app-started.png")
           $mpv = Get-Process mpv -ErrorAction SilentlyContinue
-          Get-Process | Where-Object { $_.ProcessName -match "spotifry|mpv" } | Format-Table Id, ProcessName, StartTime
+          Get-Process | Where-Object { $_.ProcessName -match "utako|mpv" } | Format-Table Id, ProcessName, StartTime
           if ($app.HasExited) { throw "the app closed by itself" }
           if (-not $mpv) { throw "mpv did not start: the app has no player" }
           Stop-Process -Id $app.Id -Force
@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          for f in desktop/build/compose/binaries/main/msi/*.msi; do cp "$f" "out/Spotifry-$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)-windows-x64.msi"; done
+          for f in desktop/build/compose/binaries/main/msi/*.msi; do cp "$f" "out/Utako-$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)-windows-x64.msi"; done
           ls -la out
 
       - uses: actions/upload-artifact@v4

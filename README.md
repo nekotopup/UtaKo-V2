@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/banner.jpg" alt="Spotifry: Ads are for someone else. Music for your ears. An ad-free music player for Android, Linux and Windows" width="100%">
+<img src=".github/assets/banner.jpg" alt="Utako: Ads are for someone else. Music for your ears. An ad-free music player for Android, Linux and Windows" width="100%">
 
 [![Download the latest release](https://img.shields.io/badge/download-latest-FF8A3D?style=for-the-badge&labelColor=2B1408)](../../releases/latest)
 [![Android 7 or newer, Linux, Windows](https://img.shields.io/badge/Android%207%2B%20%C2%B7%20Linux%20%C2%B7%20Windows-FF8A3D?style=for-the-badge&labelColor=2B1408)](#download)
@@ -11,9 +11,9 @@
 </div>
 
 > [!IMPORTANT]
-> Spotifry is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn or Monochrome. Songs come from YouTube through [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), fetched by your phone or computer itself. Two optional switches in Settings add other sources: 320 kbps reads JioSaavn's website and Lossless reads Monochrome's server, for songs they also have. There is no Spotifry server in between.
+> Utako is not affiliated with or endorsed by YouTube, Google, Spotify, JioSaavn or Monochrome. Songs come from YouTube through [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), fetched by your phone or computer itself. Two optional switches in Settings add other sources: 320 kbps reads JioSaavn's website and Lossless reads Monochrome's server, for songs they also have. There is no Utako server in between.
 
-<p align="center"><img src=".github/assets/desktop-home.jpg" alt="Spotifry on Linux: the Home page with your rotation, recently played songs and the player bar" width="100%"></p>
+<p align="center"><img src=".github/assets/desktop-home.jpg" alt="Utako on Linux: the Home page with your rotation, recently played songs and the player bar" width="100%"></p>
 
 ---
 
@@ -53,7 +53,7 @@
 
 ### Android
 
-1. On your phone, open [Releases](../../releases) and download the newest `spotifry-x.y.z.apk`.
+1. On your phone, open [Releases](../../releases) and download the newest `utako-x.y.z.apk`.
 2. Open the file. Android asks whether your browser or file manager may install apps. Allow it once.
 3. After that the app tells you when an update is out and installs it. Your songs and playlists stay.
 
@@ -61,26 +61,26 @@ Needs Android 7 or newer.
 
 ### Linux and Windows
 
-On [Releases](../../releases), pick the newest one named **Spotifry desktop**.
+On [Releases](../../releases), pick the newest one named **Utako desktop**.
 
-- **Linux:** download `Spotifry-x.y.z-x86_64.AppImage`, make it executable (`chmod +x`) and open it. It needs `mpv` and `ffmpeg` installed.
+- **Linux:** download `Utako-x.y.z-x86_64.AppImage`, make it executable (`chmod +x`) and open it. It needs `mpv` and `ffmpeg` installed.
 - **Windows:** download the `.msi` and run it. I don't have a Windows PC myself; each version is built and started on a Windows machine on GitHub with all tests passing.
 
 The desktop app looks like the phone app. It has Your rotation, lyrics and the sound settings, restores a phone backup, and updates itself from Settings.
 
 > [!NOTE]
-> YouTube changes its site from time to time. When that breaks search or playback, it stays broken until NewPipe Extractor is fixed and a new Spotifry release comes out.
+> YouTube changes its site from time to time. When that breaks search or playback, it stays broken until NewPipe Extractor is fixed and a new Utako release comes out.
 
 ---
 
 <h2 align="center"><a id="disclaimer"></a>Disclaimer</h2>
 
-- **Free and non-commercial.** Spotifry is open-source software for personal use and learning. It makes no money: no ads, no paid features, no subscriptions, no donation requests in the app.
+- **Free and non-commercial.** Utako is open-source software for personal use and learning. It makes no money: no ads, no paid features, no subscriptions, no donation requests in the app.
 - **A client, not a service.** It shows content that YouTube and YouTube Music already make public, much like a web browser does. With the 320 kbps or Lossless switch on, it also reads JioSaavn's or Monochrome's public servers. Everything runs on your device, and the app collects no account or personal data.
-- **No hosting.** Spotifry does not host, upload or share any music or video. Songs stream from YouTube's servers (or JioSaavn's or Monochrome's, if you turn those switches on) and belong to their copyright owners. Songs you save, and songs kept for quick replay, stay on your own device.
-- **Support the artists.** If you can, subscribe to [YouTube Music Premium](https://www.youtube.com/musicpremium) or [Spotify Premium](https://www.spotify.com/premium/), buy their music or go to their shows. Spotifry is a hobby project and doesn't replace any of that.
+- **No hosting.** Utako does not host, upload or share any music or video. Songs stream from YouTube's servers (or JioSaavn's or Monochrome's, if you turn those switches on) and belong to their copyright owners. Songs you save, and songs kept for quick replay, stay on your own device.
+- **Support the artists.** If you can, subscribe to [YouTube Music Premium](https://www.youtube.com/musicpremium) or [Spotify Premium](https://www.spotify.com/premium/), buy their music or go to their shows. Utako is a hobby project and doesn't replace any of that.
 - **No affiliation.** Not affiliated with, funded, authorized or endorsed by YouTube, Google LLC, Spotify AB, Apple, JioSaavn, Monochrome, BetterLyrics, SimpMusic, Deezer, NetEase, LRCLIB, SponsorBlock, or any of their affiliates. All trademarks belong to their owners.
-- **As is.** Spotifry comes without warranty of any kind, as the [GPL-3.0 license](LICENSE) says. You are responsible for how you use it, for following the terms of the services it connects to, and for the laws of your country.
+- **As is.** Utako comes without warranty of any kind, as the [GPL-3.0 license](LICENSE) says. You are responsible for how you use it, for following the terms of the services it connects to, and for the laws of your country.
 
 ---
 
@@ -100,10 +100,10 @@ Without a release key, the build is signed with your debug key. The release key 
 - [BetterLyrics](https://github.com/better-lyrics/better-lyrics) for word-timed lyrics
 - [LRCLIB](https://lrclib.net) for lyrics
 - [SimpMusic Lyrics](https://lyrics.simpmusic.org) by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic)
-- [Deezer](https://www.deezer.com) and [NetEase Cloud Music](https://music.163.com) for word-timed lyrics, only when you leave their switches on: Spotifry reads their public pages unofficially and is not affiliated with them
+- [Deezer](https://www.deezer.com) and [NetEase Cloud Music](https://music.163.com) for word-timed lyrics, only when you leave their switches on: Utako reads their public pages unofficially and is not affiliated with them
 - [SponsorBlock](https://sponsor.ajay.app) for the parts of music videos that aren't music
-- [JioSaavn](https://www.jiosaavn.com), only if you turn on the 320 kbps switch: Spotifry reads its public website, unofficially, and is not affiliated with it
-- [Monochrome](https://monochrome.st), only if you turn on the Lossless switch: Spotifry reads its track server, unofficially, and is not affiliated with it
+- [JioSaavn](https://www.jiosaavn.com), only if you turn on the 320 kbps switch: Utako reads its public website, unofficially, and is not affiliated with it
+- [Monochrome](https://monochrome.st), only if you turn on the Lossless switch: Utako reads its track server, unofficially, and is not affiliated with it
 - [MusicBrainz](https://musicbrainz.org) for song years
 - [Haze](https://github.com/chrisbanes/haze) for the glass effect
 - [Mochy Music](https://github.com/realidkroo/Mochy-Music) (GPL-3.0), which the equalizer page and filters and the beat analysis were adapted from (see `licenses/`)
@@ -113,4 +113,4 @@ Without a release key, the build is signed with your debug key. The release key 
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). Spotifry is GPL-3.0 because NewPipe Extractor, which it uses, is GPL-3.0.
+GPL-3.0, see [LICENSE](LICENSE). Utako is GPL-3.0 because NewPipe Extractor, which it uses, is GPL-3.0.

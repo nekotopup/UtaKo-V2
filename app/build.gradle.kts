@@ -14,10 +14,10 @@ val keyProps = Properties().apply {
 }
 
 android {
-    namespace = "com.spotifry.music"
+    namespace = "com.utako.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.spotifry.music"
+        applicationId = "com.utako.app"
         minSdk = 24
         targetSdk = 36
         versionCode = 33

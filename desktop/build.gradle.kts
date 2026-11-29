@@ -32,7 +32,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.spotifry.desktop.MainKt"
+        mainClass = "com.utako.desktop.MainKt"
         // the release build drops library code the app never uses (about 20 MB less); to turn it off: isEnabled.set(false)
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -40,7 +40,7 @@ compose.desktop {
         }
         nativeDistributions {
             // an app folder with its own Java inside; packaging/build-appimage.sh turns it into one AppImage file
-            packageName = "spotifry"
+            packageName = "utako"
             // the Windows installer and the macOS disk image; Linux is packed by packaging/build-appimage.sh from createDistributable
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg)
             packageVersion = "1.4.1"
@@ -49,17 +49,17 @@ compose.desktop {
             // files that travel inside the installed app: mpv, ffmpeg and ffprobe, put in app-resources/windows (and app-resources/macos)
             // by the build recipe (.github/workflows/windows.yml and macos.yml) before packaging; nothing in the repo
             appResourcesRootDir.set(project.layout.projectDirectory.dir("app-resources"))
-            linux { iconFile.set(project.file("packaging/spotifry.png")); appCategory = "AudioVideo" }
+            linux { iconFile.set(project.file("packaging/utako.png")); appCategory = "AudioVideo" }
             windows {
-                iconFile.set(project.file("packaging/spotifry.ico"))
-                menuGroup = "Spotifry"; shortcut = true; perUserInstall = true; dirChooser = true
+                iconFile.set(project.file("packaging/utako.ico"))
+                menuGroup = "Utako"; shortcut = true; perUserInstall = true; dirChooser = true
                 upgradeUuid = "6e0f4f0e-3f0c-4a54-9a8b-7a1f2c5d9b31"
             }
             // no Apple developer account: the app is signed only by itself, so the first start needs "Open Anyway" in Privacy & Security
             macOS {
-                iconFile.set(project.file("packaging/spotifry.icns"))
-                packageName = "Spotifry"; dockName = "Spotifry"
-                bundleID = "com.spotifry.desktop"
+                iconFile.set(project.file("packaging/utako.icns"))
+                packageName = "Utako"; dockName = "Utako"
+                bundleID = "com.utako.desktop"
                 appCategory = "public.app-category.music"
                 minimumSystemVersion = "12.0"
             }
