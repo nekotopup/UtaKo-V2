@@ -2,8 +2,8 @@ name: android
 
 # Checks every pull request and every push to main on a Linux machine GitHub lends for a few minutes: runs the phone
 # and shared tests (the desktop app has its own runs on Windows and Mac), lint for calls older Android versions don't
-# have, and builds a debug APK. The APK and the reports are kept under "Artifacts" on the run's page, so a change can
-# be tried on a phone without building it.
+# have, and builds a debug APK. Main builds also produce a signed release APK using repository secrets.
+# APKs and reports are kept under "Artifacts" on the run's page.
 on:
   pull_request:
   push:
@@ -65,6 +65,59 @@ jobs:
           name: utako-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
+
+      - name: Restore release signing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
+          umask 077
+          mkdir -p "$HOME/keys"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/keys/utako-release.p12"
+          printf 'storeFile=%s\nstoreType=PKCS12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$HOME/keys/utako-release.p12" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" \
+            > "$HOME/keys/utako-keystore.properties"
+
+      - name: Signed release APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: ./gradlew :app:assembleRelease -PrequireReleaseSigning=true
+
+      - name: Verify release signature
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -n "$apksigner"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$apksigner" verify --verbose --print-certs "$apk"
+          "$JAVA_HOME/bin/keytool" -exportcert -alias "$ANDROID_KEY_ALIAS" -keystore "$HOME/keys/utako-release.p12" \
+            -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/utako-signing.der"
+          expected=$(sha256sum "$RUNNER_TEMP/utako-signing.der" | cut -d ' ' -f 1)
+          actual=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$actual" = "$expected"
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: utako-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove release signing files
+        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: rm -f "$HOME/keys/utako-release.p12" "$HOME/keys/utako-keystore.properties" "$RUNNER_TEMP/utako-signing.der"
 
       - uses: actions/upload-artifact@v4
         if: always()

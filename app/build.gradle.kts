@@ -8,9 +8,17 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// release key lives outside the project (~/keys); without it, release builds fall back to the debug key
+// Release keys stay outside the project; keep supporting existing local key files.
 val keyProps = Properties().apply {
-    file(System.getProperty("user.home") + "/keys/spotifry-keystore.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+    listOf("utako-keystore.properties", "spotifry-keystore.properties")
+        .map { file(System.getProperty("user.home") + "/keys/$it") }
+        .firstOrNull { it.isFile }?.reader()?.use { load(it) }
+}
+if (providers.gradleProperty("requireReleaseSigning").orNull == "true") {
+    require(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keyProps.getProperty(it).isNullOrBlank() }) {
+        "Release signing credentials are required; refusing to use the debug key."
+    }
+    require(file(keyProps.getProperty("storeFile")).isFile) { "Release keystore does not exist." }
 }
 
 android {
@@ -31,6 +39,7 @@ android {
     signingConfigs {
         if (keyProps.isNotEmpty()) create("release") {
             storeFile = file(keyProps.getProperty("storeFile"))
+            storeType = keyProps.getProperty("storeType", "JKS")
             storePassword = keyProps.getProperty("storePassword")
             keyAlias = keyProps.getProperty("keyAlias")
             keyPassword = keyProps.getProperty("keyPassword")

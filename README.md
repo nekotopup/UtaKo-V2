@@ -91,7 +91,9 @@ The desktop app looks like the phone app. It has Your rotation, lyrics and the s
 ./gradlew :desktop:run                 # desktop app (needs mpv)
 ```
 
-Without a release key, the build is signed with your debug key. The release key is read from `~/keys/spotifry-keystore.properties` and never goes into this repository.
+Local builds without a release key fall back to your debug key. Release credentials are read from `~/keys/utako-keystore.properties` (or the legacy `~/keys/spotifry-keystore.properties`) and never go into this repository. The properties are `storeFile`, `storeType` (`PKCS12` or `JKS`, default `JKS`), `storePassword`, `keyAlias`, and `keyPassword`.
+
+On `main`, the Android workflow also builds a signed release APK, verifies its certificate against the keystore, and uploads `utako-release-apk`. It requires repository Actions secrets `ANDROID_KEYSTORE_BASE64` (Base64-encoded PKCS12 file), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Signing is skipped for pull requests. CI passes `-PrequireReleaseSigning=true`, so missing credentials fail instead of silently producing a debug-signed release. Back up the keystore and credentials outside Git: future APK updates need the same signing key.
 
 ## Credits
 
