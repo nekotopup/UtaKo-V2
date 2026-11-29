@@ -31,7 +31,7 @@ fun FirstLaunch(services: Services, flow: BackupFlow, onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 120.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (step == 0) {
-            androidx.compose.foundation.Image(androidx.compose.ui.graphics.vector.rememberVectorPainter(Logo.image), null, Modifier.size(84.dp))
+            androidx.compose.foundation.Image(Logo.painter(), null, Modifier.size(84.dp))
             Text("Welcome to\nUtako.", fontFamily = Heading, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-1).sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 26.dp))
             Text("Music from YouTube, with no ads and no skip limit.", color = Palette.ink2, fontSize = 17.sp, modifier = Modifier.padding(top = 18.dp))
             Box(Modifier.padding(top = 30.dp).width(420.dp).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Palette.ink.copy(alpha = 0.06f)).border(1.dp, Palette.ink.copy(alpha = 0.14f), RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {

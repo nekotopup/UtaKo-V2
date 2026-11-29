@@ -222,11 +222,11 @@ private fun ApplicationScope.MainWindow(services: Services, restarting: Boolean,
     val keepInTray by services.library.keepInTray.collectAsState()
     val trayOk = remember { androidx.compose.ui.window.isTraySupported } && keepInTray
     var shown by remember { mutableStateOf(true) }
-    val icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Logo.image)
+    val icon = Logo.painter()
     if (trayOk && !restarting) {
         val st by services.player.state.collectAsState()
         Tray(
-            androidx.compose.ui.graphics.vector.rememberVectorPainter(if (Platform.isLinux) Logo.tray else Logo.image), tooltip = "Utako", onAction = { shown = true; services.raise() },
+            Logo.painter(), tooltip = "Utako", onAction = { shown = true; services.raise() },
             menu = {
                 Item("Open Utako", onClick = { shown = true; services.raise() })
                 Item(if (st.wantsPlay) "Pause" else "Play", onClick = { services.player.toggle() })

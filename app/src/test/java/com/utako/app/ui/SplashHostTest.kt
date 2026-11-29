@@ -84,7 +84,7 @@ class SplashHostTest {
         assertEquals(4, played?.size)
     }
 
-    /** Draws every phase of the flight on both pages, so the drawing itself runs, and checks the welcome page's places are heard. */
+    /** Draws the new bitmap through its hold and fade on both pages. */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun bothPagesDrawThroughTheWholeFlight() {
         var welcome by androidx.compose.runtime.mutableStateOf(false)
@@ -109,8 +109,8 @@ class SplashHostTest {
                 val v = view!!
                 val shot = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
                 compose.runOnUiThread { v.draw(android.graphics.Canvas(shot)) }
-                // the logo is drawn where the system splash had it: a white bar crosses the centre
-                if (t == 100L) assertEquals(android.graphics.Color.WHITE, shot.getPixel(v.width / 2, v.height / 2))
+                // The centre of the new U logo is its dark brown background, not the old white bar.
+                if (t == 100L) assertEquals(android.graphics.Color.rgb(43, 26, 15), shot.getPixel(v.width / 2, v.height / 2))
             }
         }
         assertTrue(SplashTargets.rects.keys.toString(), SplashTargets.rects.keys.containsAll(listOf("welcome", "fresh", "record")))

@@ -257,7 +257,7 @@ class SnapshotTest {
     /** Draws the logo as a 512 pixel picture for the AppImage; it lands in packaging/ when this test runs. */
     @Test fun logoPicture() {
         val scene = ImageComposeScene(512, 512, Density(1f)) {
-            androidx.compose.foundation.Image(androidx.compose.ui.graphics.vector.rememberVectorPainter(Logo.image), null, androidx.compose.ui.Modifier.fillMaxSize())
+            androidx.compose.foundation.Image(Logo.painter(), null, androidx.compose.ui.Modifier.fillMaxSize())
         }
         val png = scene.render(0).encodeToData(EncodedImageFormat.PNG)!!.bytes
         File("packaging").apply { mkdirs() }.resolve("utako.png").writeBytes(png)
