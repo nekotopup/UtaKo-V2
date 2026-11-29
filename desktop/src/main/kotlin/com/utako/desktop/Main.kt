@@ -150,7 +150,7 @@ fun productionServices(): Services {
     }
     // a song already looked up keeps its old source; forget the links so the next play asks again
     scope.launch { kotlinx.coroutines.flow.combine(settings.jioSaavn, settings.monochrome, ::Pair).drop(1).collect { resolver.clear() } }
-    val brainz = com.utako.app.data.spotifried.MusicBrainz(client, userAgent = "Utako/$APP_VERSION (https://github.com/Alnyz/spotifry)")
+    val brainz = com.utako.app.data.spotifried.MusicBrainz(client, userAgent = "Utako/$APP_VERSION (https://github.com/nekotopup/Utako-App)")
     lateinit var services: Services
     services = Services(scope, source, library, player, player::setVolume, lyrics = library.lyrics::get, close = { services.mpris?.close(); player.close(); replay.close(); library.db.close() }, sleep = SleepTimer(scope, player), replay = replay, listening = player::listening,
         lookUpYears = { lookUpSongYears(library, scope, brainz) }, notice = player.notice, output = output, sound = player.sound, betterComing = better.coming)
