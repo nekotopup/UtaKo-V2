@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -119,6 +121,8 @@ class LoadingShapesTest {
                 )
             }
         }
+        // Keep the first row in view even on small test screens with the playlist actions above it.
+        compose.onNode(hasScrollAction()).performScrollToIndex(1)
         val shape = compose.onAllNodesWithTag("loading_row").onFirst().getUnclippedBoundsInRoot()
         songs = listOf(testSong.toEntity(), com.utako.app.data.source.Song("b", "Other", "X", 100, null).toEntity())
         compose.waitForIdle()
