@@ -228,7 +228,7 @@ class Updates(
     }
 
     companion object {
-        private const val RELEASES = "https://api.github.com/repos/nekotopup/UtaKo-V2/releases"
+        private const val RELEASES = "https://api.github.com/repos/nekotopup/utako-downloads/releases"
         const val LOG = "change_log"
         const val LAST_CHECK = UPDATE_LAST_CHECK
         const val LATER = UPDATE_LATER
