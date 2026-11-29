@@ -36,6 +36,14 @@ class SoundPathTest {
         assertEquals("Sound tuning", soundPathGroups(opus, PathSettings(tuning = true), speakers)[1].rows.last().title)
     }
 
+    @Test fun decoderPaddingDoesNotProveSourceDepth() {
+        val padded = opus.copy(codec = "flac", decoded = AudioFormat(44_100, "s32", 2))
+        fun file(m: MpvSound) = soundPathGroups(m, PathSettings(), speakers)[0].rows[1].detail
+        assertEquals("44.1 kHz · Stereo · Lossless", file(padded))
+        assertEquals("44.1 kHz · Stereo · Lossless", file(padded.copy(sourceBits = 16)))
+        assertEquals("44.1 kHz · Stereo · Hi-Res Lossless", file(padded.copy(sourceBits = 24)))
+    }
+
     @Test fun theRowsShowOnlyWhatIsKnownAndOnlyWhatIsOn() {
         val g = soundPathGroups(opus, PathSettings(eqOn = true, eqName = "Bass boost", soundSet = Settings.SPEAKER), speakers)
         assertEquals(listOf("Input", "Utako", "Sound server", "Output"), g.map { it.name })

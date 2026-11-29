@@ -17,9 +17,11 @@ class QualityTest {
     @Test fun losslessIsHiResOnlyAboveCdRates() {
         assertEquals("Lossless", qualityLabel("flac", 900_000.0, 44_100))
         assertEquals("Hi-Res Lossless", qualityLabel("flac", 2_000_000.0, 96_000))
-        // 24-bit at 44.1 kHz, which mpv decodes to s32: Hi-Res, as the phone says
-        assertEquals("Hi-Res Lossless", qualityLabel("flac", 1_600_000.0, 44_100, "s32"))
-        assertEquals("Lossless", qualityLabel("flac", 900_000.0, 44_100, "s16"))
+        // Only original source precision proves depth, not an s32 decoder container.
+        assertEquals("Hi-Res Lossless", qualityLabel("flac", 1_600_000.0, 44_100, 24))
+        assertEquals("Lossless", qualityLabel("flac", 900_000.0, 44_100, 16))
+        assertEquals("Lossless", qualityLabel("alac", 4_000_000.0, 48_000))
+        assertEquals("Hi-Res Lossless", qualityLabel("flac", 9_000_000.0, 384_000, 32))
     }
     @Test fun unknownIsNull() { assertNull(qualityLabel(null, null, null)); assertNull(qualityLabel("pcm_s16le", 1.0, 44_100)) }
 }

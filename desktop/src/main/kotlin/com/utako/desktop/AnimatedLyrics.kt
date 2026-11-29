@@ -273,10 +273,19 @@ internal fun AnimatedLyrics(services: Services, lyrics: Lyrics.Timed, shiftMs: I
     }
     val ink = Palette.ink
     val style = TextStyle(fontFamily = Display, fontSize = if (big) 32.sp else 22.sp, lineHeight = if (big) 40.sp else 29.sp)
-    LazyColumn(
+    ScrollPane(
+        androidx.compose.foundation.rememberScrollbarAdapter(list),
         Modifier.fillMaxSize().onSizeChanged { height = it.height }.pointerInput(Unit) {
-            awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Scroll || e.type == PointerEventType.Press) lastTouch = System.nanoTime() } }
+            // Observe the scrollbar too, before it consumes a press, so dragging suspends auto-follow.
+            awaitPointerEventScope { while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (e.type == PointerEventType.Scroll || e.type == PointerEventType.Press || e.type == PointerEventType.Release || e.changes.any { it.pressed }) lastTouch = System.nanoTime()
+            } }
         },
+        bottomInset = bottomPad,
+    ) { scrollModifier ->
+    LazyColumn(
+        scrollModifier.fillMaxSize(),
         state = list,
         contentPadding = PaddingValues(top = with(density) { (height * restAt).toDp() }, bottom = bottomPad.coerceAtLeast(with(density) { (height * .7f).toDp() })),
         verticalArrangement = Arrangement.spacedBy(if (big) 18.dp else 10.dp),
@@ -284,5 +293,6 @@ internal fun AnimatedLyrics(services: Services, lyrics: Lyrics.Timed, shiftMs: I
         itemsIndexed(lines) { i, line ->
             LyricRow(i, line, focus, smooth, bus, style, ink, { manual }) { manual = false; services.player.seekTo((line.atMs - shiftMs).coerceAtLeast(0)) }
         }
+    }
     }
 }

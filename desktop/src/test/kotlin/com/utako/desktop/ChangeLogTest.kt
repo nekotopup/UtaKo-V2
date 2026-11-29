@@ -10,7 +10,7 @@ class ChangeLogTest {
 
     @Test fun onlyDesktopReleasesAreListedInOrder() {
         val json = "[" + listOf(
-            release("desktop-v0.9.0", "New settings"), release("v0.16.1", "phone"), release("desktop-v0.8.0", "Update inside the app", "2026-11-10T00:00:00Z"),
+            release("desktop-v0.9.0", "New settings"), release("v0.16.1", "phone", extra = ""","assets":[{"name":"utako.apk"}]"""), release("desktop-v0.8.0", "Update inside the app", "2026-11-10T00:00:00Z"),
             release("desktop-v0.7.0", "draft", extra = ""","draft":true"""), release("desktop-v0.6.0", "beta", extra = ""","prerelease":true"""),
         ).joinToString(",") + "]"
         val log = parseDesktopLog(json)
@@ -24,6 +24,25 @@ class ChangeLogTest {
             release("v1.0.0", "both", extra = ""","assets":[{"name":"utako-1.0.0.apk"},{"name":"Utako-1.0.0-x86_64.AppImage"}]"""),
         ).joinToString(",") + "]"
         assertEquals(listOf("1.0.0"), parseDesktopLog(json).map { it.version })
+    }
+
+    @Test fun notesAppearBeforePackagesAreUploaded() {
+        val json = "[" + listOf(
+            release("1.4.3", "**New theme**", extra = ""","assets":[]"""),
+            release("v1.4.2", "Previous notes"),
+            release("v1.4.4", "draft", extra = ""","draft":true"""),
+            release("v1.4.5-beta", "beta", extra = ""","prerelease":true"""),
+            release("", "untagged"),
+            release("android-v1.4.3", "phone only"),
+        ).joinToString(",") + "]"
+        val log = parseDesktopLog(json)
+        assertEquals(listOf("1.4.3", "1.4.2"), log.map { it.version })
+        assertEquals("New theme", log.first().notes)
+    }
+
+    @Test fun macDiskImagesCountAsDesktopPackages() {
+        val json = "[" + release("v1.4.3", "Mac", extra = ""","assets":[{"name":"Utako.dmg"}]""") + "]"
+        assertEquals(listOf("1.4.3"), parseDesktopLog(json).map { it.version })
     }
 
     @Test fun notesLoseTheirMarkdown() {

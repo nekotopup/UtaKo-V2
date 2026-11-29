@@ -37,6 +37,44 @@ class MonochromeTest {
 
     private fun source(server: MockWebServer, now: () -> Long = { 1_000L }) = MonochromeSource(OkHttpClient(), server.url("/").toString().trimEnd('/'), now)
 
+    private fun header(rate: Int, bits: Int) = ByteArray(42).apply {
+        "fLaC".toByteArray().copyInto(this)
+        this[4] = 0x80.toByte(); this[7] = 34
+        this[18] = (rate ushr 12).toByte(); this[19] = (rate ushr 4).toByte()
+        this[20] = ((rate and 15) shl 4 or (1 shl 1) or ((bits - 1) ushr 4)).toByte()
+        this[21] = ((bits - 1) shl 4).toByte()
+    }
+
+    @Test fun sourcePrecisionIsReadWithoutFidelityCapsOrBitrateGuessing() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        try {
+            for ((rate, bits) in listOf(44_100 to 16, 44_100 to 24, 192_000 to 24, 384_000 to 32)) {
+                server.enqueue(MockResponse().setBody(answer(track("9", "Creep", 238640))))
+                server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-41/300000000")
+                    .setBody(Buffer().write(header(rate, bits))))
+                val found = source(server).find(creep)!!
+                assertEquals(rate, found.sampleRateHz)
+                assertEquals(bits, found.bitsPerSample)
+                assertTrue(found.bitrateKbps > 512)
+                server.takeRequest()
+                assertEquals("bytes=0-41", server.takeRequest().getHeader("Range"))
+            }
+        } finally { server.shutdown() }
+    }
+
+    @Test fun missingOrMalformedPrecisionStaysUnknown() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        try {
+            for (bytes in listOf("fLaC".toByteArray(), header(0, 24), header(44_100, 16).apply { this[7] = 33 })) {
+                server.enqueue(MockResponse().setBody(answer(track("9", "Creep", 238640))))
+                server.enqueue(MockResponse().setResponseCode(206).setBody(Buffer().write(bytes)))
+                val found = source(server).find(creep)!!
+                assertNull(found.sampleRateHz)
+                assertNull(found.bitsPerSample)
+            }
+        } finally { server.shutdown() }
+    }
+
     @Test fun readsTheSearchAnswer() {
         val r = parseMonochromeResults(answer(track("1", "Creep", 238640), track("2", "Creep - Acoustic", 258640, playable = false))).first()
         assertEquals(listOf("1", "Creep", 238640L, true), listOf(r.id, r.title, r.durationMs, r.playable))
@@ -137,6 +175,13 @@ class ChoosingLosslessTest {
 
     @Test fun losslessComesFirst() = runBlocking {
         assertEquals(flac, ChoosingSource(yt, { aac }, { true }, { flac }, { true }).resolve(song, false, true, null))
+    }
+    @Test fun sourcePrecisionSurvivesSelection() = runBlocking {
+        val original = flac.copy(bitrateKbps = 9_000, sampleRateHz = 384_000, bitsPerSample = 32)
+        val chosen = ChoosingSource(yt, { aac }, { true }, { original }, { true }).resolve(song, false, true, null)
+        assertEquals(original, chosen)
+        assertEquals(384_000, chosen.sampleRateHz)
+        assertEquals(32, chosen.bitsPerSample)
     }
     @Test fun aMissFallsToSaavnThenYoutube() = runBlocking {
         assertEquals(aac, ChoosingSource(yt, { aac }, { true }, { null }, { true }).resolve(song, false, true, null))

@@ -210,8 +210,14 @@ private object LoggedErrors : androidx.compose.ui.window.WindowExceptionHandlerF
 
 @androidx.compose.runtime.Composable
 private fun ApplicationScope.StartFailedWindow(error: Throwable?) {
-    Window(onCloseRequest = ::exitApplication, title = "Utako", state = rememberWindowState(size = DpSize(720.dp, 480.dp))) {
-        UtakoTheme { StartFailed(error) }
+    val state = rememberWindowState(size = DpSize(720.dp, 480.dp))
+    Window(onCloseRequest = ::exitApplication, title = "Utako", state = state, undecorated = true) {
+        UtakoTheme {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Palette.bg)) {
+                WindowChrome(state, ::exitApplication)
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { StartFailed(error) }
+            }
+        }
     }
 }
 
@@ -238,8 +244,9 @@ private fun ApplicationScope.MainWindow(services: Services, restarting: Boolean,
     }
     val windowState = rememberWindowState(size = DpSize(1280.dp, 800.dp))
     val before = remember { arrayOf(androidx.compose.ui.window.WindowPlacement.Floating) }
+    val closeWindow: () -> Unit = { if (trayOk) shown = false else { services.close(); exitApplication() } }
     Window(
-        visible = shown, onCloseRequest = { if (trayOk) shown = false else { services.close(); exitApplication() } }, title = "Utako", icon = icon,
+        visible = shown, onCloseRequest = closeWindow, title = "Utako", icon = icon, undecorated = true,
         state = windowState, onPreviewKeyEvent = { fullScreenKey(it, windowState, before) },
     ) {
         LaunchedEffect(services) {
@@ -247,18 +254,13 @@ private fun ApplicationScope.MainWindow(services: Services, restarting: Boolean,
             services.quit = { services.close(); exitApplication() }
         }
         window.minimumSize = java.awt.Dimension(900, 600)
-        // on a Mac the app is drawn under the title bar, with only the three round buttons left on top of it, so the bar is
-        // as dark as the app and not the system's white; room is kept for the buttons, except in full screen
-        if (Platform.isMac) remember(window) {
-            window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
-            window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
-            window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
-        }
-        val mac = Platform.isMac && windowState.placement != androidx.compose.ui.window.WindowPlacement.Fullscreen
         if (!restarting) ApplyTheme(services)
         UtakoTheme {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Palette.bg).padding(top = if (mac) 28.dp else 0.dp)) {
-                if (!restarting) App(services, restart = restart)
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Palette.bg)) {
+                WindowChrome(windowState, closeWindow)
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    if (!restarting) App(services, restart = restart)
+                }
             }
         }
     }

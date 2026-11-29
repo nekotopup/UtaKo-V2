@@ -17,6 +17,12 @@ class QualityTest {
     @Test fun cdFlac() = assertEquals("Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setPcmEncoding(C.ENCODING_PCM_16BIT); setSampleRate(44100) }))
     @Test fun losslessNeverGetsBitrate() = assertEquals("Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setAverageBitrate(900_000) }, 160))
     @Test fun cdAtHigherRateIsHiRes() = assertEquals("Hi-Res Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setPcmEncoding(C.ENCODING_PCM_16BIT); setSampleRate(96000) }))
+    @Test fun sourceDepthAndRateNotBitrateProveHiRes() {
+        assertEquals("Hi-Res Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setPcmEncoding(C.ENCODING_PCM_24BIT); setSampleRate(44100) }))
+        assertEquals("Hi-Res Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setPcmEncoding(C.ENCODING_PCM_32BIT); setSampleRate(384000) }))
+        assertEquals("Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setAverageBitrate(9_000_000) }))
+        assertEquals("Lossless", qualityLabel(fmt(MimeTypes.AUDIO_FLAC) { setPcmEncoding(C.ENCODING_PCM_16BIT); setSampleRate(48000) }))
+    }
     @Test fun unknownFormat() { assertNull(qualityLabel(fmt("audio/x-unknown"))); assertNull(qualityLabel(null)) }
     @Test fun aLossyFileNeverReadsAsLossless() = assertEquals("Opus", qualityLabel(fmt(MimeTypes.AUDIO_OPUS), 1603))
     @Test fun aNewSongShowsNoLabelUntilItsTracksAreReady() {

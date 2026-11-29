@@ -50,7 +50,9 @@ fun SavedPage(services: Services, go: (Route) -> Unit, modifier: Modifier = Modi
     val rows = if (filter != SavedFilter.NotCopied) all else uncopied?.let { u -> all.filter { it.song.id in u } }.orEmpty()
     val looking = filter == SavedFilter.NotCopied && uncopied == null
     val songs = rows.map { it.song }
-    LazyColumn(modifier) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list) {
         item {
             Kicker("Your music")
             Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -81,6 +83,7 @@ fun SavedPage(services: Services, go: (Route) -> Unit, modifier: Modifier = Modi
             SongLine(services, i + 1, r.song, state.current?.id == r.song.id, saved = r.saved, uncopied = uncopied?.contains(r.song.id) == true, onClick = { services.player.playList(songs, i, filter.desktopQueue) })
         }
         item { Spacer(Modifier.height(24.dp + LocalBottomInset.current)) }
+    }
     }
 }
 

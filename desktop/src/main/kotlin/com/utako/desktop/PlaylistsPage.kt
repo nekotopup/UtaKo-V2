@@ -35,6 +35,7 @@ fun PlaylistsPage(services: Services, go: (Route) -> Unit, modifier: Modifier = 
     val covers by db.playlists().observeCoverRows().collectAsState(emptyList())
     var creating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     if (creating) NameDialog("New playlist", "Create", "", { creating = false }) { name -> scope.launch { db.playlists().create(name) }; creating = false }
     Column(modifier) {
         Kicker("On this computer")
@@ -44,12 +45,14 @@ fun PlaylistsPage(services: Services, go: (Route) -> Unit, modifier: Modifier = 
         }
         SavedFilters(Route.Playlists, go)
         if (lists.isEmpty()) EmptyState("No playlists yet", "Press New playlist, then add songs from the menu next to any song.")
-        else LazyVerticalGrid(GridCells.Adaptive(180.dp), Modifier.padding(top = 24.dp), contentPadding = PaddingValues(bottom = LocalBottomInset.current), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        else ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(grid), Modifier.padding(top = 24.dp)) { scrollModifier ->
+        LazyVerticalGrid(GridCells.Adaptive(180.dp), scrollModifier, state = grid, contentPadding = PaddingValues(bottom = LocalBottomInset.current), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             items(lists, key = { it.id }) { p ->
                 val art = covers.filter { it.playlistId == p.id }.take(4).map { it.song.thumbnailUrl ?: it.song.thumbPath }
                 val custom = remember(p.cover) { services.library.playlistCovers.file(p.cover)?.path }
                 CoverCard(p.name, "${p.songCount} songs · ${p.savedCount} saved", { w -> Mosaic(art, w, custom = custom) }, onClick = { go(Route.Playlist(p.id)) })
             }
+        }
         }
     }
 }
@@ -133,7 +136,8 @@ fun PlaylistPage(services: Services, id: Long, go: (Route) -> Unit, modifier: Mo
     cropping?.let { pic -> CropDialog(pic, { box -> cropping = null; changeCover(pic, box) }, { cropping = null }) }
 
     Box(modifier) {
-    LazyColumn(Modifier.fillMaxSize(), listState) {
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(listState), Modifier.fillMaxSize()) { scrollModifier ->
+    LazyColumn(scrollModifier.fillMaxSize(), listState) {
         item { Text("‹ Playlists", color = Palette.ink2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { go(Route.Playlists) }) }
         item {
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
@@ -198,6 +202,7 @@ fun PlaylistPage(services: Services, id: Long, go: (Route) -> Unit, modifier: Mo
             }
         }
         item { Spacer(Modifier.height(24.dp + LocalBottomInset.current)) }
+    }
     }
     androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomInset.current + 8.dp))
     }

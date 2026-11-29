@@ -15,19 +15,24 @@ import java.io.File
 data class DesktopLogEntry(val version: String, val date: String, val notes: String)
 
 /**
- * The desktop releases in GitHub's list, in its order: tagged "desktop-…", or carrying the desktop files (1.0.0 was one
- * release for the phone and the desktop). The phone's own releases, drafts and pre-releases are left out.
+ * Desktop and shared release notes, in GitHub's order, including shared notes published before packages are attached.
+ * Phone-only releases, drafts, pre-releases and releases without a tag are left out.
  */
 fun parseDesktopLog(json: String): List<DesktopLogEntry> {
     val list = JSONArray(json)
     return (0 until list.length()).map(list::getJSONObject)
-        .filter { (it.optString("tag_name").startsWith("desktop-") || it.hasDesktopFiles()) && !it.optBoolean("draft") && !it.optBoolean("prerelease") }
+        .filter {
+            val tag = it.optString("tag_name")
+            val notesOnly = (it.optJSONArray("assets")?.length() ?: 0) == 0
+            tag.isNotBlank() && !it.optBoolean("draft") && !it.optBoolean("prerelease") &&
+                (tag.startsWith("desktop-") || it.hasDesktopFiles() || (notesOnly && !tag.startsWith("android-")))
+        }
         .map { DesktopLogEntry(it.optString("tag_name").removePrefix("desktop-").removePrefix("v"), it.optString("published_at"), plainNotes(it.optString("body"))) }
 }
 
 private fun JSONObject.hasDesktopFiles(): Boolean {
     val assets = optJSONArray("assets") ?: return false
-    return (0 until assets.length()).any { assets.getJSONObject(it).optString("name").let { n -> n.endsWith(".AppImage") || n.endsWith(".msi") } }
+    return (0 until assets.length()).any { assets.getJSONObject(it).optString("name").let { n -> n.endsWith(".AppImage") || n.endsWith(".msi") || n.endsWith(".dmg") } }
 }
 
 /** Release notes as people read them: no #, **, backticks or link addresses; list dashes become bullets. */

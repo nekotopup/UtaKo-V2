@@ -203,7 +203,9 @@ fun RadioPage(services: Services, onBack: () -> Unit, modifier: Modifier = Modif
         }
     }
 
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list, contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
         item {
             Text("‹ Home", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
             Kicker("Live stations and nonstop music", Modifier.padding(top = 14.dp))
@@ -265,6 +267,7 @@ fun RadioPage(services: Services, onBack: () -> Unit, modifier: Modifier = Modif
                 StationRow(s, nowId == "radio:${s.uuid}", mine.any { it.uuid == s.uuid }, { playStation(services, s) }, { lib.radioFavourites.toggle(s) })
             }
         }
+    }
     }
 }
 

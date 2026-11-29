@@ -251,7 +251,10 @@ private fun LyricsPanel(services: Services, song: Song, shiftMs: Int, modifier: 
                 is Lyrics.Timed -> TimedLyrics(services, x, shiftMs, big)
                 is Lyrics.Plain -> Column {
                     Text("Lyrics from ${Lyrics.LRCLIB} · not timed", color = Palette.ink2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-                    LazyColumn(contentPadding = PaddingValues(bottom = if (big) LocalBottomInset.current else 0.dp)) { itemsIndexed(x.lines) { _, line -> Text(line.ifBlank { " " }, fontFamily = Display, fontSize = if (big) 30.sp else 24.sp, lineHeight = if (big) 40.sp else 32.sp, color = Palette.ink.copy(alpha = 0.85f)) } }
+                    val list = rememberLazyListState()
+                    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), bottomInset = if (big) LocalBottomInset.current else 0.dp) { scrollModifier ->
+                        LazyColumn(scrollModifier, state = list, contentPadding = PaddingValues(bottom = if (big) LocalBottomInset.current else 0.dp)) { itemsIndexed(x.lines) { _, line -> Text(line.ifBlank { " " }, fontFamily = Display, fontSize = if (big) 30.sp else 24.sp, lineHeight = if (big) 40.sp else 32.sp, color = Palette.ink.copy(alpha = 0.85f)) } }
+                    }
                 }
             }
         }

@@ -82,8 +82,10 @@ fun SearchPage(
         }
     }
     val full = { span: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope -> androidx.compose.foundation.lazy.grid.GridItemSpan(span.maxLineSpan) }
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(grid), modifier) { scrollModifier ->
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        androidx.compose.foundation.lazy.grid.GridCells.Adaptive(190.dp), modifier, horizontalArrangement = Arrangement.spacedBy(20.dp),
+        androidx.compose.foundation.lazy.grid.GridCells.Adaptive(190.dp), scrollModifier, state = grid, horizontalArrangement = Arrangement.spacedBy(20.dp),
         contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current),
     ) {
         item(span = full) {
@@ -130,6 +132,7 @@ fun SearchPage(
                 items(pages.size, key = { "page-" + pages[it].url }) { Box(Modifier.padding(top = 8.dp, bottom = 14.dp)) { PageCard(pages[it]) { open(pages[it]) } } }
             }
         }
+    }
     }
 }
 

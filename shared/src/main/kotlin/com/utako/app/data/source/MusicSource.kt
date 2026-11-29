@@ -3,6 +3,8 @@ package com.utako.app.data.source
 data class ResolvedStream(
     val url: String, val mimeType: String, val bitrateKbps: Int, val expiresAtMs: Long,
     val fromSaavn: Boolean = false, val fromMonochrome: Boolean = false,
+    /** Source precision read from the file, never inferred from bitrate or the decoder's PCM container. */
+    val sampleRateHz: Int? = null, val bitsPerSample: Int? = null,
 ) {
     /** Which service the file is from; the song cache keeps one origin per song. */
     val origin get() = when { fromSaavn -> "saavn"; fromMonochrome -> "monochrome"; else -> "youtube" }

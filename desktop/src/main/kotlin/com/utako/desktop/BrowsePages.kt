@@ -113,7 +113,9 @@ fun PageCard(link: PageLink, onOpen: () -> Unit) {
 fun MoodPage(services: Services, mood: Mood, onBack: () -> Unit, open: (PageLink) -> Unit, modifier: Modifier = Modifier) {
     var tick by remember { mutableStateOf(0) }
     val lists by produceState<Result<List<PageLink>>?>(null, mood, tick) { value = null; value = runCatching { moodLists(services.source, mood) } }
-    LazyVerticalGrid(GridCells.Adaptive(190.dp), modifier, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(grid), modifier) { scrollModifier ->
+    LazyVerticalGrid(GridCells.Adaptive(190.dp), scrollModifier, state = grid, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text("‹ Search", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
@@ -135,6 +137,7 @@ fun MoodPage(services: Services, mood: Mood, onBack: () -> Unit, open: (PageLink
             else -> items(r.getOrThrow(), key = { it.url }) { PageCard(it) { open(it) } }
         }
     }
+    }
 }
 
 /**
@@ -155,7 +158,9 @@ fun PageView(services: Services, link: PageLink, backLabel: String, onBack: () -
     val shown = if (artist && !all) songs.take(10) else songs
     val from = content?.name ?: link.name
 
-    LazyVerticalGrid(GridCells.Adaptive(190.dp), modifier, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(0.dp), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(grid), modifier) { scrollModifier ->
+    LazyVerticalGrid(GridCells.Adaptive(190.dp), scrollModifier, state = grid, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(0.dp), contentPadding = PaddingValues(bottom = 24.dp + LocalBottomInset.current)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text("‹ $backLabel", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
@@ -208,5 +213,6 @@ fun PageView(services: Services, link: PageLink, backLabel: String, onBack: () -
                 }
             }
         }
+    }
     }
 }

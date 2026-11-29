@@ -29,13 +29,18 @@ data class Release(val version: String, val notes: String, val apkUrl: String, v
 data class LogEntry(val version: String, val notes: String, val date: String)
 
 /**
- * Every published phone release, newest first as GitHub sends them. The desktop app has its own releases in the same
- * list; only the ones carrying an APK belong to the phone. Drafts and releases without a tag are left out.
+ * Phone and shared release notes, newest first as GitHub sends them, even before packages are attached.
+ * Drafts, untagged releases and explicitly desktop-only releases are left out; downloads still require an APK.
  */
 fun parseReleases(json: String): List<LogEntry> {
     val a = org.json.JSONArray(json)
     return (0 until a.length()).map { a.getJSONObject(it) }
-        .filter { !it.optBoolean("draft") && it.optString("tag_name").isNotEmpty() && it.hasApk() }
+        .filter {
+            val tag = it.optString("tag_name")
+            val notesOnly = (it.optJSONArray("assets")?.length() ?: 0) == 0
+            !it.optBoolean("draft") && tag.isNotBlank() &&
+                (it.hasApk() || (notesOnly && !tag.startsWith("desktop-") && !tag.startsWith("mac-")))
+        }
         .map { LogEntry(tagVersion(it.optString("tag_name")), it.optString("body"), it.optString("published_at")) }
 }
 

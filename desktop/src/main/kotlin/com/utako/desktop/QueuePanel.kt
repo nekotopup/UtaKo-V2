@@ -51,7 +51,8 @@ private fun QueueTab(services: Services, state: PlayerUiState) {
         val a = list.indexOfFirst { key(it) == from.key }; val b = list.indexOfFirst { key(it) == to.key }
         if (a >= 0 && b >= 0) list = list.toMutableList().apply { add(b, removeAt(a)) }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(end = 12.dp), listState, contentPadding = PaddingValues(bottom = 130.dp)) {
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(listState), Modifier.fillMaxSize(), bottomInset = 130.dp) { scrollModifier ->
+    LazyColumn(scrollModifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 130.dp)) {
         if (cur != null) {
             item { Heading("Now playing") }
             // the song playing on a card of its own, with a little beat beside it
@@ -76,16 +77,20 @@ private fun QueueTab(services: Services, state: PlayerUiState) {
             }
         }
     }
+    }
 }
 
 @Composable
 private fun RecentTab(services: Services) {
     val recent by services.library.db.history().observeRecent().collectAsState(emptyList())
     val songs = recent.map(SongEntity::toSong)
-    LazyColumn(Modifier.fillMaxSize().padding(end = 12.dp), contentPadding = PaddingValues(bottom = 130.dp)) {
-        item { Heading("Recently played") }
-        if (songs.isEmpty()) item { Text("Nothing played yet.", color = Palette.ink2, fontSize = 14.sp) }
-        itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> SongRow(s, onClick = { services.player.playList(songs, i, "Recently played") }) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(listState), Modifier.fillMaxSize(), bottomInset = 130.dp) { scrollModifier ->
+        LazyColumn(scrollModifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 130.dp)) {
+            item { Heading("Recently played") }
+            if (songs.isEmpty()) item { Text("Nothing played yet.", color = Palette.ink2, fontSize = 14.sp) }
+            itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> SongRow(s, onClick = { services.player.playList(songs, i, "Recently played") }) }
+        }
     }
 }
 

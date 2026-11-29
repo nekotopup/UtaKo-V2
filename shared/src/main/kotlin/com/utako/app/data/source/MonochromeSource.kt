@@ -65,20 +65,25 @@ class MonochromeSource(
                     log("no match for ${song.id} \"${song.title}\" ${song.durationSec}s among ${results.joinToString { "\"${it.title}\" ${it.durationMs / 1000}s" }}")
                 }
             val link = base.toHttpUrl().newBuilder().addPathSegments("track").addPathSegment(hit.id).build().toString()
-            // the first bytes say whether it really is FLAC; the range's total says how big, which gives the bitrate for the label.
+            // Read only the signature and STREAMINFO: compressed bitrate does not tell source rate or bit depth.
             // -1: not FLAC, kept as no match. null: the server said no this time (busy, an error), so it is asked again next time
             var code = 0
-            val total = client.newCall(request(link).header("Range", "bytes=0-3").build()).read { r ->
+            var precision: Pair<Int, Int>? = null
+            val total = client.newCall(request(link).header("Range", "bytes=0-41").build()).read { r ->
                 code = r.code
                 if (code != 206 && code != 200) return@read null
-                if (r.body!!.source().readUtf8(4) == "fLaC") r.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: 0L else -1L
+                val bytes = r.body!!.source()
+                if (!bytes.request(4) || bytes.peek().readUtf8(4) != "fLaC") return@read -1L
+                if (bytes.request(42)) precision = flacPrecision(bytes.readByteArray(42))
+                r.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: 0L
             } ?: return null.also {
                 if (code == 429) downUntil = now() + RATE_LIMITED_MS
                 log("${song.id}: the file check got answer $code, asked again next time")
             }
             if (total < 0) return null.also { seen[song.id] = Seen(now(), null); log("${song.id}: the found copy isn't FLAC") }
             val kbps = if (total > 0 && hit.durationMs > 0) (total * 8 / hit.durationMs).toInt() else 0
-            return ResolvedStream(link, "audio/flac", kbps, now() + LINK_LIFE_MS, fromMonochrome = true).also { seen[song.id] = Seen(now(), it) }
+            return ResolvedStream(link, "audio/flac", kbps, now() + LINK_LIFE_MS, fromMonochrome = true,
+                sampleRateHz = precision?.first, bitsPerSample = precision?.second).also { seen[song.id] = Seen(now(), it) }
         } catch (e: IOException) {
             // asked too often (429): a short pause. Any other failure: the server is left alone for a few minutes
             downUntil = now() + if (e.message?.contains("429") == true) RATE_LIMITED_MS else DOWN_MS
@@ -105,6 +110,17 @@ class MonochromeSource(
         /** A found link is used again until this long before it expires. */
         const val LINK_SPARE_MS = 5 * 60 * 1000L
     }
+}
+
+/** Native FLAC STREAMINFO: 20-bit rate, then 3-bit channels and 5-bit source depth. Missing data stays unknown. */
+internal fun flacPrecision(header: ByteArray): Pair<Int, Int>? {
+    if (header.size < 42 || header[0] != 'f'.code.toByte() || header[1] != 'L'.code.toByte() ||
+        header[2] != 'a'.code.toByte() || header[3] != 'C'.code.toByte()) return null
+    fun byte(i: Int) = header[i].toInt() and 0xff
+    if ((byte(4) and 0x7f) != 0 || byte(5) != 0 || byte(6) != 0 || byte(7) != 34) return null
+    val rate = (byte(18) shl 12) or (byte(19) shl 4) or (byte(20) ushr 4)
+    val bits = (((byte(20) and 1) shl 4) or (byte(21) ushr 4)) + 1
+    return if (rate in 1..655_350 && bits in 4..32) rate to bits else null
 }
 
 fun parseMonochromeResults(json: String): List<MonochromeResult> {

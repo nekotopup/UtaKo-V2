@@ -68,7 +68,9 @@ fun ArtistPicker(services: Services, firstLaunch: Boolean, onDone: () -> Unit, m
     }
     val enough = picked.size >= if (firstLaunch) MIN_ARTISTS else 0
 
-    LazyColumn(modifier.widthIn(max = 900.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier.widthIn(max = 900.dp)) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list) {
         if (!firstLaunch) item {
             Text("‹ Home", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onDone() }.padding(vertical = 6.dp, horizontal = 4.dp))
         }
@@ -110,6 +112,7 @@ fun ArtistPicker(services: Services, firstLaunch: Boolean, onDone: () -> Unit, m
             }
             Spacer(Modifier.height(24.dp + LocalBottomInset.current))
         }
+    }
     }
 }
 

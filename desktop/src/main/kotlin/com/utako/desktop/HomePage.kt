@@ -88,7 +88,8 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
     }
     if (creating) NameDialog("New playlist", "Create", "", { creating = false }) { name -> scope.launch { go(Route.Playlist(lib.db.playlists().create(name))) }; creating = false }
 
-    LazyColumn(modifier, state = list) {
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list) {
         if (hero == null && lists.isEmpty()) item {
             Kicker("Welcome")
             Text("Nothing played yet.", fontFamily = Heading, fontSize = 56.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp, color = Palette.ink, modifier = Modifier.padding(top = 8.dp))
@@ -230,6 +231,7 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
             }
         }
         item { Spacer(Modifier.height(24.dp + LocalBottomInset.current)) }
+    }
     }
 }
 

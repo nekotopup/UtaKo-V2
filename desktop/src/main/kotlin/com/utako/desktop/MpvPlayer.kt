@@ -149,6 +149,7 @@ class MpvPlayer(
     private var codec: String? = null
     private var bitrate: Double? = null
     private var rate: Int? = null
+    private var sourceBits: Int? = null
     /** A live station's own "now playing" text, from the stream's metadata. */
     private var onAir: String? = null
     private var decoded: AudioFormat? = null
@@ -168,7 +169,7 @@ class MpvPlayer(
     /** The playing song's path through mpv, for the Sound path panel. */
     val sound: StateFlow<MpvSound> = _sound
     private fun publishSound() {
-        _sound.value = MpvSound(queue.getOrNull(index)?.id?.let(origins::get), codec, bitrate, decoded, sent, ao, fellBack)
+        _sound.value = MpvSound(queue.getOrNull(index)?.id?.let(origins::get), codec, bitrate, decoded, sent, ao, fellBack, sourceBits)
     }
     private val listens = ListenTracker()
     private val plays = PlayCounter()
@@ -550,7 +551,7 @@ class MpvPlayer(
         index = i
         order = if (!shuffle) null else order?.let { o -> o.indexOf(i).takeIf { it >= 0 }?.let(o::drop) } ?: newOrder()
         loaded = voice != null; buffering = voice == null; failed = false; ended = false
-        codec = null; bitrate = voice?.bitrate; rate = null; decoded = null; sent = null
+        codec = null; bitrate = voice?.bitrate; rate = null; decoded = null; sent = null; sourceBits = voice?.sourceBits
         slowStream = null; fellBack = false
         val live = queue[i].isRadio
         if (live) startAtMs = 0
@@ -595,6 +596,7 @@ class MpvPlayer(
                 synchronized(lock) {
                     if (queue.getOrNull(index)?.id != song.id) return@launch
                     val url = local ?: kept?.first ?: playFrom(song, stream!!, false)
+                    sourceBits = stream?.bitsPerSample
                     slowStream = stream?.takeIf { it.origin != "youtube" }
                     if (slowStream != null) stalls.newSong(System.currentTimeMillis())
                     playingUrl = url
@@ -630,7 +632,7 @@ class MpvPlayer(
                 onFellBack(song, better)
                 val at = _position.value
                 val url = playFrom(song, yt, false)
-                playingUrl = url; slowStream = null
+                playingUrl = url; slowStream = null; sourceBits = null
                 bitrate = yt.bitrateKbps?.takeIf { it > 0 }?.let { it * 1000.0 }
                 origins[song.id] = "youtube"; publishSound()
                 loaded = false; buffering = true; publish()
@@ -732,7 +734,7 @@ class MpvPlayer(
      * The next song in its own mpv, loaded early and silent. It starts a little before the overlap and is brought into step
      * while still unheard, then it becomes the mpv heard and the old one fades out as the tail.
      */
-    private class Voice(val mpv: Mpv, val trim: Trim?, val url: String, val bitrate: Double?) {
+    private class Voice(val mpv: Mpv, val trim: Trim?, val url: String, val bitrate: Double?, val sourceBits: Int?) {
         val startMs get() = trim?.startMs ?: 0
         var ready = false; var failed = false; var started = false
         var posMs = 0L; var posAt = 0L
@@ -743,7 +745,7 @@ class MpvPlayer(
     /** Nothing more for this pair of songs: it ends as it would without joins. */
     private class Done(val key: String) : Stage
     private class Looking(val key: String) : Stage
-    private class Waiting(val key: String, val plan: JoinPlan, val next: Int, val song: Song, val trim: Trim?, val url: String, val bitrate: Double?) : Stage {
+    private class Waiting(val key: String, val plan: JoinPlan, val next: Int, val song: Song, val trim: Trim?, val url: String, val bitrate: Double?, val sourceBits: Int?) : Stage {
         var voice: Voice? = null; var making = false; var inStep = false; var ran = 0; val line = Liner()
         var style = TransitionStyle.SILK
     }
@@ -809,7 +811,7 @@ class MpvPlayer(
                     val inn = look(next.id, url, inStart, inStart + STRETCH_MS)?.shifted(-inStart)
                     planJoin(out, inn, outMs, inMs, fade, lead)
                 }
-                plan?.let { p -> Waiting(key, p, n, next, nextTrim, url, bitrate).also { it.style = pickStyle(TransitionStyle.of(transition()), p.onBeat, p.lengthMs) } }
+                plan?.let { p -> Waiting(key, p, n, next, nextTrim, url, bitrate, stream?.bitsPerSample).also { it.style = pickStyle(TransitionStyle.of(transition()), p.onBeat, p.lengthMs) } }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { log("couldn't plan: $e"); null }
             synchronized(lock) {
                 if (stage !== looking) return@launch
@@ -875,7 +877,7 @@ class MpvPlayer(
             val m = try { newMpv() } catch (e: Exception) { synchronized(lock) { if (stage === s) stage = Done(s.key) }; return@launch }
             synchronized(lock) {
                 if (stage !== s) { m.close(); return@launch }
-                val v = Voice(m, s.trim, s.url, s.bitrate)
+                val v = Voice(m, s.trim, s.url, s.bitrate, s.sourceBits)
                 s.voice = v
                 m.set("volume", 0); m.set("pause", true); m.set("speed", speed.toDouble()); m.set("pitch", pitchRatio); m.set("af", chain())
                 val at = (s.plan.cueMs - s.plan.leadMs).coerceAtLeast(0) + v.startMs
@@ -946,7 +948,7 @@ class MpvPlayer(
             ended = ended, buffering = buffering && wants, failed = failed,
             durationMs = durationMs, wholeMs = wholeMs, trim = trim,
             queue = queue, currentIndex = index, shuffle = shuffle, smart = smart && shuffle, repeatMode = repeat, order = order, from = from,
-            quality = if (loaded) qualityLabel(codec, bitrate, rate, decoded?.format) else null,
+            quality = if (loaded) qualityLabel(codec, bitrate, rate, sourceBits) else null,
             onAir = onAir.takeIf { cur?.isRadio == true },
         )
     }

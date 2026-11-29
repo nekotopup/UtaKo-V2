@@ -77,11 +77,14 @@ fun RotationPage(services: Services, onBack: () -> Unit, onSpotifried: () -> Uni
     val stats by flow.collectAsState(null)
     val state by services.player.state.collectAsState()
     val s = stats
-    LazyColumn(modifier) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list) {
         item { Text("‹ Home", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp)) }
         if (s == null) item { Text("Nothing heard yet. What you play is counted here, only on this computer.", color = Palette.ink2, fontSize = 16.sp, modifier = Modifier.padding(top = 24.dp)) }
         else rotation(services, s, state.isPlaying, state.current?.id, onSpotifried, onArtist)
         item { Spacer(Modifier.height(24.dp + LocalBottomInset.current)) }
+    }
     }
 }
 

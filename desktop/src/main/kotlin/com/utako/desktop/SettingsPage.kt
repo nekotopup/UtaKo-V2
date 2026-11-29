@@ -128,10 +128,13 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
 
 @Composable
 private fun GroupList(selected: SettingsGroup, summary: (SettingsGroup) -> String, split: Boolean, onPick: (SettingsGroup) -> Unit, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp + LocalBottomInset.current)) {
-        SettingsGroup.entries.forEach { g ->
-            if (g.startsBlock) Box(Modifier.padding(vertical = 10.dp, horizontal = 14.dp).fillMaxWidth().height(1.dp).background(Palette.line))
-            GroupItem(g, summary(g), selected = split && g == selected, onPick = { onPick(g) }, selectOnFocus = split)
+    val scroll = rememberScrollState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(scroll), modifier) { scrollModifier ->
+        Column(scrollModifier.verticalScroll(scroll).padding(bottom = 24.dp + LocalBottomInset.current)) {
+            SettingsGroup.entries.forEach { g ->
+                if (g.startsBlock) Box(Modifier.padding(vertical = 10.dp, horizontal = 14.dp).fillMaxWidth().height(1.dp).background(Palette.line))
+                GroupItem(g, summary(g), selected = split && g == selected, onPick = { onPick(g) }, selectOnFocus = split)
+            }
         }
     }
 }
@@ -175,7 +178,9 @@ internal fun Modifier.keyRing(src: MutableInteractionSource, shape: androidx.com
 
 @Composable
 private fun Detail(group: SettingsGroup, back: (() -> Unit)?, modifier: Modifier, content: @Composable () -> Unit) {
-    Column(modifier.verticalScroll(key(group) { rememberScrollState() }).padding(bottom = 24.dp + LocalBottomInset.current)) {
+    val scroll = key(group) { rememberScrollState() }
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(scroll), modifier) { scrollModifier ->
+    Column(scrollModifier.verticalScroll(scroll).padding(bottom = 24.dp + LocalBottomInset.current)) {
         if (back != null) {
             val src = remember { MutableInteractionSource() }
             val shape = RoundedCornerShape(8.dp)
@@ -186,5 +191,6 @@ private fun Detail(group: SettingsGroup, back: (() -> Unit)?, modifier: Modifier
         }
         Text(group.title, fontFamily = Heading, fontSize = 30.sp, letterSpacing = (-0.5).sp, color = Palette.ink, modifier = Modifier.padding(bottom = 4.dp))
         content()
+    }
     }
 }

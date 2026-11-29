@@ -95,7 +95,9 @@ fun EqualizerPage(services: Services, onBack: () -> Unit, modifier: Modifier = M
     }
     val dim = if (on) 1f else .55f
 
-    LazyColumn(modifier.widthIn(max = 900.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier.widthIn(max = 900.dp)) { scrollModifier ->
+    LazyColumn(scrollModifier, state = list) {
         item {
             Text("‹ Settings", color = Palette.ink2, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(vertical = 6.dp, horizontal = 4.dp))
         }
@@ -133,6 +135,7 @@ fun EqualizerPage(services: Services, onBack: () -> Unit, modifier: Modifier = M
             } }
         }
         item { Spacer(Modifier.height(24.dp + LocalBottomInset.current)) }
+    }
     }
 }
 

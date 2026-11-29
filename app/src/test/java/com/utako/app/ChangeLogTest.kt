@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ChangeLogTest {
     @Test fun releasesKeepOrderAndSkipDrafts() {
-        // every release here carries a phone file; a desktop-only release is left out (see the apk check in Updates.kt)
+        // Phone packages keep their order; drafts stay hidden.
         val json = """[
             {"tag_name":"v0.16.0","body":"New page","published_at":"2026-11-14T09:00:00Z","draft":false,"assets":[{"name":"utako.apk"}]},
             {"tag_name":"v0.15.9","body":"x","draft":true,"assets":[{"name":"utako.apk"}]},
@@ -21,6 +21,21 @@ class ChangeLogTest {
         assertEquals(listOf("0.16.0", "0.15.2"), list.map { it.version })
         assertEquals("New page", list[0].notes)
         assertEquals("2026-11-14T09:00:00Z", list[0].date)
+    }
+
+    @Test fun notesAppearBeforePackagesAreUploaded() {
+        val json = """[
+            {"tag_name":"1.4.3","body":"New theme","assets":[]},
+            {"tag_name":"v1.4.2","body":"Previous notes"},
+            {"tag_name":"v1.4.4","draft":true,"assets":[]},
+            {"tag_name":"","assets":[]},
+            {"tag_name":"desktop-v1.4.3","assets":[]},
+            {"tag_name":"mac-v1.4.3-beta","assets":[]},
+            {"tag_name":"v1.4.1","assets":[{"name":"Utako.msi"}]}]"""
+        val entries = parseReleases(json)
+        assertEquals(listOf("1.4.3", "1.4.2"), entries.map { it.version })
+        assertEquals("New theme", entries.first().notes)
+        assertEquals(null, com.utako.app.data.newestPhoneRelease(json))
     }
 
     @Test fun plainNotesDropMarkdownSymbols() {
