@@ -343,7 +343,7 @@ class LyricsSource(private val client: OkHttpClient, private val off: () -> Set<
         }
 
         /** Says who is asking, so a lyrics site's owner can reach us instead of blocking us. */
-        private val UA get() = "Utako/" + AppVersion.name + " (+https://github.com/Alnyz/spotifry)"
+        private val UA get() = "Utako/" + AppVersion.name + " (+https://github.com/nekotopup/Utako-App)"
 
         /**
          * The ISRC (recording code) of the hit that is this recording, or null if none is sure to be. A miss just means
