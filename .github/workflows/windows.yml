@@ -29,12 +29,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # mpv plays the music and ffmpeg reads covers and music folders; both travel inside the installed app.
-      # ponytail: the newest builds of both, not pinned; pin the release names if a new build ever breaks this.
+      # ponytail: mpv is pinned to a verified release; FFmpeg follows latest until an upstream change needs pinning.
       - name: mpv and ffmpeg
         shell: bash
         run: |
           mkdir -p desktop/app-resources/windows tools
-          gh release download -R shinchiro/mpv-winbuild-cmake --pattern "mpv-x86_64-[0-9]*.7z" -D tools
+          gh release download 20261111 -R shinchiro/mpv-winbuild-cmake --pattern "mpv-x86_64-20261111-git-bcde6b93cc.7z" -D tools
           7z x tools/mpv-x86_64-*.7z -odesktop/app-resources/windows -y > /dev/null
           # the LGPL build with shared libraries: ffmpeg.exe and ffprobe.exe are tiny and share the DLLs (the static ones are 170 MB each)
           gh release download -R BtbN/FFmpeg-Builds --pattern "ffmpeg-master-latest-win64-lgpl-shared.zip" -D tools
