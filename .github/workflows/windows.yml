@@ -104,7 +104,7 @@ jobs:
           name: windows-test-reports
           path: |
             desktop/build/compose/logs/
-            desktop/build/compose/tmp/
+            desktop/build/compose/tmp/*.args.txt
             desktop/build/reports/tests
             shared/build/reports/tests
             desktop/build/test-results/test/*.xml

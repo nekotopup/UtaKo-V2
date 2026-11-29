@@ -22,6 +22,12 @@ for my $values ('values', 'values-v31') {
 for my $extension (qw(png ico icns)) {
     die "Missing desktop icon\n" unless -f "$root/desktop/packaging/utako.$extension";
 }
+my $ico = read_text('desktop/packaging/utako.ico');
+die "Windows icon must have a valid ICO header\n" unless length($ico) >= 22 && substr($ico, 0, 6) eq pack('vvv', 0, 1, 1);
+my ($width, $height, $colours, $reserved, $planes, $bits, $size, $offset) = unpack('CCCCvvVV', substr($ico, 6, 16));
+die "Invalid Windows icon entry\n" unless $width == 0 && $height == 0 && $planes == 1 && $bits == 32 && $offset == 22 && $size == length($ico) - $offset;
+my $png = substr($ico, $offset);
+die "Windows icon must contain a 256x256 PNG\n" unless substr($png, 0, 8) eq "\x89PNG\r\n\x1a\n" && substr($png, 16, 8) eq pack('NN', 256, 256);
 die "Missing Room schema\n" unless -f "$root/shared/schemas/com.utako.app.data.db.AppDatabase/9.json";
 my $sources = 0;
 find({ no_chdir => 1, wanted => sub {
