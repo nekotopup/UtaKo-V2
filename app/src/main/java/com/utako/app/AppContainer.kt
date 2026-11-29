@@ -52,7 +52,7 @@ class AppContainer(private val context: Context) {
         com.utako.app.data.source.MonochromeSource(client, log = { android.util.Log.i("lossless", it) })::find, { settings.monochrome.value },
     )
     val source: MusicSource = choosing
-    private val apiUserAgent = "Utako/${BuildConfig.VERSION_NAME} (https://github.com/Alnyz/spotifry)"
+    private val apiUserAgent = "Utako/${BuildConfig.VERSION_NAME} (https://github.com/nekotopup/Utako-App)"
     val musicBrainz = com.utako.app.data.spotifried.MusicBrainz(client, userAgent = apiUserAgent)
     val resolver = StreamResolver(source)
     /** Swaps a song's stored copy for a better one found after it started, between plays and not on mobile data. */
