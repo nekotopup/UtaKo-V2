@@ -33,7 +33,7 @@ class DiscordPresenceTest {
         // the logo goes on the cover's corner, and stands in when there is no cover
         assertTrue(a.json().getJSONObject("assets").getString("small_image").endsWith("utako.png"))
         assertTrue(a.copy(cover = null).json().getJSONObject("assets").getString("large_image").endsWith("utako.png"))
-        assertEquals("https://alnyz.github.io/spotifry/", a.json().getJSONArray("buttons").getJSONObject(0).getString("url"))
+        assertEquals("https://utako.biz.id", a.json().getJSONArray("buttons").getJSONObject(0).getString("url"))
         // large_text would show as a third line under the artist
         assertFalse(a.json().getJSONObject("assets").has("large_text"))
         // drift is not a change, a seek is
