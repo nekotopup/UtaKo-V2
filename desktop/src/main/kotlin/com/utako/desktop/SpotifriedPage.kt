@@ -214,7 +214,7 @@ fun SpotifriedPage(services: Services, onBack: () -> Unit, modifier: Modifier = 
         val state = loaded ?: return@Column
         Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                buildAnnotatedString { append("Spotifried"); withStyle(SpanStyle(color = Palette.accent)) { append(".") } },
+                buildAnnotatedString { append("Utako"); withStyle(SpanStyle(color = Palette.accent)) { append(".") } },
                 fontFamily = Heading, fontSize = 30.sp, color = Palette.ink, modifier = Modifier.padding(end = 24.dp),
             )
             @OptIn(ExperimentalLayoutApi::class)
@@ -342,7 +342,7 @@ internal fun picturesDir(): File = Platform.userFolder("Pictures")
 internal suspend fun savePictures(state: SpotifriedState, into: File = picturesDir()): File = withContext(Dispatchers.IO) {
     // the cover is fetched first, so the card has it when it is drawn
     state.stats.topSong?.song?.let { s -> (s.thumbnailUrl ?: s.thumbPath)?.let { Covers.load(artAt(it, true)) } }
-    val dir = File(into, "Spotifried ${state.stats.period.label}").apply { mkdirs() }
+    val dir = File(into, "Utako ${state.stats.period.label}").apply { mkdirs() }
     state.cards.forEachIndexed { i, id ->
         val scene = ImageComposeScene(CARD_W * 3, CARD_H * 3, Density(3f)) {
             StoryTheme {
