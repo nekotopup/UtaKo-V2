@@ -6,12 +6,12 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 /** The id of "Utako" on Discord's developer site. Public, not a secret. */
-const val DISCORD_APP_ID = "1575113956924588182"
+const val DISCORD_APP_ID = "1574847327527637113"
 
 /** The app's logo, which Discord fetches itself, so it has to be a public picture. */
-const val DISCORD_LOGO = "https://raw.githubusercontent.com/Alnyz/spotifry/main/desktop/packaging/spotifry.png"
+const val DISCORD_LOGO = "https://utako.biz.id/utako.png"
 
-private const val SITE = "https://alnyz.github.io/spotifry/"
+private const val SITE = "https://utako.biz.id/"
 private const val BUTTON = "Get Utako"
 
 /** What the profile shows. [startMs] is the clock time the song would have started at, which Discord counts from. */
