@@ -322,11 +322,12 @@ fun PlaylistDetailContent(
                 RoundButton({ onPlay(all, 0) }, ready, 88.dp, ink, scheme.background) { Icon(Icons.Play, "Play", Modifier.size(38.dp)) }
                 RoundButton(onEdit, true, 52.dp, glass, ink) { Icon(Icons.Edit, "Rename or change cover", Modifier.size(23.dp)) }
             }
-            if (ready) Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
-                TextButton(onDownload, enabled = remaining > 0 && !downloading) {
+            if (ready || loading) Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                TextButton(onDownload, enabled = !loading && remaining > 0 && !downloading) {
                     Icon(Icons.Download, null, Modifier.size(20.dp))
                     Text(
                         when {
+                            loading -> "Download playlist"
                             downloading -> "Downloading playlist…"
                             remaining == 0 -> "Available offline"
                             else -> "Download $remaining ${if (remaining == 1) "song" else "songs"}"
