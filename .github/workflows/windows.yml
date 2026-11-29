@@ -51,6 +51,7 @@ jobs:
         run: ./gradlew :shared:test :desktop:test --continue
 
       - name: Installer
+        id: installer
         shell: bash
         run: ./gradlew :desktop:packageMsi :desktop:createDistributable
 
@@ -74,7 +75,7 @@ jobs:
           Stop-Process -Name mpv -Force -ErrorAction SilentlyContinue
 
       - name: Name the installer
-        if: always()
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
         shell: bash
         run: |
           mkdir -p out
@@ -102,6 +103,8 @@ jobs:
         with:
           name: windows-test-reports
           path: |
+            desktop/build/compose/logs/
+            desktop/build/compose/tmp/
             desktop/build/reports/tests
             shared/build/reports/tests
             desktop/build/test-results/test/*.xml
