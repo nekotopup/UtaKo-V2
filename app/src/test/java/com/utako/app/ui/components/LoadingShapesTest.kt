@@ -124,7 +124,8 @@ class LoadingShapesTest {
         // Keep the first row in view even on small test screens with the playlist actions above it.
         compose.onNode(hasScrollAction()).performScrollToIndex(1)
         val shape = compose.onAllNodesWithTag("loading_row").onFirst().getUnclippedBoundsInRoot()
-        songs = listOf(testSong.toEntity(), com.utako.app.data.source.Song("b", "Other", "X", 100, null).toEntity())
+        // Keep enough rows below the viewport so replacing five loading rows cannot clamp the scroll position.
+        songs = listOf(testSong.toEntity()) + (1..9).map { testSong.copy(id = "song-$it", title = "Other $it").toEntity() }
         compose.waitForIdle()
         assertEquals(shape.top.value, compose.onNodeWithText(testSong.title).getUnclippedBoundsInRoot().top.value, 1f)
     }
