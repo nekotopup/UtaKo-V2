@@ -4,12 +4,14 @@ import com.utako.app.data.db.SongDao
 import com.utako.app.data.db.toEntity
 import com.utako.app.data.source.Song
 import com.utako.app.data.source.isLocal
+import com.utako.app.data.source.isRadio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -61,6 +63,13 @@ class DownloadRepository(
 
     fun state(songId: String): StateFlow<DownloadState> = flowFor(songId)
     private fun flowFor(id: String) = states.getOrPut(id) { MutableStateFlow(DownloadState.Idle) }
+
+    /** Saves a playlist in order, without starting hundreds of downloads at once. Leaving the screen keeps the queue running. */
+    fun saveAll(list: List<Song>) = scope.launch {
+        list.distinctBy { it.id }.forEach { song ->
+            if (!song.isLocal && !song.isRadio && songs.get(song.id)?.isSaved != true) save(song)
+        }
+    }
 
     suspend fun save(song: Song) {
         if (song.isLocal) return // already a file on the phone

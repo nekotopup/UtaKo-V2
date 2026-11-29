@@ -231,7 +231,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     } }))
     val artistNames = remember { com.utako.app.ui.names.ArtistNames(c.settings, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "artist_logos")), c.artistLogos) }
     val playlistCovers = remember { com.utako.app.data.PlaylistCovers(java.io.File(c.filesDir, "playlist_covers")) }
-    val plVm: PlaylistsViewModel = viewModel(factory = viewModelFactory { initializer { PlaylistsViewModel(c.db.playlists(), c.db.songs(), c.player, com.utako.app.data.PlaylistOrders(c.prefs), playlistCovers, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "playlist_logos"))) } })
+    val plVm: PlaylistsViewModel = viewModel(factory = viewModelFactory { initializer { PlaylistsViewModel(c.db.playlists(), c.db.songs(), c.player, com.utako.app.data.PlaylistOrders(c.prefs), playlistCovers, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "playlist_logos")), c.downloads) } })
     val listeningRow: com.utako.app.ui.listening.ListeningRowViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningRowViewModel(c.db.listens()) } })
     val settingsVm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer {
         SettingsViewModel(c.settings, c.recentSearches, c.db.history(), c.db.plays(), c.db.listens(), c.db.songs(), java.io.File(c.filesDir, "songs"), c.imageClient.cache, c.songCache, c.resolver::clear, appContext.getDatabasePath("music.db").parentFile, c::setFanartKey)

@@ -63,6 +63,43 @@ class DownloadRepositoryTest {
         assertArrayEquals(audio, File(row.filePath!!).readBytes())
     }
 
+    @Test fun playlistSkipsSavedLocalRadioAndDuplicateSongs() = runBlocking<Unit> {
+        val saved = testSong.copy(id = "saved")
+        db.songs().upsert(saved.toEntity())
+        db.songs().markSaved(saved.id, "/saved.m4a", null, 1L)
+        server.enqueue(body())
+        repo.saveAll(listOf(saved, testSong.copy(id = "local:1"), testSong.copy(id = "radio:1"), testSong, testSong)).join()
+        assertEquals(1, server.requestCount)
+        assertEquals(DownloadState.Saved, repo.state(testSong.id).value)
+        assertEquals("/saved.m4a", db.songs().get(saved.id)?.filePath)
+        assertTrue(repo.pending.value.isEmpty())
+    }
+
+    @Test fun playlistContinuesAfterAFailedSongAndCanRetryIt() = runBlocking<Unit> {
+        repeat(4) { server.enqueue(MockResponse().setResponseCode(404)) }
+        server.enqueue(body())
+        val next = testSong.copy(id = "next")
+        repo.saveAll(listOf(testSong, next)).join()
+        assertTrue(repo.state(testSong.id).value is DownloadState.Failed)
+        assertEquals(DownloadState.Saved, repo.state(next.id).value)
+        server.enqueue(body())
+        repo.saveAll(listOf(testSong, next)).join()
+        assertEquals(6, server.requestCount)
+        assertEquals(DownloadState.Saved, repo.state(testSong.id).value)
+    }
+
+    @Test fun playlistQueueSurvivesTheCallerGoingAway() = runBlocking<Unit> {
+        server.enqueue(slowBody())
+        server.enqueue(body())
+        val next = testSong.copy(id = "next")
+        val caller = launch(Dispatchers.Default) { repo.saveAll(listOf(testSong, next)).join() }
+        withTimeout(5_000) { repo.state(testSong.id).first { it is DownloadState.Downloading } }
+        caller.cancel()
+        withTimeout(5_000) { repo.state(next.id).first { it == DownloadState.Saved } }
+        assertEquals(2, server.requestCount)
+        assertNotNull(db.songs().get(next.id)?.filePath)
+    }
+
     @Test fun interruptedDownloadFails() = runBlocking {
         repeat(4) { server.enqueue(body().setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)) } // the first try and three retries
         repo.save(testSong)

@@ -149,7 +149,7 @@ fun PlaylistPage(services: Services, id: Long, go: (Route) -> Unit, modifier: Mo
                             Pill("Play all", Icons.Play, primary = true) { services.player.playList(songs, 0, meta.name) }
                             Pill("Shuffle", Icons.Shuffle) { services.player.shuffleList(songs, meta.name) }
                             if (meta.songCount > meta.savedCount) Pill("Save ${meta.songCount - meta.savedCount} songs", Icons.Download) {
-                                scope.launch { songs.forEach { s -> if (db.songs().get(s.id)?.isSaved != true) launch { lib.downloads.save(s) } } }
+                                lib.downloads.saveAll(songs)
                             }
                         }
                         if (songs.isNotEmpty()) Pill("Share") { services.sharing = ShareTarget.of(meta.name, songs) }

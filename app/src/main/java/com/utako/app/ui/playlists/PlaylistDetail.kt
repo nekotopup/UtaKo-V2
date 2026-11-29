@@ -53,6 +53,8 @@ import com.utako.app.data.PlaylistOrder
 import com.utako.app.data.db.SongEntity
 import com.utako.app.data.matches
 import com.utako.app.data.source.Song
+import com.utako.app.data.source.isLocal
+import com.utako.app.data.source.isRadio
 import com.utako.app.ui.Icons
 import com.utako.app.ui.moved
 import com.utako.app.ui.components.Cover
@@ -107,6 +109,7 @@ fun PlaylistDetailScreen(vm: PlaylistsViewModel, id: Long, onBack: () -> Unit, o
     val all by vm.playlists.collectAsStateWithLifecycle()
     val playlist = all.firstOrNull { it.id == id }
     val covers by vm.covers.collectAsStateWithLifecycle()
+    val downloading by vm.downloading.collectAsStateWithLifecycle()
     val coverPath = playlistCoverPath(playlist)
     var order by remember(id) { mutableStateOf(vm.orderOf(id)) }
     // keyed on the order so a new choice swaps the list at once
@@ -171,6 +174,7 @@ fun PlaylistDetailScreen(vm: PlaylistsViewModel, id: Long, onBack: () -> Unit, o
             bottomInset = bottomInset, subtitle = playlist?.let(::countsLabel), loading = list == null,
             coverSongs = covers[id] ?: list.orEmpty().take(4), coverPath = coverPath, onEdit = { pencil = true },
             look = look, logo = logoFile,
+            onDownload = { vm.downloadAll(id) }, downloading = id in downloading,
         ) {
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("Share") }, enabled = !list.isNullOrEmpty(), onClick = { menu = false; onShare(name, list.orEmpty().map { it.toSong() }) })
@@ -297,6 +301,7 @@ fun PlaylistDetailContent(
     modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, subtitle: String? = null, loading: Boolean = false,
     onShuffle: (List<Song>) -> Unit = {}, coverSongs: List<SongEntity> = songs.take(4), coverPath: String? = null, onEdit: () -> Unit = {},
     look: com.utako.app.data.NameLook = com.utako.app.data.NameLook(), logo: java.io.File? = null,
+    onDownload: () -> Unit = {}, downloading: Boolean = false,
     menuHost: @Composable () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -306,6 +311,7 @@ fun PlaylistDetailContent(
     val tint = rememberCoverTint(coverSongs, coverPath)
     val toned = fadeColor(tint, scheme.background, scheme.surfaceContainerHigh)
     val ready = songs.isNotEmpty()
+    val remaining = remember(songs) { songs.count { !it.isSaved && !it.toSong().isLocal && !it.toSong().isRadio } }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
         item { PlaylistHero(name, subtitle, coverSongs, coverPath, tint, onBack, onMenu, menuHost, look, logo) }
         item {
@@ -315,6 +321,19 @@ fun PlaylistDetailContent(
                 RoundButton({ onShuffle(all) }, ready, 52.dp, glass, ink) { Icon(Icons.Shuffle, "Shuffle", Modifier.size(23.dp)) }
                 RoundButton({ onPlay(all, 0) }, ready, 88.dp, ink, scheme.background) { Icon(Icons.Play, "Play", Modifier.size(38.dp)) }
                 RoundButton(onEdit, true, 52.dp, glass, ink) { Icon(Icons.Edit, "Rename or change cover", Modifier.size(23.dp)) }
+            }
+            if (ready) Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                TextButton(onDownload, enabled = remaining > 0 && !downloading) {
+                    Icon(Icons.Download, null, Modifier.size(20.dp))
+                    Text(
+                        when {
+                            downloading -> "Downloading playlist…"
+                            remaining == 0 -> "Available offline"
+                            else -> "Download $remaining ${if (remaining == 1) "song" else "songs"}"
+                        },
+                        Modifier.padding(start = 8.dp),
+                    )
+                }
             }
             if (songs.size > 1 || searching) Row(Modifier.padding(start = 20.dp, end = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 SearchField(query, onQuery, {}, Modifier.weight(1f), hint = "Search in $name")

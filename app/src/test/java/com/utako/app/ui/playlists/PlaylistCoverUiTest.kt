@@ -2,6 +2,8 @@ package com.utako.app.ui.playlists
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,6 +50,26 @@ class PlaylistCoverUiTest {
     @After fun tearDown() { store.clear(); db.close() }
 
     private fun show() = compose.setContent { MusicTheme { PlaylistDetailScreen(vm, id, {}, { _, _ -> }, 0.dp) } }
+
+    @Test fun playlistOffersDownloadForUnsavedSongs() {
+        show()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Download 1 song").assertIsDisplayed() }.isSuccess }
+        compose.onNodeWithText("Download 1 song").assertIsEnabled()
+    }
+
+    @Test fun savedPlaylistShowsAvailableOffline() {
+        runBlocking { db.songs().markSaved("a", "/saved.m4a", null, 1L) }
+        show()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Available offline").assertIsDisplayed() }.isSuccess }
+        compose.onNodeWithText("Available offline").assertIsNotEnabled()
+    }
+
+    @Test fun downloadingPlaylistDisablesAnotherTap() {
+        vm.downloading.value = setOf(id)
+        show()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("Downloading playlist…").assertIsDisplayed() }.isSuccess }
+        compose.onNodeWithText("Downloading playlist…").assertIsNotEnabled()
+    }
 
     @Test fun thePencilOffersRenameAndChangeCover() {
         show()

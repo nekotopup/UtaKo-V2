@@ -2,6 +2,7 @@ package com.utako.app.ui.playlists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.utako.app.data.DownloadRepository
 import com.utako.app.data.db.PlaylistDao
 import com.utako.app.data.db.PlaylistSongEntity
 import com.utako.app.data.db.PlaylistWithCounts
@@ -29,7 +30,23 @@ class PlaylistsViewModel(
     private val orders: PlaylistOrders = PlaylistOrders(),
     private val coverFiles: com.utako.app.data.PlaylistCovers? = null,
     private val nameLogos: com.utako.app.data.NameLogos? = null,
+    private val downloads: DownloadRepository? = null,
 ) : ViewModel() {
+    val downloading = MutableStateFlow<Set<Long>>(emptySet())
+
+    fun downloadAll(playlistId: Long) {
+        val repository = downloads ?: return
+        if (playlistId in downloading.value) return
+        downloading.value += playlistId
+        viewModelScope.launch {
+            try {
+                repository.saveAll(songsOf(playlistId, orderOf(playlistId)).first().map { it.toSong() }).join()
+            } finally {
+                downloading.value -= playlistId
+            }
+        }
+    }
+
     /** False until the list has been read, so an empty [playlists] says nothing yet. */
     val playlistsRead = MutableStateFlow(false)
     val playlists: StateFlow<List<PlaylistWithCounts>> = dao.observePlaylists().onEach { playlistsRead.value = true }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
