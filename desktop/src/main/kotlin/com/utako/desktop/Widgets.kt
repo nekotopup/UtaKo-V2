@@ -2,7 +2,6 @@ package com.utako.desktop
 
 import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -68,8 +67,10 @@ fun Pill(text: String, icon: ImageVector? = null, primary: Boolean = false, acce
     val fill = when { accent -> Palette.accent; primary -> Palette.ink; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
     val ink = when { accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
     Row(
-        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(fill)
-            .then(if (primary || accent) Modifier else Modifier.border(1.dp, Palette.ink.copy(alpha = 0.2f), RoundedCornerShape(22.dp))).clickable(onClick = onClick).padding(horizontal = 20.dp),
+        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+            .then(if (primary || accent) Modifier.background(fill).liquidSheen(RoundedCornerShape(22.dp))
+                else Modifier.liquidSurface(fill, RoundedCornerShape(22.dp), Palette.ink.copy(alpha = 0.2f)))
+            .clickable(onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink)
@@ -87,9 +88,10 @@ val LocalBannerHaze = androidx.compose.runtime.compositionLocalOf<dev.chrisbanes
 @Composable
 fun Modifier.frosted(darken: Float = 0.45f): Modifier {
     val haze = LocalBannerHaze.current
-    val tint = (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) darken else 0.6f)
-    return if (haze == null) background(tint)
-    else hazeEffect(haze) { style = dev.chrisbanes.haze.HazeStyle(backgroundColor = Color.Transparent, tint = dev.chrisbanes.haze.HazeTint(tint), blurRadius = 6.dp) }
+    val tint = if (Palette.liquidGlass) liquidTint(Palette.dark) else (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) darken else 0.6f)
+    val effect = if (haze == null) background(tint)
+    else hazeEffect(haze) { style = dev.chrisbanes.haze.HazeStyle(backgroundColor = Color.Transparent, tint = dev.chrisbanes.haze.HazeTint(tint), blurRadius = if (Palette.liquidGlass) 24.dp else 6.dp) }
+    return effect.liquidSheen(androidx.compose.ui.graphics.RectangleShape)
 }
 
 /**
@@ -97,7 +99,7 @@ fun Modifier.frosted(darken: Float = 0.45f): Modifier {
  * frame late when Home's picture comes or goes, and on the top row, seen on every page, that showed as a flash.
  */
 @Composable
-fun Modifier.glassFill(): Modifier = background((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.45f else 0.6f))
+fun Modifier.glassFill(): Modifier = liquidSurface((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.45f else 0.6f), CircleShape)
 
 /** A hairline down the left edge: where a side panel meets the page. */
 fun Modifier.edgeLine() = drawBehind { drawLine(Palette.ink.copy(alpha = 0.1f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }
@@ -105,7 +107,7 @@ fun Modifier.edgeLine() = drawBehind { drawLine(Palette.ink.copy(alpha = 0.1f), 
 @Composable
 fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).liquidSurface(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high, RoundedCornerShape(17.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Palette.accent else Palette.ink2) }
 }

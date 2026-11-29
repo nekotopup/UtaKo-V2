@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.utako.app.data.ThemeMode
 
+val LocalLiquidGlass = staticCompositionLocalOf { false }
 private val LocalDark = staticCompositionLocalOf { false }
 /** The accent picked in Settings, both shades: for places that need the dark-theme one in light mode too. */
 val LocalAccent = staticCompositionLocalOf { AccentChoice.EMBER.accent!! }
@@ -23,7 +24,7 @@ val LocalAccent = staticCompositionLocalOf { AccentChoice.EMBER.accent!! }
 fun isDark(): Boolean = LocalDark.current
 
 @Composable
-fun MusicTheme(mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false, content: @Composable () -> Unit) {
+fun MusicTheme(mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false, liquidGlass: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     // the status and gesture bar icons follow the app's theme, not the phone's, when Settings forces one
     val view = LocalView.current
@@ -32,7 +33,7 @@ fun MusicTheme(mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.
             WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
     }
-    CompositionLocalProvider(LocalDark provides dark, LocalAccent provides accent) {
+    CompositionLocalProvider(LocalDark provides dark, LocalAccent provides accent, LocalLiquidGlass provides liquidGlass) {
         MaterialTheme(colorScheme = if (dark) darkColors(accent, black) else lightColors(accent), typography = MusicTypography, content = content)
     }
 }

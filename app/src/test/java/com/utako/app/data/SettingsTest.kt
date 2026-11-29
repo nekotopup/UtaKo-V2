@@ -26,6 +26,23 @@ class SettingsTest {
         assertEquals(ThemeMode.DARK, again.theme.value)
     }
 
+    @Test fun liquidGlassIsOptionalAndSurvivesARestartWithoutChangingColours() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("liquid-glass", 0)
+        val s = Settings(prefs)
+        assertFalse(s.liquidGlass.value)
+        s.setTheme(ThemeMode.LIGHT)
+        s.setAccent("BLUE", 0xFF1F5FD6.toInt())
+        s.setLiquidGlass(true)
+        assertTrue(s.liquidGlass.value)
+        val again = Settings(prefs)
+        assertTrue(again.liquidGlass.value)
+        assertEquals(ThemeMode.LIGHT, again.theme.value)
+        assertEquals("BLUE", again.accent.value)
+        assertEquals("boolean", SETTING_TYPES[Settings.LIQUID_GLASS])
+        again.setLiquidGlass(false)
+        assertFalse(Settings(prefs).liquidGlass.value)
+    }
+
     @Test fun replayStorageIsOneGbUntilChosenAndSurvivesARestart() {
         val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("cache-mb", 0)
         assertEquals(1024, Settings(prefs).cacheMb.value)

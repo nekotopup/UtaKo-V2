@@ -96,7 +96,7 @@ private fun TabPill(tab: Tab, on: Boolean, onClick: () -> Unit) {
     val ink by animateColorAsState(if (on) Palette.accent else if (hot) Palette.ink else Palette.ink.copy(alpha = 0.7f), tween(180))
     val fill by animateColorAsState(if (on) Palette.accent.copy(alpha = 0.16f) else if (hot) Palette.ink.copy(alpha = 0.06f) else Color.Transparent, tween(180))
     Row(
-        Modifier.height(40.dp).clip(CircleShape).background(fill).hoverable(src).clickable(src, null, onClick = onClick).padding(horizontal = 16.dp),
+        Modifier.height(40.dp).clip(CircleShape).liquidSurface(fill, CircleShape).hoverable(src).clickable(src, null, onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(tab.icon, null, Modifier.size(18.dp), tint = ink)

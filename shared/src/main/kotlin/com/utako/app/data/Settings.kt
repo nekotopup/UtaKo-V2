@@ -243,6 +243,11 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putString(ACCENT, choice).putInt(ACCENT_COLOR, color).apply()
     }
 
+    private val _liquidGlass = MutableStateFlow(prefs.getBoolean(LIQUID_GLASS, false))
+    /** Optional glass materials; independent of light/dark mode and accent. */
+    val liquidGlass: StateFlow<Boolean> = _liquidGlass
+    fun setLiquidGlass(on: Boolean) { _liquidGlass.value = on; prefs.edit().putBoolean(LIQUID_GLASS, on).apply() }
+
     private val _pureBlack = MutableStateFlow(prefs.getBoolean(PURE_BLACK, false))
     /** The dark theme in true black instead of dark grey. */
     val pureBlack: StateFlow<Boolean> = _pureBlack
@@ -407,6 +412,7 @@ class Settings(private val prefs: Prefs) {
         )
         val SET_PREFIX = mapOf(HEADPHONES to "set_headphones_", SPEAKER to "set_speaker_")
         const val ACCENT = "accent"
+        const val LIQUID_GLASS = "liquid_glass"
         const val PURE_BLACK = "pure_black"
         const val ACCENT_COLOR = "accent_color"
     }

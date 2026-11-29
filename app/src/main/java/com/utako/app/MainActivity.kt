@@ -198,7 +198,8 @@ class MainActivity : ComponentActivity() {
                 com.utako.app.ui.theme.accentFor(com.utako.app.ui.theme.AccentChoice.of(accent), accentColor, context)
             }
             val black by container.settings.pureBlack.collectAsStateWithLifecycle()
-            MusicTheme(theme, colors, black) { AppShell(container, shared.value, splash) { shared.value = null } }
+            val liquidGlass by container.settings.liquidGlass.collectAsStateWithLifecycle()
+            MusicTheme(theme, colors, black, liquidGlass) { AppShell(container, shared.value, splash) { shared.value = null } }
         }
     }
 
@@ -280,6 +281,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     var incoming by remember { mutableStateOf<ShareText.Shared?>(null) }
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
     val haze = remember { HazeState() }
+    val glassBackdrop = remember { HazeState() }
+    val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
     val snackbar = remember { SnackbarHostState() }
     // at most once a day: is a newer Utako out on GitHub?
     LaunchedEffect(Unit) { c.updates.checkDaily() }
@@ -363,7 +366,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
         else -> null
     })
 
-    CompositionLocalProvider(LocalImageClient provides c.imageClient) {
+    CompositionLocalProvider(LocalImageClient provides c.imageClient, com.utako.app.ui.theme.LocalGlassBackdrop provides glassBackdrop) {
         com.utako.app.ui.SplashHost(splash, { splashPage }) {
             // under the first-launch screens the app is not drawn, so touches and screen readers can't reach it
             if (!covered) Scaffold(
@@ -372,6 +375,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                 snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = FadeBarSpec.solid(mini, navInset))) },
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             ) { pad ->
+                if (liquidGlass && route != Routes.SPOTIFRIED) com.utako.app.ui.theme.LiquidGlassBackdrop(glassBackdrop)
                 if (route != Routes.SPOTIFRIED && !artistPage) TopGlow()
                 Box(Modifier.padding(if (artistPage) { val dir = androidx.compose.ui.platform.LocalLayoutDirection.current; androidx.compose.foundation.layout.PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()) } else pad).consumeWindowInsets(pad).fillMaxSize()) {
                     val inLists by remember { c.db.playlists().observeSongIdsInPlaylists().map { it.toSet() } }.collectAsStateWithLifecycle(emptySet())

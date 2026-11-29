@@ -220,13 +220,13 @@ fun SoundPathPanel(services: Services, width: Dp, onClose: () -> Unit, onEqualiz
     val groups = soundPathGroups(m, s, out, state.current?.id?.let(coming::get))
     val reason = soundPathReason(m, s, out)
     val rail = Palette.ink.copy(alpha = .14f)
-    Column(modifier.width(width).fillMaxHeight().edgeLine().background(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
+    Column(modifier.width(width).fillMaxHeight().edgeLine().liquidSurface(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Sound path", fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Palette.ink, modifier = Modifier.weight(1f))
             Tip("Close") { Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Text("×", fontSize = 22.sp, color = Palette.ink2) } }
         }
         Text("Every step from the song to your speakers, live.", fontSize = 13.5.sp, color = Palette.ink2, modifier = Modifier.padding(top = 2.dp, end = 12.dp))
-        Column(Modifier.padding(top = 14.dp, end = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(top = 14.dp, end = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).liquidSurface(Palette.surface, RoundedCornerShape(14.dp), Palette.line).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.ink2, fontWeight = FontWeight.SemiBold)); append("Bit-perfect: "); pop()
                 append(soundPathVerdict(m, s, out))

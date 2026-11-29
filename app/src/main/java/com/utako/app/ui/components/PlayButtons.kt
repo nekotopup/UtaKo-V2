@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.utako.app.ui.Icons
+import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.liquidSurface
 
 /** Play (filled with the accent) and Shuffle, side by side, under a list's title. */
 @Composable
@@ -35,7 +37,9 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
 @Composable
 fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick).padding(start = 16.dp, end = 20.dp),
+        modifier.height(48.dp).clip(CircleShape)
+            .then(if (LocalLiquidGlass.current && (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)) Modifier.liquidSurface(CircleShape) else Modifier.background(fill))
+            .clickable(onClick = onClick).padding(start = 16.dp, end = 20.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides ink) {

@@ -84,6 +84,7 @@ import com.utako.app.ui.components.LocalImageClient
 import com.utako.app.ui.components.coverTint
 import com.utako.app.data.source.isLocal
 import com.utako.app.data.source.isRadio
+import com.utako.app.ui.theme.liquidSurface
 
 sealed interface SaveUi {
     data object Unsaved : SaveUi
@@ -192,7 +193,9 @@ fun NowPlayingContent(
                 BigCover(state, onClose, sleep, sleepLeft, onSleep, speedLabel, onSpeed, side, shown)
                 Column(
                     Modifier.fillMaxWidth().offset(y = minOf(maxHeight - body, shown + 16.dp)).onSizeChanged { body = with(density) { it.height.toDp() } }
-                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
+                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
+                        .liquidSurface(RoundedCornerShape(28.dp))
+                        .then(if (com.utako.app.ui.theme.LocalLiquidGlass.current) Modifier.padding(vertical = 12.dp) else Modifier),
                 ) {
                     TitleRow(song, save, note, onSave, onMore, onNote, Modifier.padding(horizontal = 12.dp), starred, onStar)
                     if (live) {

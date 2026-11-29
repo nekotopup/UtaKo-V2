@@ -44,6 +44,8 @@ import com.utako.app.BuildConfig
 import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.UpdateState
+import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.liquidSurface
 
 /** The main Settings page: category rows with a live line each. Every option lives on the page behind its row. */
 @Composable
@@ -160,7 +162,9 @@ internal fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
 internal fun Group(title: String, content: @Composable () -> Unit) {
     if (title.isNotEmpty()) Text(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape)
+        .then(if (LocalLiquidGlass.current) Modifier.liquidSurface(shape) else Modifier.background(MaterialTheme.colorScheme.surface))) {
         content()
     }
 }

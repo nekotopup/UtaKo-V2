@@ -110,6 +110,7 @@ fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
     val theme by s.theme.collectAsStateWithLifecycle()
     val pureBlack by s.pureBlack.collectAsStateWithLifecycle()
+    val liquidGlass by s.liquidGlass.collectAsStateWithLifecycle()
     val accent by s.accent.collectAsStateWithLifecycle()
     val accentColor by s.accentColor.collectAsStateWithLifecycle()
     val userName by s.name.collectAsStateWithLifecycle()
@@ -123,6 +124,7 @@ fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
             Item("Theme", below = true) {
                 Segments(listOf("Phone", "Light", "Dark"), theme.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setTheme(ThemeMode.entries[it]) }
             }
+            SwitchItem("Liquid Glass", "Translucent panels and soft highlights. Uses a tinted fallback when blur is unavailable.", liquidGlass, s::setLiquidGlass)
             SwitchItem("Pure black", "Black instead of dark grey. Saves battery on OLED.", pureBlack, s::setPureBlack)
             Item("Accent colour", AccentChoice.of(accent).label, onClick = { pickAccent = true }) {
                 androidx.compose.foundation.layout.Box(

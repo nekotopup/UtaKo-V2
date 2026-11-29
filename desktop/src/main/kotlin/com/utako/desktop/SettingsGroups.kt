@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 22.dp)) {
         if (title != null) Kicker(title, Modifier.padding(start = 4.dp, bottom = 10.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(14.dp)), content = content)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).liquidSurface(Palette.surface, RoundedCornerShape(14.dp), Palette.line), content = content)
     }
 }
 
@@ -199,6 +199,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val settings = lib.settings
     val name by settings.name.collectAsState()
     val theme by settings.theme.collectAsState()
+    val liquidGlass by settings.liquidGlass.collectAsState()
     val accent by settings.accent.collectAsState()
     val own by lib.homePicture.collectAsState()
     val scope = rememberCoroutineScope()
@@ -213,6 +214,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     }
     Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
+        Toggle("Liquid Glass", "Translucent surfaces with a soft sheen", liquidGlass, settings::setLiquidGlass)
         Item("Accent colour", AccentChoice.of(accent).label) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AccentChoice.entries.forEach { c ->

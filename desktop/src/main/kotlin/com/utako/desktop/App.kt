@@ -89,6 +89,8 @@ enum class Page(val label: String, val icon: ImageVector) {
 fun ApplyTheme(services: Services) {
     val theme by services.library.settings.theme.collectAsState()
     val accent by services.library.settings.accent.collectAsState()
+    val liquidGlass by services.library.settings.liquidGlass.collectAsState()
+    Palette.liquidGlass = liquidGlass
     val system = androidx.compose.foundation.isSystemInDarkTheme()
     Palette.dark = when (theme) { com.utako.app.data.ThemeMode.DARK -> true; com.utako.app.data.ThemeMode.LIGHT -> false; else -> system }
     val accentColor by services.library.settings.accentColor.collectAsState()

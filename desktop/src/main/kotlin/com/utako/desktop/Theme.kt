@@ -37,6 +37,7 @@ enum class AccentChoice(val label: String, val dark: Color, val light: Color) {
  */
 object Palette {
     var dark by mutableStateOf(true)
+    var liquidGlass by mutableStateOf(false)
     var accentChoice by mutableStateOf(AccentChoice.EMBER)
     /** The dark and light shades of a hand-picked accent, set by the window while the choice is CUSTOM. */
     var custom by mutableStateOf<Pair<Color, Color>?>(null)

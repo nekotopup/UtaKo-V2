@@ -28,6 +28,19 @@ class GlassContrastTest {
         }
     }
 
+    @Test fun liquidGlassKeepsBothTextColoursReadableIncludingItsHighlight() {
+        listOf(darkColors, lightColors, darkColors.copy(background = Color.Black)).forEach { scheme ->
+            backdrops.forEach { backdrop ->
+                val tinted = scheme.background.copy(alpha = GlassTint.LIQUID_ALPHA).compositeOver(backdrop)
+                val highlighted = Color.White.copy(alpha = GlassTint.SHEEN_ALPHA).compositeOver(tinted)
+                listOf(tinted, highlighted).forEach { glass ->
+                    assertTrue("primary text over $backdrop", contrastRatio(scheme.onSurface, glass) >= 4.5)
+                    assertTrue("secondary text over $backdrop", contrastRatio(scheme.onSurfaceVariant, glass) >= 4.5)
+                }
+            }
+        }
+    }
+
     @Test fun lightGlassKeepsTextReadableOverWorstBackdrops() {
         backdrops.forEach { b ->
             val glass = GlassTint.light.compositeOver(b)

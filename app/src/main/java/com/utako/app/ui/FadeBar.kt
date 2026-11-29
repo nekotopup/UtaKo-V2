@@ -47,6 +47,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.utako.app.Routes
 import com.utako.app.ui.components.rememberStill
+import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.LocalGlassBackdrop
+import com.utako.app.ui.theme.liquidSurface
+import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -141,6 +145,8 @@ fun FadeBar(
     pill: PillState = rememberPillState(), mini: @Composable () -> Unit = {},
 ) {
     val page = MaterialTheme.colorScheme.background
+    val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
+    val backdrop = LocalGlassBackdrop.current
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         modifier.fillMaxWidth()
@@ -168,7 +174,8 @@ fun FadeBar(
                 pill.moveTo(centre - half, centre + half, pill.width, still)
             }
             Row(
-                Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).padding(horizontal = 8.dp).selectableGroup()
+                Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).padding(horizontal = 8.dp)
+                    .then(if (liquid) Modifier.liquidSurface(CircleShape, backdrop) else Modifier).selectableGroup()
                     .onSizeChanged { pill.width = it.width }
                     // the splash's last bar lands on the selected tab's pill
                     .onGloballyPositioned {

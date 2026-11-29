@@ -36,7 +36,7 @@ import com.utako.app.player.RepeatMode
 fun SidePanel(services: Services, state: PlayerUiState, width: Dp, height: Dp, modifier: Modifier = Modifier) {
     val player = services.player
     val song = state.current
-    Column(modifier.width(width).fillMaxHeight().edgeLine().background(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 30.dp, bottom = 112.dp, start = if (width < 380.dp) 24.dp else 32.dp, end = if (width < 380.dp) 24.dp else 32.dp)) {
+    Column(modifier.width(width).fillMaxHeight().edgeLine().liquidSurface(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 30.dp, bottom = 112.dp, start = if (width < 380.dp) 24.dp else 32.dp, end = if (width < 380.dp) 24.dp else 32.dp)) {
         if (song == null) {
             Spacer(Modifier.weight(1f))
             Text("Nothing playing", fontFamily = Heading, fontSize = 24.sp, color = Palette.ink)
@@ -120,9 +120,9 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
         modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
             // real glass: what scrolls behind the bar is blurred, then tinted
             .hazeEffect(haze) {
-                style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = 28.dp)
+                style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint(if (Palette.liquidGlass) liquidTint(Palette.dark) else (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = if (Palette.liquidGlass) 24.dp else 28.dp)
             }
-            .border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp)).padding(horizontal = 18.dp),
+            .then(if (Palette.liquidGlass) Modifier.liquidSheen(RoundedCornerShape(18.dp)) else Modifier.border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
