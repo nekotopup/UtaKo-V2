@@ -56,7 +56,7 @@ class ChangeLog(private val client: OkHttpClient, private val file: File) {
         scope.launch {
             runCatching {
                 val body = client.newCall(Request.Builder().url(RELEASES_URL).header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "Utako/" + com.utako.app.data.AppVersion.name + " (+https://github.com/Alnyz/spotifry)").build()).execute().use {
+                    .header("User-Agent", "Utako/" + com.utako.app.data.AppVersion.name + " (+https://github.com/nekotopup/Utako-App)").build()).execute().use {
                     check(it.isSuccessful) { "GitHub said ${it.code}" }; it.body!!.string()
                 }
                 val list = parseDesktopLog(body)
