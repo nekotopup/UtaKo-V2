@@ -104,7 +104,7 @@ jobs:
           "$JAVA_HOME/bin/keytool" -exportcert -alias "$ANDROID_KEY_ALIAS" -keystore "$HOME/keys/utako-release.p12" \
             -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/utako-signing.der"
           expected=$(sha256sum "$RUNNER_TEMP/utako-signing.der" | cut -d ' ' -f 1)
-          actual=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer):? certificate SHA-256 digest: ([0-9a-f]{64})$/\2/p' | sort -u)
           test "$actual" = "$expected"
 
       - uses: actions/upload-artifact@v4
