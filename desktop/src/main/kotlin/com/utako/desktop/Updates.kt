@@ -130,10 +130,10 @@ class Updates(private val client: OkHttpClient, private val prefs: Prefs, privat
 }
 
 /** GitHub's list of this project's releases, newest first. */
-internal const val RELEASES_URL = "https://api.github.com/repos/nekotopup/UtaKo-V2/releases?per_page=30"
+internal const val RELEASES_URL = "https://api.github.com/repos/nekotopup/utako-downloads/releases?per_page=30"
 
 /** Only files from this project's own releases are downloaded. */
-internal const val ASSETS = "https://github.com/nekotopup/UtaKo-V2/releases/download/"
+internal const val ASSETS = "https://github.com/nekotopup/utako-downloads/releases/download/"
 
 enum class UpdateStep { Working, Done, Failed }
 data class UpdateProgress(val text: String, val step: UpdateStep)
