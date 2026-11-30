@@ -9,5 +9,7 @@ class VersionTest {
     @Test fun appVersionMatchesInstallerVersion() {
         val packaged = Regex("packageVersion = \"([^\"]+)\"").find(File("build.gradle.kts").readText())!!.groupValues[1]
         assertEquals(packaged, desktopVersion)
+        val android = Regex("versionName = \"([^\"]+)\"").find(File("../app/build.gradle.kts").readText())!!.groupValues[1]
+        assertEquals(android, packaged)
     }
 }
