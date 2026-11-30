@@ -62,6 +62,7 @@ sealed interface Route {
     data class Playlist(val id: Long) : Route { override val page = Page.Playlists }
     data object Settings : Route { override val page = Page.Settings }
     data object Equalizer : Route { override val page = Page.Settings }
+    data object ListenTogether : Route { override val page = Page.Settings }
     data object Rotation : Route { override val page = Page.Home }
     /** Live stations and nonstop mixes, opened from Home. */
     data object Radio : Route { override val page = Page.Home }
@@ -194,7 +195,8 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
                                 Route.Saved -> SavedPage(services, { route = it }, pad)
                                 Route.Playlists -> PlaylistsPage(services, { route = it }, pad)
                                 is Route.Playlist -> PlaylistPage(services, r.id, { route = it }, pad)
-                                Route.Settings -> SettingsPage(services, flow, { route = Route.Equalizer }, pad)
+                                Route.Settings -> SettingsPage(services, flow, { route = Route.Equalizer }, pad, onListenTogether = { route = Route.ListenTogether })
+                                Route.ListenTogether -> ListenTogetherPage(services.listenTogether, services.player, { route = Route.Settings }, pad, search = services.source::search)
                                 Route.Equalizer -> EqualizerPage(services, { route = Route.Settings }, pad)
                                 Route.Radio -> RadioPage(services, { route = Route.Home }, pad)
                                 Route.Rotation -> RotationPage(services, { route = Route.Home }, { route = Route.Spotifried }, { route = Route.Found(it, Route.Rotation) }, pad)

@@ -182,6 +182,9 @@ class MpvPlayer(
     /** What mpv is reading for the playing song: a file, or replay storage's link. */
     @Volatile private var playingUrl: String? = null
     private var speed = 1f
+    private var roomGuest = false
+    private var requestedSpeed = 1f
+    private var requestedPitch = 0
     @Volatile private var closed = false
     private var pitchRatio = 1.0
 
@@ -250,6 +253,7 @@ class MpvPlayer(
         }
     }
 
+    val volumeLevel: Float get() = synchronized(lock) { volume / 100f }
     fun setVolume(percent: Int): Unit = synchronized(lock) { volume = percent.coerceIn(0, 100); applyVolume() }
 
     override fun fade(gain: Float): Unit = synchronized(lock) { if (gain != this.gain) { this.gain = gain; applyVolume() } }
@@ -278,7 +282,7 @@ class MpvPlayer(
     }
 
     private var filtersWaiting = false
-    private fun chain() = (filters.mapNotNull { (n, f) -> f?.let { "@$n:$it" } } +
+    private fun chain() = (filters.mapNotNull { (n, f) -> f?.takeUnless { roomGuest && n == "quiet" }?.let { "@$n:$it" } } +
         listOfNotNull(sweepMode.takeIf { it != FILTER_OFF }?.let { "@xf:${Sound.sweep(it, SWEEP_OPEN_HZ[it]!!)}" })).joinToString(",")
 
     /** Moves the cutoff of the crossfade filter on [m] without touching the rest of its chain. */
@@ -293,7 +297,7 @@ class MpvPlayer(
     private fun applyFilters() { filtersWaiting = false; val c = chain(); all().forEach { it.set("af", c) } }
 
     /** The trim a song plays with: the listener's own, else the smart one while that is on. */
-    private fun trimOf(id: String): Trim? = trimFor(trims?.get(id), smartTrims?.get(id), smartTrimOn())
+    private fun trimOf(id: String): Trim? = if (roomGuest) null else trimFor(trims?.get(id), smartTrims?.get(id), smartTrimOn())
 
     /** What mpv reads for the song heard and where it is in that file now (ms), for the Equalizer's picture; null when nothing plays. */
     fun listening(): Pair<String, Long>? = synchronized(lock) {
@@ -305,8 +309,18 @@ class MpvPlayer(
 
     /** [speed] 0.5 to 2, [pitch] in semitones; mpv keeps the two apart. */
     fun setSpeedPitch(speed: Float, pitch: Int): Unit = synchronized(lock) {
-        this.speed = speed; pitchRatio = Math.pow(2.0, pitch / 12.0)
-        all().forEach { it.set("speed", speed.toDouble()); it.set("pitch", pitchRatio) }
+        requestedSpeed = speed; requestedPitch = pitch
+        this.speed = if (roomGuest) 1f else speed
+        pitchRatio = if (roomGuest) 1.0 else Math.pow(2.0, pitch / 12.0)
+        all().forEach { it.set("speed", this.speed.toDouble()); it.set("pitch", pitchRatio) }
+    }
+
+    override fun setRoomGuest(active: Boolean): Unit = synchronized(lock) {
+        if (roomGuest == active) return
+        roomGuest = active
+        if (active) { wants = false; pauseAll(true); letGo("following room host") }
+        setSpeedPitch(requestedSpeed, requestedPitch)
+        applyFilters()
     }
 
     // ---- commands
@@ -320,6 +334,15 @@ class MpvPlayer(
         smart = false
         wants = true; startAtMs = 0
         load(startIndex.coerceIn(songs.indices))
+    }
+
+    override fun prepareList(songs: List<Song>, startIndex: Int, from: String?) = synchronized(lock) {
+        loading?.cancel(); loading = null
+        wants = false; pauseAll(true)
+        if (songs.isEmpty()) { stopAll(); return }
+        queue = songs; this.from = from
+        shuffle = false; smart = false; repeat = RepeatMode.OFF; order = null; startAtMs = 0
+        load(startIndex.coerceIn(songs.indices), keepWants = true)
     }
 
     override fun shuffleList(songs: List<Song>, from: String?) {
@@ -384,7 +407,7 @@ class MpvPlayer(
      * turned on and at each song, so the mix keeps going through a long list. Offline or nothing found: plain Shuffle.
      */
     private fun fillSuggestions() {
-        if (!smart || filling || !shuffle || queue.isEmpty() || queue[index].isRadio) return
+        if (roomGuest || !smart || filling || !shuffle || queue.isEmpty() || queue[index].isRadio) return
         val ahead = (order ?: return).drop(1)
         val lastTip = ahead.indexOfLast { queue[it].suggested }
         if (lastTip >= 8 || ahead.size - lastTip - 1 < 3) return
@@ -419,7 +442,7 @@ class MpvPlayer(
      * on Repeat all only for a single song (that song alone is a mix to grow, then the mix repeats).
      */
     private fun appendSimilarIfNeeded() {
-        if (queue.isEmpty()) return
+        if (roomGuest || queue.isEmpty()) return
         val o = order
         val ahead = if (o != null) o.size - 1 else queue.size - 1 - index
         val last = queue[o?.last() ?: queue.lastIndex]
@@ -430,6 +453,7 @@ class MpvPlayer(
         scope.launch {
             val similar = try { related(last) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@launch }
             synchronized(lock) {
+                if (roomGuest) return@launch
                 val queued = queue.map { it.id }.toSet()
                 val add = similar.distinctBy { it.id }.filter { it.id !in queued }.take(20)
                 if (add.isEmpty()) return@launch
@@ -672,7 +696,7 @@ class MpvPlayer(
                     posNow = ms; posAt = System.nanoTime()
                     // a join sets the volume itself: the plain fade-out stays off near the join, and the new song comes in with the overlap
                     val held = stage is Fading || (stage is Waiting && durationMs - ms < fadeSeconds() * 1000L)
-                    val g = if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, fadeSeconds() * 1000L, ranOn)
+                    val g = if (roomGuest) 1f else if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, fadeSeconds() * 1000L, ranOn)
                     if (kotlin.math.abs(g - songGain) > .01f || (g == 1f) != (songGain == 1f)) { songGain = g; applyVolume() }
                     if (now - lastTick >= 400) { lastTick = now; _position.value = ms }
                 }
@@ -721,10 +745,10 @@ class MpvPlayer(
     /** Asks SponsorBlock about [song] once; a trim found for the song playing now is used at once. */
     private fun lookUpSmartTrim(song: Song) {
         val st = smartTrims ?: return
-        if (!smartTrimOn() || trims?.get(song.id) != null) return
+        if (roomGuest || !smartTrimOn() || trims?.get(song.id) != null) return
         scope.launch {
             runCatching { st.lookUp(song) }
-            synchronized(lock) { if (queue.getOrNull(index)?.id == song.id && trim == null) st[song.id]?.let { applyTrim(it) } }
+            synchronized(lock) { if (!roomGuest && queue.getOrNull(index)?.id == song.id && trim == null) st[song.id]?.let { applyTrim(it) } }
         }
     }
 
@@ -766,7 +790,7 @@ class MpvPlayer(
 
     /** Runs 20 times a second while a join is near or under way, else twice; says which. */
     private fun joinTick(): Boolean {
-        if (fadeSeconds() <= 0) { letGo("crossfade off"); return false }
+        if (roomGuest || fadeSeconds() <= 0) { letGo("crossfade off"); return false }
         val pos = now(posNow, posAt, wants && loaded && !buffering)
         when (val s = stage) {
             Watching -> {
@@ -946,6 +970,7 @@ class MpvPlayer(
             isPlaying = wants && loaded && !buffering && !ended,
             wantsPlay = wants && !ended,
             ended = ended, buffering = buffering && wants, failed = failed,
+            prepared = loaded && !buffering && !failed,
             durationMs = durationMs, wholeMs = wholeMs, trim = trim,
             queue = queue, currentIndex = index, shuffle = shuffle, smart = smart && shuffle, repeatMode = repeat, order = order, from = from,
             quality = if (loaded) qualityLabel(codec, bitrate, rate, sourceBits) else null,

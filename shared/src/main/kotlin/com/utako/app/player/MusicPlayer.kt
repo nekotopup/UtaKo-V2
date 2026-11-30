@@ -40,6 +40,8 @@ data class PlayerUiState(
     val quality: String? = null,
     /** A live station's own "now playing" text (song and artist), when it sends one. */
     val onAir: String? = null,
+    /** Ready to start immediately, even while deliberately paused for a room's buffer barrier. */
+    val prepared: Boolean = false,
 ) {
     /** The play button shows a ring: the song is wanted and sound hasn't arrived yet. */
     val loading get() = wantsPlay && buffering && !failed
@@ -62,6 +64,14 @@ interface MusicPlayer : SongPlayer {
     val state: StateFlow<PlayerUiState>
     /** Kept apart from [state]: it ticks twice a second, and only the progress bars and lyrics need it. */
     val position: StateFlow<Long>
+
+    /** Suppress local timing effects while following a room host. */
+    fun setRoomGuest(active: Boolean) {}
+
+    /** Prepare a remote queue without playing any audio. Unsupported players must not start it. */
+    fun prepareList(songs: List<Song>, startIndex: Int, from: String? = null) {
+        throw UnsupportedOperationException("Paused preparation is not supported")
+    }
 
     fun toggle()
     /** Unlike [toggle], this also stops a song that is still loading. */

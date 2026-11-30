@@ -54,7 +54,7 @@ private enum class SettingsGroup(val title: String, val icon: ImageVector) {
 private var viaKeys by mutableStateOf(false)
 
 @Composable
-fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit = {}, modifier: Modifier = Modifier, onListenTogether: () -> Unit = {}) {
     val lib = services.library
     val settings = lib.settings
     val name by settings.name.collectAsState()
@@ -114,7 +114,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
     ) {
         val split = maxWidth >= SPLIT_WIDTH
         Column(Modifier.fillMaxSize()) {
-            PageHeader("Settings")
+            PageHeader("Settings", actions = { Pill("Listen Together", Icons.Headphones, glass = true, onClick = onListenTogether) })
             Spacer(Modifier.height(24.dp))
             if (split) Row(Modifier.fillMaxSize()) {
                 GroupList(selected, summary = ::summary, split = true, onPick = ::pick, modifier = Modifier.width(300.dp))

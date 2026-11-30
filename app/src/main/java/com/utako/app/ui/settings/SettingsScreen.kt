@@ -82,6 +82,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
             }
             Group("") {
                 NavRow(com.utako.app.ui.Icons.Storage, "Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…") { onOpen(Routes.STORAGE) }
+                NavRow(com.utako.app.ui.Icons.Headphones, "Listen Together", "Create or join a shared listening room") { onOpen(Routes.LISTEN_TOGETHER) }
                 NavRow(com.utako.app.ui.Icons.History, "History", "Searches and listening history") { onOpen(Routes.SETTINGS_HISTORY) }
             }
             DiscordGroup()

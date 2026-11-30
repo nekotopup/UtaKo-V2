@@ -72,7 +72,18 @@ class Services(
     val sound: kotlinx.coroutines.flow.StateFlow<MpvSound> = kotlinx.coroutines.flow.MutableStateFlow(MpvSound()),
     /** Songs whose better copy is on its way for the next play: id to its source. */
     val betterComing: kotlinx.coroutines.flow.StateFlow<Map<String, String>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
+    val getVolume: () -> Float = { 1f },
 ) {
+    private val listeningRoom = lazy {
+        com.utako.app.listentogether.ListenTogether(
+            library.client, FilePrefs(File(library.dir, "listen_together.json")), player,
+            CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate),
+            getVolume = getVolume, setVolume = { setVolume((it * 100).toInt().coerceIn(0, 100)) },
+        )
+    }
+    val listenTogether get() = listeningRoom.value
+    fun closeListenTogether() { if (listeningRoom.isInitialized()) listeningRoom.value.close() }
+
     /** Set by the window: bring it to the front (the media widget's "open"), and quit. */
     var raise: () -> Unit = {}
     var quit: () -> Unit = {}
@@ -152,8 +163,8 @@ fun productionServices(): Services {
     scope.launch { kotlinx.coroutines.flow.combine(settings.jioSaavn, settings.monochrome, ::Pair).drop(1).collect { resolver.clear() } }
     val brainz = com.utako.app.data.spotifried.MusicBrainz(client, userAgent = "Utako/$APP_VERSION (https://github.com/nekotopup/Utako-App)")
     lateinit var services: Services
-    services = Services(scope, source, library, player, player::setVolume, lyrics = library.lyrics::get, close = { services.mpris?.close(); player.close(); replay.close(); library.db.close() }, sleep = SleepTimer(scope, player), replay = replay, listening = player::listening,
-        lookUpYears = { lookUpSongYears(library, scope, brainz) }, notice = player.notice, output = output, sound = player.sound, betterComing = better.coming)
+    services = Services(scope, source, library, player, player::setVolume, lyrics = library.lyrics::get, close = { services.closeListenTogether(); services.mpris?.close(); player.close(); replay.close(); library.db.close() }, sleep = SleepTimer(scope, player), replay = replay, listening = player::listening,
+        lookUpYears = { lookUpSongYears(library, scope, brainz) }, notice = player.notice, output = output, sound = player.sound, betterComing = better.coming, getVolume = { player.volumeLevel })
     services.lookUpYears()
     library.forYou = com.utako.app.data.ForYouShelf(library.db, source, library.prefs, settings, library::notSuggested, scope).also { it.start() }
     scope.launch { library.musicFolder.refresh() }

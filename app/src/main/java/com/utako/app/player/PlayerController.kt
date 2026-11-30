@@ -27,6 +27,7 @@ class PlayerController(
     private val recentlyPlayed: suspend () -> Set<String> = { emptySet() },
     private val saveTrim: (String, Trim?) -> Unit = { _, _ -> },
     private val knownKbps: (String, Long) -> Int? = { _, _ -> null },
+    private val onRoomGuest: (Boolean) -> Unit = {},
 ) : MusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerUiState())
@@ -39,6 +40,7 @@ class PlayerController(
     private var from: String? = null
     // the service knows too; kept here so the button shows the step at once
     private var smart = false
+    private var roomGuest = false
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
     init {
@@ -103,6 +105,7 @@ class PlayerController(
             ended = c.playbackState == Player.STATE_ENDED,
             buffering = c.playbackState == Player.STATE_BUFFERING,
             failed = c.playerError != null,
+            prepared = c.playbackState == Player.STATE_READY && c.currentMediaItem != null,
             trim = trim,
             // the player's own length is the most exact, but it only covers the whole song when no end is set
             wholeMs = wholeMs,
@@ -151,6 +154,24 @@ class PlayerController(
         c.prepare()
         c.play()
     }
+    val volumeLevel: Float get() = controller?.volume ?: 1f
+    fun setVolumeLevel(value: Float) = run { it.volume = value.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 1f }
+
+    override fun setRoomGuest(active: Boolean) {
+        roomGuest = active
+        onRoomGuest(active)
+    }
+
+    override fun prepareList(songs: List<Song>, startIndex: Int, from: String?) = run { c ->
+        this.from = from
+        smart = false
+        c.pause()
+        c.shuffleModeEnabled = false
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setMediaItems(songs.map { if (roomGuest) it.toMediaItem(trim = null) else it.toMediaItem() }, if (songs.isEmpty()) 0 else startIndex.coerceIn(songs.indices), 0)
+        c.prepare()
+    }
+
     override fun toggle() = run {
         if (it.isPlaying) it.pause()
         else { if (needsPrepare(it.playbackState)) it.prepare(); it.play() }

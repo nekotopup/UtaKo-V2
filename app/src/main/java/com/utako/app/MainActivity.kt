@@ -131,6 +131,7 @@ object Routes {
     const val LISTEN = "listen"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
+    const val LISTEN_TOGETHER = "settings/listen-together"
     const val EQUALIZER = "settings/equalizer"
     const val STORAGE = "settings/storage"
     const val SETTINGS_SOUND = "settings/sound"
@@ -432,6 +433,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             LaunchedEffect(Unit) { com.utako.app.data.spotifried.enqueueYearLookup(context) }
                             com.utako.app.ui.spotifried.SpotifriedScreen(vm, { nav.popBackStack() }, inset)
                         }
+                        composable(Routes.LISTEN_TOGETHER) { com.utako.app.ui.listentogether.ListenTogetherScreen(c.listenTogether, c.player, { nav.popBackStack() }, inset, search = c.source::search) }
                         composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates) }
                         composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
                         composable(Routes.SETTINGS_LOOK) { com.utako.app.ui.settings.LookSettings(settingsVm, { nav.popBackStack() }, inset) }

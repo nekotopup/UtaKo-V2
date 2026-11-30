@@ -108,10 +108,11 @@ class PlaybackService : MediaSessionService() {
         c.audioTap.attach(player)
         c.audioTap.gainDb = { if (loudness.enabled) loudness.leveler.currentGainDb else null }
         scope.launch { c.settings.sameLoudness.collect { loudness.enabled = it; tailLoudness?.enabled = it } }
-        scope.launch { c.settings.skipSilence.collect { player.skipSilenceEnabled = it } }
+        scope.launch { kotlinx.coroutines.flow.combine(c.settings.skipSilence, c.roomGuest) { skip, guest -> skip && !guest }.collect { player.skipSilenceEnabled = it } }
         scope.launch {
-            kotlinx.coroutines.flow.combine(c.settings.speed, c.settings.pitch) { s, p -> s to p }.collect { (s, p) ->
-                // pitch in semitones: each one is the twelfth root of 2
+            kotlinx.coroutines.flow.combine(c.settings.speed, c.settings.pitch, c.roomGuest) { s, p, guest ->
+                if (guest) 1f to 0 else s to p
+            }.collect { (s, p) ->
                 player.playbackParameters = androidx.media3.common.PlaybackParameters(s, 2.0.pow(p / 12.0).toFloat())
             }
         }
@@ -128,7 +129,8 @@ class PlaybackService : MediaSessionService() {
         scope.launch(Dispatchers.Main) {
             // ponytail: polls the position 20 times a second while a fade is set and music plays; a timer per song end if battery shows it
             while (true) {
-                val fadeMs = c.settings.fadeSeconds.value * 1000L
+                if (c.roomGuest.value && join != null) { join?.release(); join = null }
+                val fadeMs = if (c.roomGuest.value) 0L else c.settings.fadeSeconds.value * 1000L
                 val matching = fadeMs > 0
                 if (matching && join == null) join = newJoin(player, dataSource, equalizer, loudness, levels)
                 // null with the setting off, and whenever no join is under way: the fade below goes on as always
@@ -421,6 +423,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun appendSimilarIfNeeded(player: ExoPlayer) {
+        if ((application as MusicApp).container.roomGuest.value) return
         val size = player.mediaItemCount
         if (size == 0) return
         val lastId = player.getMediaItemAt(size - 1).mediaId
@@ -430,6 +433,7 @@ class PlaybackService : MediaSessionService() {
         val c = (application as MusicApp).container
         scope.launch {
             val similar = try { c.source.related(player.getMediaItemAt(size - 1).toSong()) } catch (_: Exception) { return@launch }
+            if (c.roomGuest.value) return@launch
             val queued = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
             similar.filter { it.id !in queued }.take(20).forEach { c.db.songs().upsert(it.toEntity()) }
             player.addMediaItems(similar.filter { it.id !in queued }.take(20).map { it.toMediaItem() })
@@ -468,11 +472,12 @@ class PlaybackService : MediaSessionService() {
      * started, it goes on from the same moment, or from the new start if that moment is in the skipped talking.
      */
     private fun smartTrim(player: ExoPlayer, id: String) {
-        if (isRadioId(id)) return
+        if ((application as MusicApp).container.roomGuest.value || isRadioId(id)) return
         val c = (application as MusicApp).container
         val song = (0 until player.mediaItemCount).map(player::getMediaItemAt).firstOrNull { it.mediaId == id }?.toSong() ?: return
         scope.launch {
             if (c.settings.smartTrim.value) c.smartTrims.lookUp(song)
+            if (c.roomGuest.value) return@launch
             val trim = trimOf(id)
             // replacing moves a song to a random place in the shuffle order; put the order back after
             val order = if (player.shuffleModeEnabled) player.order() else null
@@ -576,6 +581,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        (application as MusicApp).container.leaveListeningRoomIfStarted()
         (application as MusicApp).container.listenLog.write(listens.moved(null, byListener = false))
         scope.cancel()
         join?.release()

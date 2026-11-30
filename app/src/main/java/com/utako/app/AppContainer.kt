@@ -67,7 +67,9 @@ class AppContainer(private val context: Context) {
     }
     init { choosing.onBetter = { song, stream -> upgrader.offer(song, stream) } }
     // "Play the whole song" means whole: the smart trim is turned off for that song too
-    val player by lazy { PlayerController(context.applicationContext, recentlyPlayed = ::recentlyPlayed, knownKbps = ::streamKbps, saveTrim = { id, t -> trims[id] = t; if (t == null) smartTrims.turnOff(id) }) }
+    private val _roomGuest = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val roomGuest: kotlinx.coroutines.flow.StateFlow<Boolean> = _roomGuest
+    val player by lazy { PlayerController(context.applicationContext, recentlyPlayed = ::recentlyPlayed, knownKbps = ::streamKbps, saveTrim = { id, t -> trims[id] = t; if (t == null) smartTrims.turnOff(id) }, onRoomGuest = { _roomGuest.value = it }) }
     /**
      * The playing song's bitrate for the quality label: YouTube's figure when it was looked up this run, otherwise
      * worked out from the saved file's or the cached song's size over its whole length ([wholeMs]).
@@ -102,8 +104,18 @@ class AppContainer(private val context: Context) {
     val autoEq = com.utako.app.data.AutoEqSource(client, java.io.File(filesDir, "autoeq"))
     val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
     val settings = Settings(prefs)
-        .also { s -> com.utako.app.player.trimOf = { com.utako.app.player.trimFor(trims[it], smartTrims[it], s.smartTrim.value) } }
+        .also { s -> com.utako.app.player.trimOf = { if (roomGuest.value) null else com.utako.app.player.trimFor(trims[it], smartTrims[it], s.smartTrim.value) } }
     val discord = com.utako.app.data.discord.PhoneDiscord(client, context.noBackupFilesDir)
+    /** Created only when opened; the socket starts only after Create or Join. Session tokens stay in memory. */
+    private val listeningRoom = lazy {
+        com.utako.app.listentogether.ListenTogether(
+            client, context.getSharedPreferences("listen_together", Context.MODE_PRIVATE).asPrefs(), player,
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
+            getVolume = { player.volumeLevel }, setVolume = player::setVolumeLevel,
+        )
+    }
+    val listenTogether get() = listeningRoom.value
+    fun leaveListeningRoomIfStarted() { if (listeningRoom.isInitialized()) listeningRoom.value.leave() }
     val radioBrowser = com.utako.app.data.source.RadioBrowser(client)
     val radioFavourites = com.utako.app.data.RadioFavourites(prefs.asPrefs())
     val artistLogos by lazy { com.utako.app.data.spotifried.ArtistLogos(client, java.io.File(context.cacheDir, "artist_logos_official"), apiUserAgent, { settings.fanartKey.value }, projectKey = BuildConfig.FANART_PROJECT_KEY) }
