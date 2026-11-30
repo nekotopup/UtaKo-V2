@@ -69,7 +69,7 @@ compose.desktop {
 
 // the copy into the app drops the "may run" mark from mpv, ffmpeg and ffprobe, which macOS then refuses to start; the disk
 // image is made from this app folder, so putting the mark back here covers both
-tasks.matching { it.name == "createDistributable" }.configureEach {
+tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
     doLast {
         outputs.files.asFileTree.matching { include("**/resources/mpv", "**/resources/ffmpeg", "**/resources/ffprobe") }.forEach { it.setExecutable(true, false) }
     }

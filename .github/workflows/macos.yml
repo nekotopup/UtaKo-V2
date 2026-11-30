@@ -49,11 +49,11 @@ jobs:
         run: ./gradlew :shared:test :desktop:test --continue
 
       - name: Disk image
-        run: ./gradlew :desktop:packageDmg :desktop:createDistributable
+        run: ./gradlew :desktop:packageReleaseDmg :desktop:createReleaseDistributable
 
       - name: Start the packaged app and take a picture
         run: |
-          app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -name "*.app" | head -1)
+          app=$(find desktop/build/compose/binaries/main-release/app -maxdepth 1 -name "*.app" | head -1)
           echo "starting $app"
           res="$app/Contents/app/resources"; ls -la "$res" || find "$app" -name mpv -exec ls -la {} \;
           "$res/mpv" --version | head -1 || true
@@ -71,7 +71,7 @@ jobs:
         run: |
           mkdir -p out
           v=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)
-          for f in desktop/build/compose/binaries/main/dmg/*.dmg; do cp "$f" "out/Utako-$v-macos-arm64.dmg"; done
+          for f in desktop/build/compose/binaries/main-release/dmg/*.dmg; do cp "$f" "out/Utako-$v-macos-arm64.dmg"; done
           ls -la out
 
       - uses: actions/upload-artifact@v4

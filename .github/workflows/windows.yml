@@ -53,12 +53,12 @@ jobs:
       - name: Installer
         id: installer
         shell: bash
-        run: ./gradlew :desktop:packageMsi :desktop:createDistributable
+        run: ./gradlew :desktop:packageReleaseMsi :desktop:createReleaseDistributable
 
       - name: Start the packaged app and take a picture
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Recurse desktop/build/compose/binaries/main/app -Filter utako.exe | Select-Object -First 1
+          $exe = Get-ChildItem -Recurse desktop/build/compose/binaries/main-release/app -Filter utako.exe | Select-Object -First 1
           Write-Host "starting $($exe.FullName)"
           $app = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 30
@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          for f in desktop/build/compose/binaries/main/msi/*.msi; do cp "$f" "out/Utako-$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)-windows-x64.msi"; done
+          for f in desktop/build/compose/binaries/main-release/msi/*.msi; do cp "$f" "out/Utako-$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)-windows-x64.msi"; done
           ls -la out
 
       - uses: actions/upload-artifact@v4
