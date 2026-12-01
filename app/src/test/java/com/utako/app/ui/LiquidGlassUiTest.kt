@@ -45,8 +45,8 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.LIGHT) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNodeWithContentDescription("Liquid Glass").performClick()
-        compose.onNodeWithContentDescription("Glass lens effect").performClick()
+        compose.onNodeWithContentDescription("Liquid Glass").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Glass lens effect").performScrollTo().performClick()
         compose.onNodeWithText("Kuat").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {
