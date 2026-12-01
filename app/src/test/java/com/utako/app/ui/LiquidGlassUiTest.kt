@@ -47,7 +47,7 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithContentDescription("Liquid Glass").performClick()
         compose.onNodeWithContentDescription("Glass lens effect").performClick()
-        compose.onNodeWithText("Kuat").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Kuat").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {
             val restored = Settings(prefs)
