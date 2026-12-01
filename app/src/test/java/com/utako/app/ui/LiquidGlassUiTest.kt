@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.utako.app.data.EffectLevel
@@ -46,8 +47,8 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithContentDescription("Liquid Glass").performClick()
         compose.onNodeWithContentDescription("Glass lens effect").performClick()
-        compose.onNodeWithText("Kuat").performClick().assertIsSelected()
-        compose.onNodeWithContentDescription("Pure black").performClick().assertIsSelected()
+        compose.onNodeWithText("Kuat").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {
             val restored = Settings(prefs)
             assertEquals(true, restored.liquidGlass.value)
@@ -64,7 +65,7 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.DARK) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNodeWithText("Bulat").performClick().assertIsSelected()
+        compose.onNodeWithText("Bulat").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle { assertEquals(com.utako.app.data.IconStyle.ROUND, Settings(prefs).iconStyle.value) }
     }
 

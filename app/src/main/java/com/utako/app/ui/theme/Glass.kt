@@ -24,8 +24,9 @@ import dev.chrisbanes.haze.hazeSource
 object GlassTint {
     val dark = darkColors.background.copy(alpha = 0.84f)
     val light = lightColors.background.copy(alpha = 0.86f)
-    const val LIQUID_ALPHA = 0.76f
-    const val NAV_ALPHA = 0.70f
+    // Keep secondary labels readable even when bright artwork passes behind the blur.
+    const val LIQUID_ALPHA = 0.90f
+    const val NAV_ALPHA = LIQUID_ALPHA
     const val SHEEN_ALPHA = 0.04f
 }
 
