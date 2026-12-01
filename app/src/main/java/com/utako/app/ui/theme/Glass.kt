@@ -35,7 +35,7 @@ object GlassTint {
     val dark = darkColors.background.copy(alpha = 0.84f)
     val light = lightColors.background.copy(alpha = 0.86f)
     const val LIQUID_ALPHA = 0.90f
-    const val NAV_ALPHA = 0.86f
+    const val NAV_ALPHA = LIQUID_ALPHA
     const val SHEEN_ALPHA = 0.04f
 }
 
