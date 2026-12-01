@@ -62,6 +62,10 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
     val savedIds by lib.db.songs().observeSaved().collectAsState(emptyList())
     val saved = song != null && savedIds.any { it.id == song.id }
     val shift by lib.settings.lyricsShift.collectAsState()
+    var showSoundStyle by remember { mutableStateOf(false) }
+    var showAdvancedSound by remember { mutableStateOf(false) }
+    if (showSoundStyle) SoundStyleDialog(lib.settings, { showSoundStyle = false }) { showSoundStyle = false; showAdvancedSound = true }
+    if (showAdvancedSound) SpeedPitchDialog(lib.settings) { showAdvancedSound = false }
 
     if (song == null) {
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
@@ -114,7 +118,9 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
                         if (!song.isRadio) Box {
                             var menu by remember { mutableStateOf(false) }
                             Pill("More", Icons.More, glass = true) { menu = true }
-                            if (menu) SongMenu(services, song, { menu = false }) {}
+                            if (menu) SongMenu(services, song, { menu = false }) { close ->
+                                androidx.compose.material3.DropdownMenuItem({ Text("Sound style") }, onClick = { close(); showSoundStyle = true })
+                            }
                         }
                     }
                 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -46,10 +47,11 @@ import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.UpdateState
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.liquidSurface
+import kotlinx.coroutines.flow.collect
 
 /** The main Settings page: category rows with a live line each. Every option lives on the page behind its row. */
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, onOpen: (String) -> Unit, modifier: Modifier = Modifier, updates: com.utako.app.data.Updates? = null) {
+fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, onOpen: (String) -> Unit, modifier: Modifier = Modifier, updates: com.utako.app.data.Updates? = null, onBottomChanged: (Boolean) -> Unit = {}) {
     val s = vm.settings
     val fade by s.fadeSeconds.collectAsStateWithLifecycle()
     val eqOn by s.eqOn.collectAsStateWithLifecycle()
@@ -69,8 +71,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     ).joinToString(", ").ifEmpty { if (monochrome) "Lossless on" else "Default" }
     val sources = com.utako.app.data.Lyrics.SOURCES
     val checked = updates?.lastChecked?.collectAsStateWithLifecycle()?.value ?: 0L
+    val listState = rememberLazyListState()
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onBottomChanged(false) } }
+    androidx.compose.runtime.LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { !listState.canScrollForward && listState.canScrollBackward }
+            .collect(onBottomChanged)
+    }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Settings", onBack = onBack) }
         if (updates != null) item { UpdateBanner(updates) }
         item {

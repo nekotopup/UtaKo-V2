@@ -70,25 +70,36 @@ class SpatialProcessor : BaseAudioProcessor() {
     override fun onFlush(metadata: AudioProcessor.StreamMetadata) { if (isActive) s.configure(inputAudioFormat.sampleRate) }
 }
 
-/** [FineTune] in the sound path, after the spatial step. Two-channel sound only; neutral settings pass it untouched. */
+/** [FineTune] and player style DSP after the spatial step. Mono is duplicated to stereo so rotation also works on it. */
 @UnstableApi
 class FineTuneProcessor : BaseAudioProcessor() {
     private val t = FineTune()
+    private val styleDsp = SoundStyleDsp()
     @Volatile private var setting = FineTuneSetting()
+    @Volatile private var style = SoundStyle.NORMAL
 
     fun set(s: FineTuneSetting) { setting = s }
+    fun setStyle(s: SoundStyle) { style = s }
 
     override fun onConfigure(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
-        if (f.encoding == C.ENCODING_PCM_16BIT) f else AudioProcessor.AudioFormat.NOT_SET
+        if (f.encoding != C.ENCODING_PCM_16BIT) AudioProcessor.AudioFormat.NOT_SET
+        else if (f.channelCount == 1) AudioProcessor.AudioFormat(f.sampleRate, 2, f.encoding) else f
 
     override fun queueInput(input: ByteBuffer) {
         if (!input.hasRemaining()) return
-        t.setting = setting
-        val out = replaceOutputBuffer(input.remaining())
+        val current = setting
+        t.setting = current
+        styleDsp.style = style
+        val mono = inputAudioFormat.channelCount == 1
+        val out = replaceOutputBuffer(input.remaining() * if (mono) 2 else 1)
         input.order(out.order())
-        if (!setting.neutral && inputAudioFormat.channelCount == 2) {
-            while (input.remaining() >= 4) {
-                t.process(input.getShort() / 32768f, input.getShort() / 32768f)
+        if (mono || ((!current.neutral || styleDsp.style != SoundStyle.NORMAL) && inputAudioFormat.channelCount == 2)) {
+            val bytes = if (mono) 2 else 4
+            while (input.remaining() >= bytes) {
+                val l = input.getShort() / 32768f
+                val r = if (mono) l else input.getShort() / 32768f
+                styleDsp.process(l, r)
+                t.process(styleDsp.outL, styleDsp.outR)
                 out.putShort(Math.round(t.outL * 32768f).coerceIn(-32768, 32767).toShort())
                 out.putShort(Math.round(t.outR * 32768f).coerceIn(-32768, 32767).toShort())
             }
@@ -97,5 +108,7 @@ class FineTuneProcessor : BaseAudioProcessor() {
         out.flip()
     }
 
-    override fun onFlush(metadata: AudioProcessor.StreamMetadata) { if (isActive) t.configure(inputAudioFormat.sampleRate) }
+    override fun onFlush(metadata: AudioProcessor.StreamMetadata) {
+        if (isActive) { t.configure(inputAudioFormat.sampleRate); styleDsp.configure(inputAudioFormat.sampleRate) }
+    }
 }

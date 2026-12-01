@@ -21,6 +21,39 @@ import kotlin.math.log10
 class SoundTest {
     @Test fun flatIsNoFilter() = assertNull(Sound.equalizer(List(10) { 0 }))
 
+    /** Exercises the actual lavfi graphs, including reverb labels and stereo rotation, when ffmpeg is installed. */
+    @Test fun playerStyleGraphsAcceptMonoAudio() {
+        assumeTrue("ffmpeg not installed", runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))
+        assertNull(Sound.style(com.utako.app.player.SoundStyle.NORMAL))
+        for (style in listOf(com.utako.app.player.SoundStyle.LO_FI, com.utako.app.player.SoundStyle.ROTATING, com.utako.app.player.SoundStyle.SLOWED_REVERB, com.utako.app.player.SoundStyle.CONCERT)) {
+            val graph = Sound.style(style)!!.removePrefix("lavfi=[").removeSuffix("]")
+            val process = ProcessBuilder("ffmpeg", "-hide_banner", "-f", "lavfi", "-i", "sine=f=440:sample_rate=48000:duration=1", "-af", graph, "-f", "null", "-").redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            assertEquals("$style: $output", 0, process.waitFor())
+        }
+    }
+
+    @Test fun rotationKeepsMovingAcrossTwoCycles() {
+        assumeTrue("ffmpeg not installed", runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))
+        val graph = Sound.style(com.utako.app.player.SoundStyle.ROTATING)!!.removePrefix("lavfi=[").removeSuffix("]")
+        val process = ProcessBuilder("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=440:sample_rate=8000:duration=17", "-af", graph, "-f", "f32le", "-").start()
+        val audio = java.nio.ByteBuffer.wrap(process.inputStream.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val errors = process.errorStream.bufferedReader().readText()
+        assertEquals(errors, 0, process.waitFor())
+        fun difference(second: Int): Double {
+            var left = 0.0; var right = 0.0
+            for (frame in (second * 8000 - 2000) until (second * 8000 + 2000)) {
+                val l = audio.getFloat(frame * 8); val r = audio.getFloat(frame * 8 + 4)
+                left += l * l; right += r * r
+            }
+            return left - right
+        }
+        val first = difference(2); val second = difference(6)
+        assertTrue("rotation must cross ears", first * second < 0 && kotlin.math.abs(first) > 1 && kotlin.math.abs(second) > 1)
+        assertEquals(first, difference(10), .1)
+        assertEquals(second, difference(14), .1)
+    }
+
     /** Tones through ffmpeg's filters land where the phone's maths says they do. Skipped without ffmpeg. */
     @Test fun theFilterSoundsLikeThePhonesCurve() {
         assumeTrue("ffmpeg not installed", runCatching { ProcessBuilder("ffmpeg", "-version").start().waitFor() == 0 }.getOrDefault(false))

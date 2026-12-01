@@ -1,5 +1,10 @@
 package com.utako.app.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.chrisbanes.haze.HazeState
+import com.utako.app.ui.theme.glass
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -49,6 +54,7 @@ import com.utako.app.Routes
 import com.utako.app.ui.components.rememberStill
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.LocalGlassBackdrop
+import com.utako.app.ui.theme.GlassTint
 import com.utako.app.ui.theme.liquidSurface
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.coroutineScope
@@ -142,11 +148,12 @@ private suspend fun PillState.moveTo(l: Float, r: Float, width: Int, still: Bool
 @Composable
 fun FadeBar(
     tabs: List<BarTab>, route: String?, onTab: (String) -> Unit, playing: Boolean, modifier: Modifier = Modifier,
-    pill: PillState = rememberPillState(), mini: @Composable () -> Unit = {},
+    pill: PillState = rememberPillState(), haze: HazeState? = null, compact: Boolean = false, mini: @Composable () -> Unit = {},
 ) {
     val page = MaterialTheme.colorScheme.background
     val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
-    val backdrop = LocalGlassBackdrop.current
+    val backdrop = haze ?: LocalGlassBackdrop.current
+    val still = rememberStill()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
         modifier.fillMaxWidth()
@@ -157,14 +164,27 @@ fun FadeBar(
                 val colorStops = stops.reversed().map { (d, a) -> (1f - d.toPx() / h).coerceIn(0f, 1f) to page.copy(alpha = a) }.toTypedArray()
                 drawRect(Brush.verticalGradient(colorStops = colorStops, startY = 0f, endY = h))
             }
+            .then(if (still) Modifier else Modifier.animateContentSize())
             .padding(top = FadeBarSpec.FADE),
     ) {
         // an empty pointerInput: it is in the touch path, so the page under this part hears nothing, but it consumes nothing itself.
         // (Consuming every event here cancelled any tap whose finger moved a pixel between down and up.)
-        Column(Modifier.fillMaxWidth().pointerInput(Unit) {}) {
+        Column(Modifier.fillMaxWidth().pointerInput(Unit) {}) barContent@{
+            if (compact) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    val home = tabs.first { it.route == Routes.LISTEN }
+                    val surface = if (liquid) Modifier.liquidSurface(CircleShape, backdrop, animated = true, alpha = GlassTint.NAV_ALPHA)
+                        else if (backdrop != null) Modifier.glass(backdrop, CircleShape) else Modifier
+                    Box(Modifier.size(FadeBarSpec.MINI).then(surface).clickable(onClickLabel = home.label) { onTab(home.route) }, Alignment.Center) {
+                        Icon(home.icon, home.label, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                    if (playing) Box(Modifier.weight(1f)) { mini() }
+                }
+                Box(Modifier.height(navInset))
+                return@barContent
+            }
             if (playing) Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = FadeBarSpec.MINI_GAP)) { mini() }
             val selected = tabs.indexOfFirst { tabSelected(it.route, route) }
-            val still = rememberStill()
             val density = LocalDensity.current
             val accent = MaterialTheme.colorScheme.primary
             LaunchedEffect(selected, pill.width, still) {
@@ -175,7 +195,7 @@ fun FadeBar(
             }
             Row(
                 Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).padding(horizontal = 8.dp)
-                    .then(if (liquid) Modifier.liquidSurface(CircleShape, backdrop) else Modifier).selectableGroup()
+                    .then(if (liquid) Modifier.liquidSurface(RoundedCornerShape(28.dp), backdrop, animated = true, alpha = GlassTint.NAV_ALPHA) else Modifier).selectableGroup()
                     .onSizeChanged { pill.width = it.width }
                     // the splash's last bar lands on the selected tab's pill
                     .onGloballyPositioned {

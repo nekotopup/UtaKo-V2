@@ -404,11 +404,13 @@ fun NoteDialog(services: Services, songId: String, initial: String, onDismiss: (
 fun SpeedPitchDialog(settings: Settings, onDismiss: () -> Unit) {
     val speed by settings.speed.collectAsState()
     val pitch by settings.pitch.collectAsState()
+    val soundStyle by settings.soundStyle.collectAsState()
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Palette.surface,
         title = { Text("Speed and pitch", fontFamily = Heading, fontSize = 22.sp) },
         text = {
             Column(Modifier.width(340.dp)) {
+                if (soundStyle.linkedPitch) Text("This style links pitch to speed. Pitch steps add to that change; choose Normal in Sound style to unlink.", color = Palette.ink2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Speed", color = Palette.ink)
                     Text(speedPitchLabel(speed, 0) ?: "1×", color = Palette.accent, fontWeight = FontWeight.SemiBold)
@@ -434,7 +436,7 @@ fun SpeedPitchDialog(settings: Settings, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onDismiss) { Text("Done", color = Palette.accent) } },
         dismissButton = {
-            if (speed != 1f || pitch != 0) TextButton({ settings.setSpeed(1f); settings.setPitch(0) }) { Text("Back to normal", color = Palette.ink2) }
+            if (speed != 1f || pitch != 0 || soundStyle != com.utako.app.player.SoundStyle.NORMAL) TextButton({ settings.setSoundStyle(com.utako.app.player.SoundStyle.NORMAL) }) { Text("Back to normal", color = Palette.ink2) }
         },
     )
 }

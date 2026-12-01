@@ -268,7 +268,7 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
         }
         val links = androidx.compose.ui.platform.LocalUriHandler.current
         Group("Community") {
-            Item("Discord server", "Questions, bug reports and ideas.", onClick = { runCatching { links.openUri("https://discord.gg/HXEdru9u2y") } })
+            Item("Discord server", "Questions, bug reports and ideas.", onClick = { runCatching { links.openUri("https://discord.gg/vUT5kWmkgX") } })
         }
         ErrorLogGroup(errorLog)
     }

@@ -41,7 +41,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.pow
 
 @UnstableApi
 class PlaybackService : MediaSessionService() {
@@ -110,10 +109,10 @@ class PlaybackService : MediaSessionService() {
         scope.launch { c.settings.sameLoudness.collect { loudness.enabled = it; tailLoudness?.enabled = it } }
         scope.launch { kotlinx.coroutines.flow.combine(c.settings.skipSilence, c.roomGuest) { skip, guest -> skip && !guest }.collect { player.skipSilenceEnabled = it } }
         scope.launch {
-            kotlinx.coroutines.flow.combine(c.settings.speed, c.settings.pitch, c.roomGuest) { s, p, guest ->
-                if (guest) 1f to 0 else s to p
+            kotlinx.coroutines.flow.combine(c.settings.speed, c.settings.pitch, c.settings.soundStyle, c.roomGuest) { s, p, style, guest ->
+                if (guest) 1f to 1f else s to style.pitchRatio(s, p)
             }.collect { (s, p) ->
-                player.playbackParameters = androidx.media3.common.PlaybackParameters(s, 2.0.pow(p / 12.0).toFloat())
+                player.playbackParameters = androidx.media3.common.PlaybackParameters(s, p)
             }
         }
 
@@ -125,6 +124,10 @@ class PlaybackService : MediaSessionService() {
             kotlinx.coroutines.flow.combine(c.settings.mono, c.settings.spatial) { m, sp -> m to sp }.collect { (m, sp) -> spatial.set(m, sp); tailSpatial?.set(m, sp) }
         }
         scope.launch { kotlinx.coroutines.flow.combine(c.settings.tune, c.settings.compare) { t, cmp -> if (cmp) com.utako.app.player.FineTuneSetting() else t }.collect { tune.set(it); tailTune?.set(it) } }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(c.settings.soundStyle, c.settings.compare) { style, cmp -> if (cmp) SoundStyle.NORMAL else style }
+                .collect { tune.setStyle(it); tailTune?.setStyle(it) }
+        }
         // not immediate: a wake must run after the listener that sent it has finished, never inside it
         scope.launch(Dispatchers.Main) {
             // ponytail: polls the position 20 times a second while a fade is set and music plays; a timer per song end if battery shows it
@@ -373,7 +376,10 @@ class PlaybackService : MediaSessionService() {
                 val eq = EqualizerProcessor().apply { set(if (c.settings.eqOn.value && !c.settings.compare.value) c.settings.eqLevels.value else null, c.settings.eqShape.value) }
                 val level = LoudnessProcessor().apply { enabled = c.settings.sameLoudness.value; leveler.hold(loudness.gainDb) }
                 val spatial = SpatialProcessor().apply { set(c.settings.mono.value, c.settings.spatial.value) }
-                val tune = FineTuneProcessor().apply { set(if (c.settings.compare.value) com.utako.app.player.FineTuneSetting() else c.settings.tune.value) }
+                val tune = FineTuneProcessor().apply {
+                    set(if (c.settings.compare.value) com.utako.app.player.FineTuneSetting() else c.settings.tune.value)
+                    setStyle(if (c.settings.compare.value) SoundStyle.NORMAL else c.settings.soundStyle.value)
+                }
                 tailEqualizer = eq; tailLoudness = level; tailSpatial = spatial; tailTune = tune
                 val sweep = SweepProcessor().also { tailSweep = it }
                 val renderers = object : DefaultRenderersFactory(this@PlaybackService) {
@@ -413,7 +419,7 @@ class PlaybackService : MediaSessionService() {
             beatsAllowed = { !player.skipSilenceEnabled && !c.streamLow() },
             stopsAfterSong = { player.pauseAtEndOfMediaItems },
             sleepGain = { c.sleepTimer.sleepGain },
-            wanted = { androidx.media3.common.PlaybackParameters(c.settings.speed.value, 2.0.pow(c.settings.pitch.value / 12.0).toFloat()) },
+            wanted = { androidx.media3.common.PlaybackParameters(c.settings.speed.value, c.settings.soundStyle.value.pitchRatio(c.settings.speed.value, c.settings.pitch.value)) },
             wake = { wakeTick.trySend(Unit) },
             style = { TransitionStyle.of(c.settings.transition.value) },
             filter = { onTail, mode, hz -> (if (onTail) tailSweep else mainSweep)?.set(mode, hz) },

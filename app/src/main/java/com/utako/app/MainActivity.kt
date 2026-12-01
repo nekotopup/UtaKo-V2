@@ -218,6 +218,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val nav = rememberNavController()
     val backEntry by nav.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route
+    var settingsAtBottom by remember { mutableStateOf(false) }
     // an artist's photo and a playlist's cover run up under the status bar, so those pages get no top padding and no orange glow
     val artistPage = route == Routes.PLAYLIST || (route == Routes.PAGE && backEntry?.arguments?.getString("type") == SearchType.ARTISTS.name)
 
@@ -434,7 +435,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             com.utako.app.ui.spotifried.SpotifriedScreen(vm, { nav.popBackStack() }, inset)
                         }
                         composable(Routes.LISTEN_TOGETHER) { com.utako.app.ui.listentogether.ListenTogetherScreen(c.listenTogether, c.player, { nav.popBackStack() }, inset, search = c.source::search) }
-                        composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates) }
+                        composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates, onBottomChanged = { settingsAtBottom = it }) }
                         composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
                         composable(Routes.SETTINGS_LOOK) { com.utako.app.ui.settings.LookSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
@@ -477,7 +478,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     }
                     }
                     val bar = @Composable {
-                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter)) {
+                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), haze = haze, compact = settingsAtBottom && route == Routes.SETTINGS) {
                             MiniPlayer(player, position, haze, c.player::toggle, c.player::next, { showPlayer = true })
                         }
                     }

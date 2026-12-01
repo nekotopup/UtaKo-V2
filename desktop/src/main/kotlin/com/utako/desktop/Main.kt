@@ -132,7 +132,11 @@ fun productionServices(): Services {
     // a lossless or JioSaavn copy that answers after the song started is fetched for the next play
     better = BetterCopies(client, source, replay, { player.bufferedAheadMs }, scope)
     source.onBetter = better::offer
-    scope.launch { kotlinx.coroutines.flow.combine(settings.speed, settings.pitch, ::Pair).collect { (s, p) -> player.setSpeedPitch(s, p) } }
+    scope.launch { kotlinx.coroutines.flow.combine(settings.speed, settings.pitch, settings.soundStyle) { s, p, style -> Triple(s, p, style) }.collect { (s, p, style) -> player.setSpeedPitch(s, p, style) } }
+    scope.launch {
+        kotlinx.coroutines.flow.combine(settings.soundStyle, settings.compare) { style, cmp -> if (cmp) null else Sound.style(style) }
+            .collect { player.setFilter("style", it) }
+    }
     scope.launch { settings.sameLoudness.collect { player.setFilter("loud", if (it) Sound.LOUDNESS else null) } }
     // a drag changes the levels many times a second; mpv gets the latest at most ten times a second
     scope.launch {

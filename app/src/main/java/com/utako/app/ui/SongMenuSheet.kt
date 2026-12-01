@@ -268,11 +268,12 @@ fun SleepTimerSheet(state: SleepState, left: () -> Long?, onMinutes: (Int) -> Un
 /** Speed (half to double) and pitch (6 steps either way), heard at once. Kept until "Back to normal". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SpeedPitchSheet(speed: Float, pitch: Int, onSpeed: (Float) -> Unit, onPitch: (Int) -> Unit, onDismiss: () -> Unit) {
+fun SpeedPitchSheet(speed: Float, pitch: Int, onSpeed: (Float) -> Unit, onPitch: (Int) -> Unit, linkedPitch: Boolean = false, styleActive: Boolean = false, onReset: () -> Unit = { onSpeed(1f); onPitch(0) }, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(onDismiss, containerColor = scheme.surface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 20.dp)) {
             Text("Speed and pitch", style = MaterialTheme.typography.headlineSmall)
+            if (linkedPitch) Text("This style links pitch to speed. Pitch steps add to that change; choose Normal in Sound style to unlink.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
                 Text("Speed", style = MaterialTheme.typography.bodyLarge)
                 Text(speedPitchLabel(speed, 0) ?: "1×", style = MaterialTheme.typography.titleMedium, color = scheme.primary)
@@ -302,7 +303,7 @@ fun SpeedPitchSheet(speed: Float, pitch: Int, onSpeed: (Float) -> Unit, onPitch:
                 androidx.compose.material3.OutlinedIconButton({ onPitch(pitch + 1) }, enabled = pitch < 6, modifier = Modifier.size(48.dp)) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
             androidx.compose.material3.OutlinedButton(
-                { onSpeed(1f); onPitch(0) }, Modifier.fillMaxWidth().padding(top = 20.dp).height(48.dp), enabled = speed != 1f || pitch != 0,
+                onReset, Modifier.fillMaxWidth().padding(top = 20.dp).height(48.dp), enabled = speed != 1f || pitch != 0 || styleActive,
             ) { Text("Back to normal") }
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.onFocusChanged
@@ -71,7 +72,10 @@ fun ListenTogetherPage(manager: ListenTogether, player: MusicPlayer, onBack: () 
     ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(scroll), modifier) { scrollModifier ->
         Column(scrollModifier.verticalScroll(scroll).padding(bottom = bottomInset + 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             TextButton(onClick = onBack) { Icon(Icons.Back, null); Text("Back to Settings") }
-            PageHeader("Listen Together", "One room. The same music.")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PageHeader("Listen Together")
+                Text("One room. The same music.", color = Palette.ink2, style = MaterialTheme.typography.bodyMedium)
+            }
             LTCard {
                 Text(if (active) when {
                     busy -> "Connecting…"
@@ -197,9 +201,8 @@ fun ListenTogetherPage(manager: ListenTogether, player: MusicPlayer, onBack: () 
 
 @Composable
 private fun LTCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = Palette.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-    }
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).liquidSurface(Palette.surface, shape).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
 @Composable

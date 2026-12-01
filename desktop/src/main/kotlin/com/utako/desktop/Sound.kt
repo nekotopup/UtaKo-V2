@@ -79,6 +79,25 @@ object Sound {
         return if (steps.isEmpty()) null else "lavfi=[${steps.joinToString(",")}]"
     }
 
+    /** Player styles use real lavfi filtering, independent of the listener's EQ and manual tuning. */
+    fun style(style: com.utako.app.player.SoundStyle): String? = when (style) {
+        com.utako.app.player.SoundStyle.LO_FI -> tune(style.tune)
+        com.utako.app.player.SoundStyle.ROTATING -> "lavfi=[aformat=channel_layouts=stereo,pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1,apulsator=mode=sine:hz=0.125:amount=0.9:offset_l=0:offset_r=0.5]"
+        com.utako.app.player.SoundStyle.SLOWED_REVERB, com.utako.app.player.SoundStyle.CONCERT -> {
+            // Cascaded, differently spaced reflections diffuse the tail; no system reverb plugin required.
+            val concert = style == com.utako.app.player.SoundStyle.CONCERT
+            val first = if (concert) "43|59|71|89" else "23|31|41|47"
+            val second = if (concert) "127|173|211|293" else "61|79|103|137"
+            val third = if (concert) "307|419|547|631" else "149|193|251|307"
+            val wet = if (concert) "0.30" else "0.22"
+            "lavfi=[aformat=channel_layouts=stereo,asplit[dry][room];" +
+                "[room]aecho=0.7:0.7:$first:0.4|0.3|0.25|0.2,aecho=0.7:0.7:$second:0.4|0.3|0.25|0.2," +
+                "aecho=0.7:0.7:$third:0.4|0.3|0.25|0.2,lowpass=f=6500[wet];" +
+                "[dry][wet]amix=inputs=2:weights='1 $wet':normalize=1:duration=longest]"
+        }
+        else -> null
+    }
+
     /** The sound filters this mpv's ffmpeg has, read once from `mpv --af=help`; empty when it can't be asked, which lets every filter through. */
     fun available(binary: String = Platform.tool("mpv")): Set<String> = runCatching {
         val p = ProcessBuilder(binary, "--no-config", "--af=help").redirectErrorStream(true).start()

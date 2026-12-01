@@ -128,7 +128,7 @@ class MpvPlayer(
     /** The playing song began by running on from the one before, so it fades in. */
     private var ranOn = false
     /** mpv's sound filters by name, in the order the sound goes through them. */
-    private val filters = linkedMapOf<String, String?>("loud" to null, "eq" to null, "mono" to null, "space" to null, "tune" to null, "quiet" to null)
+    private val filters = linkedMapOf<String, String?>("loud" to null, "eq" to null, "mono" to null, "space" to null, "style" to null, "tune" to null, "quiet" to null)
     /** The filter a crossfade moves while it runs ([FILTER_OFF] when none): it sits last in the chain of the two songs involved. */
     private var sweepMode = FILTER_OFF
     private val failures = FailureTracker()
@@ -185,6 +185,7 @@ class MpvPlayer(
     private var roomGuest = false
     private var requestedSpeed = 1f
     private var requestedPitch = 0
+    private var requestedStyle = com.utako.app.player.SoundStyle.NORMAL
     @Volatile private var closed = false
     private var pitchRatio = 1.0
 
@@ -308,10 +309,10 @@ class MpvPlayer(
     override fun songLeftMs(): Long? = synchronized(lock) { if (loaded && !ended) durationMs - _position.value else null }
 
     /** [speed] 0.5 to 2, [pitch] in semitones; mpv keeps the two apart. */
-    fun setSpeedPitch(speed: Float, pitch: Int): Unit = synchronized(lock) {
-        requestedSpeed = speed; requestedPitch = pitch
+    fun setSpeedPitch(speed: Float, pitch: Int, style: com.utako.app.player.SoundStyle = com.utako.app.player.SoundStyle.NORMAL): Unit = synchronized(lock) {
+        requestedSpeed = speed; requestedPitch = pitch; requestedStyle = style
         this.speed = if (roomGuest) 1f else speed
-        pitchRatio = if (roomGuest) 1.0 else Math.pow(2.0, pitch / 12.0)
+        pitchRatio = if (roomGuest) 1.0 else style.pitchRatio(speed, pitch).toDouble()
         all().forEach { it.set("speed", this.speed.toDouble()); it.set("pitch", pitchRatio) }
     }
 
@@ -319,7 +320,7 @@ class MpvPlayer(
         if (roomGuest == active) return
         roomGuest = active
         if (active) { wants = false; pauseAll(true); letGo("following room host") }
-        setSpeedPitch(requestedSpeed, requestedPitch)
+        setSpeedPitch(requestedSpeed, requestedPitch, requestedStyle)
         applyFilters()
     }
 

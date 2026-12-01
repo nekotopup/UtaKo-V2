@@ -50,6 +50,14 @@ class Settings(private val prefs: Prefs) {
     val pitch: StateFlow<Int> = _pitch
     fun setPitch(steps: Int) { _pitch.value = steps; prefs.edit().putInt(PITCH, steps).apply() }
 
+    private val _soundStyle = MutableStateFlow(com.utako.app.player.SoundStyle.decode(prefs.getString(SOUND_STYLE, null)))
+    /** Player-only shortcuts. Kept separately so EQ, headphone corrections and manual tuning survive Normal. */
+    val soundStyle: StateFlow<com.utako.app.player.SoundStyle> = _soundStyle
+    fun setSoundStyle(style: com.utako.app.player.SoundStyle) {
+        prefs.edit().putString(SOUND_STYLE, style.name).putFloat(SPEED, style.speed).putInt(PITCH, 0).apply()
+        _speed.value = style.speed; _pitch.value = 0; _soundStyle.value = style
+    }
+
     private val _fadeSeconds = MutableStateFlow(prefs.getInt(FADE, 0))
     /** Seconds the end of a song fades out and the next fades in, when one runs into the next. 0 is off. */
     val fadeSeconds: StateFlow<Int> = _fadeSeconds
@@ -375,6 +383,7 @@ class Settings(private val prefs: Prefs) {
         const val SMART_TRIM = "smart_trim"
         const val SPEED = "speed"
         const val PITCH = "pitch"
+        const val SOUND_STYLE = "sound_style"
         const val FADE = "fade_seconds"
         const val EQ_ON = "eq_on"
         const val MONO = "mono"

@@ -131,6 +131,26 @@ class FadeBarTest {
         assertFalse(compose.onAllNodes(hasText("capsule")).fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun settingsBottomShowsHomeBesidePlayerAndRestoresTabs() {
+        animations(0f)
+        var compact by mutableStateOf(false)
+        val clicked = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                FadeBar(tabs, Routes.SETTINGS, { clicked += it }, playing = true, compact = compact) { Text("capsule") }
+            }
+        }
+        compose.onNodeWithContentDescription("Search").assertExists()
+        compose.runOnIdle { compact = true }
+        compose.onNodeWithContentDescription("Search").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Home").performClick()
+        compose.onNodeWithText("capsule").assertExists()
+        assertEquals(listOf(Routes.LISTEN), clicked)
+        compose.runOnIdle { compact = false }
+        compose.onNodeWithContentDescription("Search").assertExists()
+        compose.onNodeWithText("capsule").assertExists()
+    }
+
     @Test fun solidPartSwallowsTouches_theFadeLetsThemThrough() {
         var under = 0
         compose.setContent {

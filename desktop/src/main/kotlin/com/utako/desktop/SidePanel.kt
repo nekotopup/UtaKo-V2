@@ -119,10 +119,11 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
     Row(
         modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
             // real glass: what scrolls behind the bar is blurred, then tinted
-            .hazeEffect(haze) {
-                style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint(if (Palette.liquidGlass) liquidTint(Palette.dark) else (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = if (Palette.liquidGlass) 24.dp else 28.dp)
-            }
-            .then(if (Palette.liquidGlass) Modifier.liquidSheen(RoundedCornerShape(18.dp)) else Modifier.border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))).padding(horizontal = 18.dp),
+            .then(if (Palette.liquidGlass) Modifier.liquidChrome(haze, RoundedCornerShape(18.dp)) else Modifier
+                .hazeEffect(haze) {
+                    style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = 28.dp)
+                }
+                .border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

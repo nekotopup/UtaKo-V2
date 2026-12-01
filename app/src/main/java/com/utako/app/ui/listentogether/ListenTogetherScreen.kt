@@ -33,6 +33,8 @@ import com.utako.app.listentogether.ListenOptions
 import com.utako.app.listentogether.ListenTogether
 import com.utako.app.player.MusicPlayer
 import com.utako.app.ui.components.ScreenHeader
+import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.liquidSurface
 import kotlinx.coroutines.launch
 
 /** Navigation never disconnects a room; only Leave asks the manager to leave. */
@@ -73,7 +75,8 @@ fun ListenTogetherScreen(manager: ListenTogether, player: MusicPlayer, onBack: (
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 24.dp)) {
-        ScreenHeader("Listen Together", subtitle = "One room. The same music.", onBack = onBack)
+        ScreenHeader("Listen Together", onBack = onBack)
+        Text("One room. The same music.", Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LTCard {
                 Text(if (active) when {
@@ -200,7 +203,8 @@ fun ListenTogetherScreen(manager: ListenTogether, player: MusicPlayer, onBack: (
 
 @Composable
 private fun LTCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(shape = shape, color = if (LocalLiquidGlass.current) Color.Transparent else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().liquidSurface(shape)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }

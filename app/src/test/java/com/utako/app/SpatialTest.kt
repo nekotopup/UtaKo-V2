@@ -44,6 +44,32 @@ class SpatialTest {
         repeat(2000) { s.process(1f, 1f); assertTrue(s.outL <= 1.0001f && s.outR <= 1.0001f) }
     }
 
+    @Test fun styleProcessorFlushClearsRoomAndHandlesMonoRateChanges() {
+        val processor = com.utako.app.player.FineTuneProcessor()
+        processor.setStyle(com.utako.app.player.SoundStyle.CONCERT)
+        fun configure(rate: Int, channels: Int) {
+            val format = processor.configure(androidx.media3.common.audio.AudioProcessor.AudioFormat(rate, channels, androidx.media3.common.C.ENCODING_PCM_16BIT))
+            assertEquals(2, format.channelCount)
+            processor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
+        }
+        fun feed(samples: ShortArray): ShortArray {
+            val input = java.nio.ByteBuffer.allocateDirect(samples.size * 2).order(java.nio.ByteOrder.nativeOrder())
+            samples.forEach { input.putShort(it) }; input.flip()
+            processor.queueInput(input)
+            val output = processor.getOutput().order(java.nio.ByteOrder.nativeOrder())
+            return ShortArray(output.remaining() / 2) { output.getShort() }
+        }
+        configure(44100, 2)
+        feed(ShortArray(4410 * 2) { 10000 })
+        configure(48000, 1)
+        assertTrue(feed(ShortArray(4800)).all { it == 0.toShort() })
+        processor.setStyle(com.utako.app.player.SoundStyle.NORMAL)
+        val samples = shortArrayOf(1234, -2345, 0)
+        assertTrue(feed(samples).contentEquals(shortArrayOf(1234, 1234, -2345, -2345, 0, 0)))
+        configure(44100, 2)
+        assertTrue(feed(samples + samples).contentEquals(samples + samples))
+    }
+
     @Test fun amountZeroIsOff() {
         val s = Spatial().apply { crossfeed = SpatialSetting(700, 6, 0) }
         s.process(1f, 0f)

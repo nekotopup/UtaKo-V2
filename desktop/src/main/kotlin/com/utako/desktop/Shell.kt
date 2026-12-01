@@ -61,7 +61,7 @@ fun TopBar(
     // spacing pushed the gear off the edge; there everything sits closer and the search bar is narrower
     val tight = maxWidth < 1000.dp
     val close = compact || tight
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = if (close) 28.dp else 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 12.dp else if (compact) 18.dp else 28.dp)) {
+    Row(Modifier.fillMaxWidth().height(64.dp).liquidChrome(LocalBannerHaze.current, RoundedCornerShape(18.dp), animated = true).padding(horizontal = if (close) 28.dp else 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 12.dp else if (compact) 18.dp else 28.dp)) {
         Text(buildLogo(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 21.sp)
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(if (close) 2.dp else 8.dp)) { Tab.entries.forEach { TabPill(it, it == tab) { onTab(it) } } }
         Spacer(Modifier.weight(1f))

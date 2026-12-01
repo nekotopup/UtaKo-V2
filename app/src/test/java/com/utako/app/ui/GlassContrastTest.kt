@@ -41,6 +41,22 @@ class GlassContrastTest {
         }
     }
 
+    @Test fun chromaticNavigationKeepsTextReadableWithOverlappingReflections() {
+        val reflections = listOf(Color(0xFFFF646F), Color(0xFF6FE3AE), Color(0xFF729CFF)).map { it.copy(alpha = .02f) } + Color.White.copy(alpha = .04f)
+        listOf(darkColors, lightColors, darkColors.copy(background = Color.Black)).forEach { scheme ->
+            backdrops.forEach { backdrop ->
+                val tinted = scheme.background.copy(alpha = GlassTint.NAV_ALPHA).compositeOver(backdrop)
+                for (mask in 0..15) {
+                    val glass = reflections.foldIndexed(tinted) { i, under, reflection ->
+                        if (mask and (1 shl i) != 0) reflection.compositeOver(under) else under
+                    }
+                    assertTrue("navigation primary mask=$mask", contrastRatio(scheme.onSurface, glass) >= 4.5)
+                    assertTrue("navigation secondary mask=$mask", contrastRatio(scheme.onSurfaceVariant, glass) >= 4.5)
+                }
+            }
+        }
+    }
+
     @Test fun lightGlassKeepsTextReadableOverWorstBackdrops() {
         backdrops.forEach { b ->
             val glass = GlassTint.light.compositeOver(b)
