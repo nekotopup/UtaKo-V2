@@ -82,6 +82,7 @@ import com.utako.app.ui.MenuAction
 import com.utako.app.ui.SongMenuSheet
 import com.utako.app.ui.SleepTimerSheet
 import com.utako.app.player.SleepState
+import com.utako.app.player.SoundStyle
 import com.utako.app.player.clockText
 import com.utako.app.player.Trim
 import com.utako.app.player.canEndAt
@@ -101,6 +102,7 @@ import com.utako.app.ui.nowplaying.NowPlayingContent
 import com.utako.app.player.hasOutputPicker
 import com.utako.app.player.showOutputPicker
 import com.utako.app.ui.nowplaying.NowPlayingViewModel
+import com.utako.app.ui.nowplaying.SoundStyleSheet
 import com.utako.app.ui.playlists.NameDialog
 import com.utako.app.ui.playlists.PlaylistDetailScreen
 import com.utako.app.ui.playlists.PlaylistsScreen
@@ -258,6 +260,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val sleep by c.sleepTimer.state.collectAsStateWithLifecycle()
     var showSleep by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var showSoundStyle by remember { mutableStateOf(false) }
+    val soundStyle by c.settings.soundStyle.collectAsStateWithLifecycle()
     var showTrim by remember { mutableStateOf(false) }
     var showAudioPath by remember { mutableStateOf(false) }
     var showLyricsSource by remember { mutableStateOf(false) }
@@ -576,6 +580,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     }
                     add(MenuAction("Keep screen on", Icons.ScreenOn, lineAbove = true, switch = keepScreenOn) { c.settings.setKeepScreenOn(!keepScreenOn) })
                     add(MenuAction("Sleep timer$left", Icons.Clock) { showSleep = true })
+                    add(MenuAction("Sound style", Icons.Sparkle) { showSoundStyle = true })
                     add(MenuAction("Speed and pitch" + (speedLabel?.let { " · $it" } ?: ""), Icons.Speed) { showSpeed = true })
                     add(MenuAction(if (note == null) "Add a note" else "Edit note", Icons.Edit) { editNote = target.song to note.orEmpty() })
                     // Trim: only here, as setting a point needs the song playing. Once trimmed, the sheet moves the points.
@@ -660,7 +665,14 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
             ) { showTrim = false }
         }
         editNote?.let { (s, old) -> com.utako.app.ui.nowplaying.NoteDialog(old, { npVm.setNote(s.id, it) }) { editNote = null } }
-        if (showSpeed) com.utako.app.ui.SpeedPitchSheet(speed, pitch, c.settings::setSpeed, c.settings::setPitch) { showSpeed = false }
+        if (showSoundStyle) SoundStyleSheet(soundStyle, c.settings::setSoundStyle,
+            onAdvanced = { showSoundStyle = false; showSpeed = true },
+            onDismiss = { showSoundStyle = false },
+        ) else if (showSpeed) com.utako.app.ui.SpeedPitchSheet(
+            speed, pitch, c.settings::setSpeed, c.settings::setPitch,
+            linkedPitch = soundStyle.linkedPitch, styleActive = soundStyle != SoundStyle.NORMAL,
+            onReset = { c.settings.setSoundStyle(SoundStyle.NORMAL) },
+        ) { showSpeed = false }
         shareSong?.let { s -> ShareSongSheet(s, { picture = ShareTarget.of(s) }) { shareSong = null } }
         sharePlaylist?.let { t -> SharePlaylistSheet(t, { picture = t }) { sharePlaylist = null } }
         if (showOutput) {
