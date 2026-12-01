@@ -126,8 +126,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import com.utako.app.ui.saved.SavedViewModel
 import com.utako.app.ui.theme.MusicTheme
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 object Routes {
     const val LISTEN = "listen"
@@ -293,9 +294,10 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     var picture by remember { mutableStateOf<ShareTarget?>(null) }
     var incoming by remember { mutableStateOf<ShareText.Shared?>(null) }
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
-    val haze = remember { HazeState() }
-    val glassBackdrop = remember { HazeState() }
+    val pageBackdrop = rememberLayerBackdrop()
+    val glassBackdrop = rememberLayerBackdrop()
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
+    val chromeBackdrop = if (liquidGlass) rememberCombinedBackdrop(glassBackdrop, pageBackdrop) else pageBackdrop
     val glow by c.settings.themeGlow.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // at most once a day: is a newer Utako out on GitHub?
@@ -392,7 +394,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                 if (route != Routes.SPOTIFRIED) {
                     if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(
                         glassBackdrop, if (artistPage) com.utako.app.data.EffectLevel.OFF else glow,
-                        Modifier.hazeSource(haze, zIndex = -1f),
+                        Modifier,
                     ) else if (!artistPage) TopGlow(glow)
                 }
                 Box(Modifier.padding(if (artistPage) { val dir = androidx.compose.ui.platform.LocalLayoutDirection.current; androidx.compose.foundation.layout.PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()) } else pad).consumeWindowInsets(pad).fillMaxSize()) {
@@ -402,7 +404,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                         com.utako.app.ui.components.LocalInPlaylist provides inLists,
                         com.utako.app.ui.components.LocalPlaylistCovers provides playlistCovers,
                     ) {
-                    NavHost(nav, startDestination = Routes.LISTEN, modifier = Modifier.fillMaxSize().imePadding().then(if (photoOnTop(route)) Modifier else Modifier.fadeTop()).hazeSource(haze)) {
+                    NavHost(nav, startDestination = Routes.LISTEN, modifier = Modifier.fillMaxSize().imePadding().then(if (photoOnTop(route)) Modifier else Modifier.fadeTop()).layerBackdrop(pageBackdrop)) {
                         composable(Routes.LISTEN) {
                             LaunchedEffect(Unit) { artistsVm.refresh() }
                             val artistsHome by artistsVm.state.collectAsStateWithLifecycle()
@@ -494,8 +496,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     }
                     }
                     val bar = @Composable {
-                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), haze = haze, compact = settingsAtBottom && route == Routes.SETTINGS) {
-                            MiniPlayer(player, position, haze, c.player::toggle, c.player::next, { showPlayer = true })
+                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), backdrop = chromeBackdrop, compact = settingsAtBottom && route == Routes.SETTINGS) {
+                            MiniPlayer(player, position, chromeBackdrop, c.player::toggle, c.player::next, { showPlayer = true })
                         }
                     }
                     // under the story the bar fades into its black, not into a light page on the light theme

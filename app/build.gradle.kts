@@ -28,8 +28,8 @@ android {
         applicationId = "com.utako.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 38
-        versionName = "1.5.3"
+        versionCode = 40
+        versionName = "1.5.5"
         // shown under Settings > About, so it is clear when the YouTube reader is due an update
         buildConfigField("String", "NEWPIPE_VERSION", "\"${libs.versions.newpipe.get()}\"")
         // fanart.tv's key for this app (public on purpose: it only reads public logos); empty = listeners bring their own
@@ -97,7 +97,7 @@ dependencies {
     implementation(project(":shared"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.coroutines.android)
-    implementation(libs.haze)
+    implementation(libs.backdrop)
     // drag to change a playlist's order, with the list scrolling near the edges
     implementation(libs.reorderable)
 

@@ -72,8 +72,8 @@ import com.utako.app.ui.theme.lightColors
 import com.utako.app.ui.theme.liquidSurface
 import com.utako.app.ui.theme.onAccent
 import com.utako.app.ui.theme.themeGlowAlpha
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 
 private val CardShape = RoundedCornerShape(22.dp)
@@ -272,10 +272,10 @@ private fun ThemePreview() {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val glass = LocalLiquidGlass.current
-    val backdrop = remember { HazeState() }
+    val backdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), Alignment.Center) {
         Box(Modifier.size(128.dp, 226.dp).clip(shape).background(scheme.background).border(1.dp, scheme.outline, shape)) {
-            Canvas(Modifier.fillMaxSize().then(if (glass) Modifier.hazeSource(backdrop) else Modifier)) {
+            Canvas(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)) {
                 val w = size.width
                 val h = size.height
                 drawRect(scheme.surface, size = Size(w, h * .2f))

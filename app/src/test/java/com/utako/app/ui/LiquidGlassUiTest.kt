@@ -6,6 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -67,6 +74,40 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithText("Bulat").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle { assertEquals(com.utako.app.data.IconStyle.ROUND, Settings(prefs).iconStyle.value) }
+    }
+
+    @Test
+    @Config(sdk = [28, 31, 35])
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun backdropControlsStayClickableWhenLensBlurAndGlassChange() {
+        var glass by mutableStateOf(true)
+        var lens by mutableStateOf(true)
+        var blur by mutableStateOf(EffectLevel.SOFT)
+        var clicks = 0
+        compose.setContent {
+            MusicTheme(mode = ThemeMode.DARK, liquidGlass = glass, glassLens = lens, glassBlur = blur) {
+                val backdrop = rememberLayerBackdrop()
+                Box {
+                    Box(Modifier.size(240.dp).layerBackdrop(backdrop).background(Color.Blue))
+                    Column {
+                        Box(Modifier.size(120.dp, 56.dp).liquidSurface(RoundedCornerShape(20.dp), backdrop)
+                            .clickable { clicks++ }) { Text("Rounded control") }
+                        // A shape without corners must skip the lens shader instead of throwing.
+                        Box(Modifier.size(120.dp, 56.dp).liquidSurface(RectangleShape, backdrop)
+                            .clickable { clicks++ }) { Text("Square control") }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Rounded control").performClick()
+        compose.onNodeWithText("Square control").performClick()
+        compose.runOnIdle { blur = EffectLevel.OFF }
+        compose.onNodeWithText("Rounded control").performClick()
+        compose.runOnIdle { lens = false; blur = EffectLevel.STRONG }
+        compose.onNodeWithText("Rounded control").performClick()
+        compose.runOnIdle { glass = false }
+        compose.onNodeWithText("Rounded control").performClick()
+        compose.runOnIdle { assertEquals(5, clicks) }
     }
 
     @Test fun switchingGlassAndColourModeKeepsControlsUsableWithoutABlurSource() {

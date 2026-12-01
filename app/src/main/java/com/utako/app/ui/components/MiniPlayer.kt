@@ -26,14 +26,14 @@ import com.utako.app.data.source.isRadio
 import com.utako.app.player.PlayerUiState
 import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.glass
-import dev.chrisbanes.haze.HazeState
+import com.kyant.backdrop.Backdrop
 
 /** Glass element 1 of 2. Sits above the bottom bar on every tab. */
 @Composable
-fun MiniPlayer(state: PlayerUiState, position: () -> Long, haze: HazeState, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(state: PlayerUiState, position: () -> Long, backdrop: Backdrop, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val song = state.current ?: return
     val shape = RoundedCornerShape(28.dp)
-    Box(modifier.fillMaxWidth().height(com.utako.app.ui.FadeBarSpec.MINI).glass(haze, shape).clickable(onClickLabel = "Open player", onClick = onOpen)) {
+    Box(modifier.fillMaxWidth().height(com.utako.app.ui.FadeBarSpec.MINI).glass(backdrop, shape).clickable(onClickLabel = "Open player", onClick = onOpen)) {
         Row(Modifier.padding(start = 7.dp, end = 4.dp).height(com.utako.app.ui.FadeBarSpec.MINI), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Cover(song.id, song.thumbnailUrl, song.localThumbPath, 42.dp, radius = 21.dp, label = song.title)
             Column(Modifier.weight(1f)) {

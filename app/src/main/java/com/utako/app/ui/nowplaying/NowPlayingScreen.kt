@@ -87,8 +87,8 @@ import com.utako.app.data.source.isRadio
 import com.utako.app.ui.theme.LocalGlassBackdrop
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.liquidSurface
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 sealed interface SaveUi {
     data object Unsaved : SaveUi
@@ -174,9 +174,9 @@ fun NowPlayingContent(
     // one background for the whole screen: the cover blurred and stretched to fill, under a veil of its colour, so the
     // sharp cover fades into its own texture and no edge can show
     val glass = LocalLiquidGlass.current
-    val playerBackdrop = remember { HazeState() }
+    val playerBackdrop = rememberLayerBackdrop()
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (glass) Modifier.hazeSource(playerBackdrop) else Modifier).drawBehind {
+        Box(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(playerBackdrop) else Modifier).drawBehind {
             drawRect(Brush.verticalGradient(listOf(veilTop, veilBottom)))
             blur?.let { b ->
                 val scale = maxOf(size.width / b.width, size.height / b.height)

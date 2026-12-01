@@ -1,8 +1,10 @@
 [versions]
 agp = "9.5.0"
-kotlin = "2.2.10"
+kotlin = "2.2.21"
 ksp = "2.3.13"
-composeBom = "2025.10.01"
+composeBom = "2025.11.01"
+# Last Backdrop release on Compose 1.9; 2.x needs a separate Kotlin/Compose upgrade.
+backdrop = "1.0.1"
 activityCompose = "1.11.0"
 navigation = "2.9.5"
 lifecycle = "2.9.4"
@@ -45,6 +47,7 @@ coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", ve
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 junit = { module = "junit:junit", version.ref = "junit" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
