@@ -87,7 +87,7 @@ fun CoverArt(seed: String, thumbnailUrl: String?, localPath: String?, modifier: 
 /** A music file with no cover in it: a plain note. */
 @Composable
 private fun NoCover(modifier: Modifier) = Box(modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = androidx.compose.ui.Alignment.Center) {
-    androidx.compose.material3.Icon(com.utako.app.ui.Icons.Note, null, Modifier.fillMaxSize(.42f), tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+    com.utako.app.ui.Icon(com.utako.app.ui.Icons.Note, null, Modifier.fillMaxSize(.42f), tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The first letters of the first two words of a station's name, in capitals; empty when the name has no letters. */
@@ -100,10 +100,10 @@ private fun NoLogo(label: String?, modifier: Modifier) {
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val letters = initials(label)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(scheme.surfaceContainerHigh), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        if (letters.isEmpty()) androidx.compose.material3.Icon(com.utako.app.ui.Icons.Radio, null, Modifier.fillMaxSize(.46f), tint = scheme.onSurfaceVariant)
+        if (letters.isEmpty()) com.utako.app.ui.Icon(com.utako.app.ui.Icons.Radio, null, Modifier.fillMaxSize(.46f), tint = scheme.onSurfaceVariant)
         else {
             androidx.compose.material3.Text(letters, color = scheme.onSurface, maxLines = 1, style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontSize = (maxWidth.value * .34f).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-            if (maxWidth >= 96.dp) androidx.compose.material3.Icon(
+            if (maxWidth >= 96.dp) com.utako.app.ui.Icon(
                 com.utako.app.ui.Icons.Radio, null, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(maxWidth * .06f).size(maxWidth * .22f), tint = scheme.onSurfaceVariant,
             )
         }

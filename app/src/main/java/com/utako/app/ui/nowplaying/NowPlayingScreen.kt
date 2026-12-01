@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +84,11 @@ import com.utako.app.ui.components.LocalImageClient
 import com.utako.app.ui.components.coverTint
 import com.utako.app.data.source.isLocal
 import com.utako.app.data.source.isRadio
+import com.utako.app.ui.theme.LocalGlassBackdrop
+import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.liquidSurface
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 sealed interface SaveUi {
     data object Unsaved : SaveUi
@@ -162,7 +166,6 @@ fun NowPlayingContent(
     // lyrics are timed to the whole song; the player counts from the trim's start
     val trimStart = state.trim?.startMs ?: 0L
     val sung = remember(trimStart, position, lyricsShift) { { position() + trimStart + lyricsShift } }
-    CompositionLocalProvider(LocalContentColor provides ink) {
     val blur by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id, client) { value = com.utako.app.ui.components.coverBlur(client, song.thumbnailUrl, song.localThumbPath, files) }
     // pure black keeps a near-black page; otherwise the veil is the cover colour, deep or pale
     val black = dark && MaterialTheme.colorScheme.background == Color.Black
@@ -170,18 +173,22 @@ fun NowPlayingContent(
     val veilBottom = if (black) Color(0xFF050506) else bottom
     // one background for the whole screen: the cover blurred and stretched to fill, under a veil of its colour, so the
     // sharp cover fades into its own texture and no edge can show
-    Box(modifier.fillMaxSize().drawBehind {
-        drawRect(Brush.verticalGradient(listOf(veilTop, veilBottom)))
-        blur?.let { b ->
-            val scale = maxOf(size.width / b.width, size.height / b.height)
-            val w = b.width * scale; val h = b.height * scale
-            drawImage(
-                b, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
-                dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-            )
-            drawRect(Brush.verticalGradient(listOf(veilTop.copy(alpha = .8f), veilBottom.copy(alpha = .92f))))
-        }
-    }) {
+    val glass = LocalLiquidGlass.current
+    val playerBackdrop = remember { HazeState() }
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(if (glass) Modifier.hazeSource(playerBackdrop) else Modifier).drawBehind {
+            drawRect(Brush.verticalGradient(listOf(veilTop, veilBottom)))
+            blur?.let { b ->
+                val scale = maxOf(size.width / b.width, size.height / b.height)
+                val w = b.width * scale; val h = b.height * scale
+                drawImage(
+                    b, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                )
+                drawRect(Brush.verticalGradient(listOf(veilTop.copy(alpha = .8f), veilBottom.copy(alpha = .92f))))
+            }
+        })
+        CompositionLocalProvider(LocalContentColor provides ink, LocalGlassBackdrop provides playerBackdrop) {
         androidx.compose.animation.Crossfade(mode, animationSpec = tween(220), label = "now playing mode") { m ->
             if (m == NowPlayingMode.Cover) BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
@@ -194,8 +201,8 @@ fun NowPlayingContent(
                 Column(
                     Modifier.fillMaxWidth().offset(y = minOf(maxHeight - body, shown + 16.dp)).onSizeChanged { body = with(density) { it.height.toDp() } }
                         .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
-                        .liquidSurface(RoundedCornerShape(28.dp))
-                        .then(if (com.utako.app.ui.theme.LocalLiquidGlass.current) Modifier.padding(vertical = 12.dp) else Modifier),
+                        .liquidSurface(RoundedCornerShape(28.dp), playerBackdrop)
+                        .then(if (glass) Modifier.padding(vertical = 12.dp) else Modifier),
                 ) {
                     TitleRow(song, save, note, onSave, onMore, onNote, Modifier.padding(horizontal = 12.dp), starred, onStar)
                     if (live) {
@@ -213,7 +220,7 @@ fun NowPlayingContent(
                 onToggle, onNext, onPrev, onShuffle, onRepeat, onMore, onMode, output, onOutput, saved, onPick, onSuggestionMore, onMove, onRemove, top,
             )
         }
-    }
+        }
     }
 }
 
@@ -379,7 +386,8 @@ private fun LiveBar(onAir: String?, modifier: Modifier) {
 @Composable
 private fun LiveControls(state: PlayerUiState, onToggle: () -> Unit, modifier: Modifier) {
     Box(modifier.fillMaxWidth(), Alignment.Center) {
-        Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
+        Box(Modifier.size(72.dp).clip(CircleShape).liquidSurface(CircleShape, alpha = .28f)
+            .clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
             com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
         }
     }
@@ -484,7 +492,10 @@ private fun ModeView(
             }
         }
         androidx.compose.animation.AnimatedVisibility(!hider.hidden) {
-            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = if (mode == NowPlayingMode.Lyrics) 24.dp else 20.dp)) {
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 12.dp, end = 12.dp, bottom = if (mode == NowPlayingMode.Lyrics) 24.dp else 20.dp)
+                .liquidSurface(RoundedCornerShape(28.dp), LocalGlassBackdrop.current)
+                .then(if (LocalLiquidGlass.current) Modifier.padding(vertical = 10.dp) else Modifier)) {
                 if (mode == NowPlayingMode.Lyrics && ready != null) TimingRow(ready, shift, onShift, Modifier.padding(start = 12.dp), onSource)
                 ProgressBar(state, position, Modifier.padding(horizontal = 12.dp), onSeek, onTrim, onQuality)
                 if (mode == NowPlayingMode.Queue) {
@@ -601,7 +612,8 @@ private fun Controls(
             onShuffle()
         }
         IconButton(onPrev, Modifier.size(64.dp)) { Icon(Icons.Prev, "Previous song", Modifier.size(40.dp)) }
-        Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
+        Box(Modifier.size(72.dp).clip(CircleShape).liquidSurface(CircleShape, alpha = .28f)
+            .clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
             com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
         }
         IconButton(onNext, Modifier.size(64.dp)) { Icon(Icons.Next, "Next song", Modifier.size(40.dp)) }

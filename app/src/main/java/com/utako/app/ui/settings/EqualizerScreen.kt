@@ -86,7 +86,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.AutoEqSource
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.graphicsLayer

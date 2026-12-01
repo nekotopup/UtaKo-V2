@@ -12,9 +12,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.utako.app.data.AppFont
+import com.utako.app.data.EffectLevel
+import com.utako.app.data.IconStyle
 import com.utako.app.data.ThemeMode
 
 val LocalLiquidGlass = staticCompositionLocalOf { false }
+internal val LocalGlassLens = staticCompositionLocalOf { true }
+internal val LocalGlassBlur = staticCompositionLocalOf { EffectLevel.SOFT }
+internal val LocalIconStyle = staticCompositionLocalOf { IconStyle.IOS }
 private val LocalDark = staticCompositionLocalOf { false }
 /** The accent picked in Settings, both shades: for places that need the dark-theme one in light mode too. */
 val LocalAccent = staticCompositionLocalOf { AccentChoice.EMBER.accent!! }
@@ -24,7 +30,12 @@ val LocalAccent = staticCompositionLocalOf { AccentChoice.EMBER.accent!! }
 fun isDark(): Boolean = LocalDark.current
 
 @Composable
-fun MusicTheme(mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false, liquidGlass: Boolean = false, content: @Composable () -> Unit) {
+fun MusicTheme(
+    mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false,
+    liquidGlass: Boolean = false, glassLens: Boolean = true, glassBlur: EffectLevel = EffectLevel.SOFT,
+    iconStyle: IconStyle = IconStyle.IOS, font: AppFont = AppFont.DEFAULT, fontWeight: Int = 0,
+    content: @Composable () -> Unit,
+) {
     val dark = when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     // the status and gesture bar icons follow the app's theme, not the phone's, when Settings forces one
     val view = LocalView.current
@@ -33,8 +44,12 @@ fun MusicTheme(mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.
             WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
     }
-    CompositionLocalProvider(LocalDark provides dark, LocalAccent provides accent, LocalLiquidGlass provides liquidGlass) {
-        MaterialTheme(colorScheme = if (dark) darkColors(accent, black) else lightColors(accent), typography = MusicTypography, content = content)
+    val typography = remember(font, fontWeight) { appTypography(font, fontWeight) }
+    CompositionLocalProvider(
+        LocalDark provides dark, LocalAccent provides accent, LocalLiquidGlass provides liquidGlass,
+        LocalGlassLens provides glassLens, LocalGlassBlur provides glassBlur, LocalIconStyle provides iconStyle,
+    ) {
+        MaterialTheme(colorScheme = if (dark) darkColors(accent, black) else lightColors(accent), typography = typography, content = content)
     }
 }
 
@@ -75,7 +90,7 @@ fun AlwaysDark(background: Color, systemBars: Boolean = true, content: @Composab
     CompositionLocalProvider(LocalDark provides true) {
         val colors = darkColors(LocalAccent.current).copy(background = background, surface = background)
         // the text colour comes from around it, and in light mode that is dark: plain text here would be dark on dark
-        MaterialTheme(colorScheme = colors, typography = MusicTypography) {
+        MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography) {
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.onBackground, content = content)
         }
     }

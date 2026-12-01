@@ -14,113 +14,72 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import com.utako.app.ui.components.rememberStill
-import kotlin.math.sin
+import com.utako.app.data.EffectLevel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
-/** Alphas keep primary and secondary text readable even over white or black artwork. */
 object GlassTint {
     val dark = darkColors.background.copy(alpha = 0.84f)
     val light = lightColors.background.copy(alpha = 0.86f)
-    const val LIQUID_ALPHA = 0.90f
-    const val NAV_ALPHA = LIQUID_ALPHA
+    const val LIQUID_ALPHA = 0.76f
+    const val NAV_ALPHA = 0.70f
     const val SHEEN_ALPHA = 0.04f
 }
 
-/** Only the ambient background, never the foreground card that samples it. */
+/** Ambient layer for inline controls. Floating bars receive a separate source containing the scrolling page. */
 val LocalGlassBackdrop = compositionLocalOf<HazeState?> { null }
 
-/** WCAG 2 contrast ratio between two opaque colors. */
 fun contrastRatio(fg: Color, bg: Color): Double {
     val a = fg.luminance().toDouble() + 0.05
     val b = bg.luminance().toDouble() + 0.05
     return maxOf(a, b) / minOf(a, b)
 }
 
-/** One static backdrop, shared by glass navigation; no animation or per-row blur. */
+internal fun themeGlowAlpha(level: EffectLevel, dark: Boolean) = when (level) {
+    EffectLevel.OFF -> 0f
+    EffectLevel.SOFT -> if (dark) .30f else .40f
+    EffectLevel.STRONG -> if (dark) .48f else .60f
+}
+
 @Composable
-fun LiquidGlassBackdrop(state: HazeState) {
+fun LiquidGlassBackdrop(state: HazeState, glow: EffectLevel, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val black = scheme.background == Color.Black
-    Box(Modifier.fillMaxSize().hazeSource(state).background(scheme.background).background(
+    Box(modifier.fillMaxSize().hazeSource(state).background(scheme.background).background(
         Brush.linearGradient(listOf(
-            scheme.primary.copy(alpha = if (black) 0f else 0.12f),
+            scheme.primary.copy(alpha = themeGlowAlpha(glow, isDark()) * .7f),
             Color.Transparent,
-            scheme.primary.copy(alpha = if (black) 0f else 0.05f),
         )),
     ))
 }
 
-/** Soft chromatic reflections stay behind controls; only navigation animates, respecting Remove animations. */
+/** ponytail: layered highlights imitate a lens; true optical distortion needs a dedicated backdrop shader. */
 @Composable
-private fun Modifier.glassReflections(animated: Boolean = false): Modifier {
+fun Modifier.liquidSurface(shape: Shape, backdrop: HazeState? = null, alpha: Float = GlassTint.LIQUID_ALPHA): Modifier {
     if (!LocalLiquidGlass.current) return this
-    val phase = remember { Animatable(0f) }
-    val still = rememberStill()
-    LaunchedEffect(animated, still) {
-        if (animated && !still) phase.animateTo(1f, infiniteRepeatable(tween(10000, easing = LinearEasing)))
-        else phase.snapTo(0f)
-    }
-    return drawBehind {
-        val drift = sin(phase.value * 2f * Math.PI).toFloat() * size.width * .15f
-        listOf(Color(0xFFFF646F), Color(0xFF6FE3AE), Color(0xFF729CFF)).forEachIndexed { i, color ->
-            drawRect(Brush.radialGradient(
-                listOf(color.copy(alpha = .02f), Color.Transparent),
-                center = Offset(size.width * (.12f + i * .38f) + drift, if (i == 1) size.height else 0f),
-                radius = size.width * .48f,
-            ))
-        }
-        val x = size.width * (.45f + sin(phase.value * 2f * Math.PI).toFloat() * .45f)
-        drawRect(Brush.linearGradient(
-            listOf(Color.Transparent, Color.White.copy(alpha = .04f), Color.Transparent),
-            start = Offset(x - size.width * .18f, 0f), end = Offset(x + size.width * .18f, size.height),
-        ))
-    }
-}
-
-/** White rim with red, green and blue refraction; no tint over text. */
-@Composable
-private fun Modifier.liquidEdge(shape: Shape, chromatic: Boolean): Modifier {
-    val dark = isDark()
-    if (!chromatic) return background(Brush.linearGradient(listOf(Color.White.copy(alpha = GlassTint.SHEEN_ALPHA), Color.Transparent)))
-        .border(1.dp, Brush.linearGradient(listOf(
-            Color.White.copy(alpha = if (dark) .32f else .80f),
-            MaterialTheme.colorScheme.onSurface.copy(alpha = .08f),
-            Color.White.copy(alpha = if (dark) .12f else .45f),
-        )), shape)
-    return border(1.dp, Brush.linearGradient(listOf(
-            Color.White.copy(alpha = if (dark) .55f else .90f),
-            Color(0xFFFF646F).copy(alpha = .28f),
-            Color(0xFF6FE3AE).copy(alpha = .22f),
-            Color(0xFF729CFF).copy(alpha = .32f),
-            Color.White.copy(alpha = if (dark) .22f else .60f),
-        )), shape)
-}
-
-/** ponytail: cards use static tint; add backdrop blur only to a few fixed panels if profiling allows it. */
-@Composable
-fun Modifier.liquidSurface(shape: Shape, backdrop: HazeState? = null, animated: Boolean = false, alpha: Float = GlassTint.LIQUID_ALPHA): Modifier {
-    if (!LocalLiquidGlass.current) return this
-    val base = MaterialTheme.colorScheme.background
+    val scheme = MaterialTheme.colorScheme
+    val base = scheme.background
     val tint = base.copy(alpha = alpha)
-    val chromatic = backdrop != null
+    val blur = LocalGlassBlur.current
+    val lens = LocalGlassLens.current
     val clipped = clip(shape)
-    val fill = if (backdrop == null) clipped.background(tint) else clipped.hazeEffect(backdrop) {
-        style = HazeStyle(backgroundColor = base, tint = HazeTint(tint), blurRadius = 24.dp)
+    val fill = if (backdrop == null || blur == EffectLevel.OFF) clipped.background(tint) else clipped.hazeEffect(backdrop) {
+        style = HazeStyle(
+            backgroundColor = base, tint = HazeTint(tint), fallbackTint = HazeTint(tint),
+            blurRadius = if (blur == EffectLevel.STRONG) 34.dp else 16.dp,
+            noiseFactor = 0f,
+        )
     }
-    return fill.then(if (chromatic) Modifier.glassReflections(animated) else Modifier).liquidEdge(shape, chromatic)
+    return if (!lens) fill.border(1.dp, scheme.onSurface.copy(alpha = .12f), shape) else fill
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = GlassTint.SHEEN_ALPHA), Color.Transparent)))
+        .border(1.dp, Brush.linearGradient(listOf(
+            Color.White.copy(alpha = if (isDark()) .56f else .94f),
+            scheme.onSurface.copy(alpha = .12f),
+            scheme.primary.copy(alpha = .35f),
+            Color.White.copy(alpha = .42f),
+        )), shape)
 }
 
 /** Mini-player backdrop blur, with the original material unchanged when Liquid Glass is off. */

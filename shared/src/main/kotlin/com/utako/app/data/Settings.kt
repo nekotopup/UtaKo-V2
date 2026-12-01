@@ -10,6 +10,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 enum class ThemeMode { PHONE, LIGHT, DARK }
+enum class EffectLevel(val label: String) { OFF("Off"), SOFT("Soft"), STRONG("Strong") }
+enum class IconStyle(val label: String) { LINE("Garis"), IOS("iOS"), ROUND("Bulat") }
+enum class AppFont(val label: String) { DEFAULT("Default"), SYSTEM("System"), ROUNDED("Rounded") }
+
+private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
+    enumValues<T>().firstOrNull { it.name == value } ?: fallback
 
 const val FIRST_LAUNCH_SEEN = "first_launch_seen"
 
@@ -256,6 +262,33 @@ class Settings(private val prefs: Prefs) {
     val liquidGlass: StateFlow<Boolean> = _liquidGlass
     fun setLiquidGlass(on: Boolean) { _liquidGlass.value = on; prefs.edit().putBoolean(LIQUID_GLASS, on).apply() }
 
+    private val _glassLens = MutableStateFlow(prefs.getBoolean(GLASS_LENS, true))
+    val glassLens: StateFlow<Boolean> = _glassLens
+    fun setGlassLens(on: Boolean) { _glassLens.value = on; prefs.edit().putBoolean(GLASS_LENS, on).apply() }
+
+    private val _glassBlur = MutableStateFlow(settingChoice(prefs.getString(GLASS_BLUR, null), EffectLevel.SOFT))
+    val glassBlur: StateFlow<EffectLevel> = _glassBlur
+    fun setGlassBlur(level: EffectLevel) { _glassBlur.value = level; prefs.edit().putString(GLASS_BLUR, level.name).apply() }
+
+    private val _themeGlow = MutableStateFlow(settingChoice(prefs.getString(THEME_GLOW, null), EffectLevel.SOFT))
+    val themeGlow: StateFlow<EffectLevel> = _themeGlow
+    fun setThemeGlow(level: EffectLevel) { _themeGlow.value = level; prefs.edit().putString(THEME_GLOW, level.name).apply() }
+
+    private val _iconStyle = MutableStateFlow(settingChoice(prefs.getString(ICON_STYLE, null), IconStyle.IOS))
+    val iconStyle: StateFlow<IconStyle> = _iconStyle
+    fun setIconStyle(style: IconStyle) { _iconStyle.value = style; prefs.edit().putString(ICON_STYLE, style.name).apply() }
+
+    private val _appFont = MutableStateFlow(settingChoice(prefs.getString(APP_FONT, null), AppFont.DEFAULT))
+    val appFont: StateFlow<AppFont> = _appFont
+    fun setAppFont(font: AppFont) { _appFont.value = font; prefs.edit().putString(APP_FONT, font.name).apply() }
+
+    private val _fontWeight = MutableStateFlow(prefs.getInt(FONT_WEIGHT, 0).coerceIn(-200, 200))
+    val fontWeight: StateFlow<Int> = _fontWeight
+    fun setFontWeight(weight: Int) {
+        val safe = weight.coerceIn(-200, 200)
+        _fontWeight.value = safe; prefs.edit().putInt(FONT_WEIGHT, safe).apply()
+    }
+
     private val _pureBlack = MutableStateFlow(prefs.getBoolean(PURE_BLACK, false))
     /** The dark theme in true black instead of dark grey. */
     val pureBlack: StateFlow<Boolean> = _pureBlack
@@ -422,6 +455,12 @@ class Settings(private val prefs: Prefs) {
         val SET_PREFIX = mapOf(HEADPHONES to "set_headphones_", SPEAKER to "set_speaker_")
         const val ACCENT = "accent"
         const val LIQUID_GLASS = "liquid_glass"
+        const val GLASS_LENS = "glass_lens"
+        const val GLASS_BLUR = "glass_blur"
+        const val THEME_GLOW = "theme_glow"
+        const val ICON_STYLE = "icon_style"
+        const val APP_FONT = "app_font"
+        const val FONT_WEIGHT = "font_weight"
         const val PURE_BLACK = "pure_black"
         const val ACCENT_COLOR = "accent_color"
     }

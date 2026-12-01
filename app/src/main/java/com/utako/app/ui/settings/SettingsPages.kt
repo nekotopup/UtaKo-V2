@@ -1,17 +1,12 @@
 package com.utako.app.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -22,18 +17,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.BuildConfig
 import com.utako.app.data.Lyrics
-import com.utako.app.data.ThemeMode
 import com.utako.app.data.UpdateState
+import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.components.ScreenHeader
-import com.utako.app.ui.theme.AccentChoice
 
 /** The frame every settings sub-page shares: a header with Back, then the cards. */
 @Composable
@@ -108,30 +101,12 @@ fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, on
 @Composable
 fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
-    val theme by s.theme.collectAsStateWithLifecycle()
-    val pureBlack by s.pureBlack.collectAsStateWithLifecycle()
-    val liquidGlass by s.liquidGlass.collectAsStateWithLifecycle()
-    val accent by s.accent.collectAsStateWithLifecycle()
-    val accentColor by s.accentColor.collectAsStateWithLifecycle()
     val userName by s.name.collectAsStateWithLifecycle()
-    var pickAccent by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf<String?>(null) }
     val fanartKey by s.fanartKey.collectAsStateWithLifecycle()
     var editKey by remember { mutableStateOf<String?>(null) }
-    Page("Look", onBack, bottomInset) {
+    AppearancePage(s, onBack, bottomInset) {
         Group("") { Item("Name", userName.ifEmpty { "Not set" }, onClick = { editName = userName }) { Chevron() } }
-        Group("Colours") {
-            Item("Theme", below = true) {
-                Segments(listOf("Phone", "Light", "Dark"), theme.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setTheme(ThemeMode.entries[it]) }
-            }
-            SwitchItem("Liquid Glass", "Translucent panels and soft highlights. Uses a tinted fallback when blur is unavailable.", liquidGlass, s::setLiquidGlass)
-            SwitchItem("Pure black", "Black instead of dark grey. Saves battery on OLED.", pureBlack, s::setPureBlack)
-            Item("Accent colour", AccentChoice.of(accent).label, onClick = { pickAccent = true }) {
-                androidx.compose.foundation.layout.Box(
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).padding(3.dp).size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                )
-            }
-        }
         Group("Artist pages") {
             Item(
                 "Artist logos",
@@ -140,7 +115,6 @@ fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
             ) { Chevron() }
         }
     }
-    if (pickAccent) AccentPicker(accent, accentColor, { c, color -> s.setAccent(c, color); pickAccent = false }, { pickAccent = false })
     editKey?.let { text ->
         val links = androidx.compose.ui.platform.LocalUriHandler.current
         AlertDialog(

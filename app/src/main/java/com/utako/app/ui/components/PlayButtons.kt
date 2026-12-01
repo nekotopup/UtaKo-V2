@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.utako.app.ui.Icons
+import com.utako.app.ui.theme.LocalGlassBackdrop
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.liquidSurface
 
@@ -38,7 +39,7 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
 fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.height(48.dp).clip(CircleShape)
-            .then(if (LocalLiquidGlass.current && (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)) Modifier.liquidSurface(CircleShape) else Modifier.background(fill))
+            .then(if (LocalLiquidGlass.current && (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)) Modifier.liquidSurface(CircleShape, LocalGlassBackdrop.current) else Modifier.background(fill))
             .clickable(onClick = onClick).padding(start = 16.dp, end = 20.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {

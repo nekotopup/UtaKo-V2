@@ -1,5 +1,6 @@
 package com.utako.app.ui.home
 
+import com.utako.app.ui.theme.LocalGlassBackdrop
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.liquidSurface
 
@@ -23,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -212,7 +213,7 @@ fun SearchField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, mo
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().height(52.dp).clip(CircleShape)
-            .then(if (LocalLiquidGlass.current) Modifier.liquidSurface(CircleShape) else Modifier.background(scheme.onSurface.copy(alpha = .06f)).border(1.dp, scheme.outline, CircleShape))
+            .then(if (LocalLiquidGlass.current) Modifier.liquidSurface(CircleShape, LocalGlassBackdrop.current) else Modifier.background(scheme.onSurface.copy(alpha = .06f)).border(1.dp, scheme.outline, CircleShape))
             .padding(start = 18.dp, end = 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {

@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -159,8 +159,8 @@ fun FadeBar(
         modifier.fillMaxWidth()
             .drawBehind {
                 val h = size.height
-                val stops = FadeBarSpec.stops(playing, navInset)
-                // the stops count up from the bottom; the brush runs from the top down, and the last stop (the fade's end) is the top
+                // Liquid Glass samples the actual page. Shade only the gesture area, not the floating controls.
+                val stops = if (liquid) listOf(0.dp to 1f, navInset.coerceAtLeast(12.dp) to 0f) else FadeBarSpec.stops(playing, navInset)
                 val colorStops = stops.reversed().map { (d, a) -> (1f - d.toPx() / h).coerceIn(0f, 1f) to page.copy(alpha = a) }.toTypedArray()
                 drawRect(Brush.verticalGradient(colorStops = colorStops, startY = 0f, endY = h))
             }
@@ -173,7 +173,7 @@ fun FadeBar(
             if (compact) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     val home = tabs.first { it.route == Routes.LISTEN }
-                    val surface = if (liquid) Modifier.liquidSurface(CircleShape, backdrop, animated = true, alpha = GlassTint.NAV_ALPHA)
+                    val surface = if (liquid) Modifier.liquidSurface(CircleShape, backdrop, alpha = GlassTint.NAV_ALPHA)
                         else if (backdrop != null) Modifier.glass(backdrop, CircleShape) else Modifier
                     Box(Modifier.size(FadeBarSpec.MINI).then(surface).clickable(onClickLabel = home.label) { onTab(home.route) }, Alignment.Center) {
                         Icon(home.icon, home.label, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
@@ -195,7 +195,7 @@ fun FadeBar(
             }
             Row(
                 Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).padding(horizontal = 8.dp)
-                    .then(if (liquid) Modifier.liquidSurface(RoundedCornerShape(28.dp), backdrop, animated = true, alpha = GlassTint.NAV_ALPHA) else Modifier).selectableGroup()
+                    .then(if (liquid) Modifier.liquidSurface(RoundedCornerShape(28.dp), backdrop, alpha = GlassTint.NAV_ALPHA) else Modifier).selectableGroup()
                     .onSizeChanged { pill.width = it.width }
                     // the splash's last bar lands on the selected tab's pill
                     .onGloballyPositioned {

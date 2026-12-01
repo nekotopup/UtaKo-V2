@@ -9,11 +9,12 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.utako.app.R
+import com.utako.app.data.AppFont
 
 /** Albert Sans (variable). Bold for titles and section names, regular for reading. */
 @OptIn(ExperimentalTextApi::class)
 val Albert = FontFamily(
-    listOf(400, 500, 600, 700, 800, 900).map { w ->
+    (200..900 step 100).map { w ->
         Font(R.font.albertsans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     }
 )
@@ -30,3 +31,26 @@ val MusicTypography = Typography(
     bodyLarge = text(16, 22), bodyMedium = text(14, 20), bodySmall = text(13, 18),
     labelLarge = text(15, 20, FontWeight.SemiBold), labelMedium = text(12, 16, FontWeight.Medium), labelSmall = text(11, 16, FontWeight.Medium),
 )
+
+private val RoundedFont = FontFamily(Font(R.font.tiltneon))
+
+internal fun appTypography(font: AppFont, weight: Int): Typography {
+    val base = MusicTypography
+    if (font == AppFont.DEFAULT && weight == 0) return base
+    val family = when (font) {
+        AppFont.DEFAULT -> Albert
+        AppFont.SYSTEM -> FontFamily.SansSerif
+        AppFont.ROUNDED -> RoundedFont
+    }
+    fun TextStyle.adjust() = copy(
+        fontFamily = family,
+        fontWeight = if (font == AppFont.ROUNDED) FontWeight.Normal else FontWeight(((fontWeight ?: FontWeight.Normal).weight + weight).coerceIn(100, 900)),
+    )
+    return base.copy(
+        displayLarge = base.displayLarge.adjust(), displayMedium = base.displayMedium.adjust(), displaySmall = base.displaySmall.adjust(),
+        headlineLarge = base.headlineLarge.adjust(), headlineMedium = base.headlineMedium.adjust(), headlineSmall = base.headlineSmall.adjust(),
+        titleLarge = base.titleLarge.adjust(), titleMedium = base.titleMedium.adjust(), titleSmall = base.titleSmall.adjust(),
+        bodyLarge = base.bodyLarge.adjust(), bodyMedium = base.bodyMedium.adjust(), bodySmall = base.bodySmall.adjust(),
+        labelLarge = base.labelLarge.adjust(), labelMedium = base.labelMedium.adjust(), labelSmall = base.labelSmall.adjust(),
+    )
+}

@@ -84,7 +84,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         item {
             Group("") {
                 NavRow(com.utako.app.ui.Icons.Mix, "Sound & playback", sound) { onOpen(Routes.SETTINGS_SOUND) }
-                NavRow(com.utako.app.ui.Icons.Palette, "Look", "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent") { onOpen(Routes.SETTINGS_LOOK) }
+                NavRow(com.utako.app.ui.Icons.Palette, "Theme & colours", "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent") { onOpen(Routes.SETTINGS_LOOK) }
                 NavRow(com.utako.app.ui.Icons.Phone, "Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything") { onOpen(Routes.SETTINGS_PHONE) }
                 NavRow(com.utako.app.ui.Icons.Lyrics, "Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on") { onOpen(Routes.SETTINGS_LYRICS) }
             }
@@ -156,13 +156,13 @@ internal fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerHigh), Alignment.Center) {
-            androidx.compose.material3.Icon(icon, null, Modifier.size(22.dp), tint = scheme.onSurface)
+            com.utako.app.ui.Icon(icon, null, Modifier.size(22.dp), tint = scheme.onSurface)
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface, maxLines = 1)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        androidx.compose.material3.Icon(com.utako.app.ui.Icons.Chevron, null, tint = scheme.onSurfaceVariant)
+        com.utako.app.ui.Icon(com.utako.app.ui.Icons.Chevron, null, tint = scheme.onSurfaceVariant)
     }
     HorizontalDivider(color = scheme.outlineVariant)
 }

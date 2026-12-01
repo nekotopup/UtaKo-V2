@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.Icon
+import com.utako.app.ui.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -202,7 +202,14 @@ class MainActivity : ComponentActivity() {
             }
             val black by container.settings.pureBlack.collectAsStateWithLifecycle()
             val liquidGlass by container.settings.liquidGlass.collectAsStateWithLifecycle()
-            MusicTheme(theme, colors, black, liquidGlass) { AppShell(container, shared.value, splash) { shared.value = null } }
+            val lens by container.settings.glassLens.collectAsStateWithLifecycle()
+            val blur by container.settings.glassBlur.collectAsStateWithLifecycle()
+            val icons by container.settings.iconStyle.collectAsStateWithLifecycle()
+            val font by container.settings.appFont.collectAsStateWithLifecycle()
+            val weight by container.settings.fontWeight.collectAsStateWithLifecycle()
+            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight) {
+                AppShell(container, shared.value, splash) { shared.value = null }
+            }
         }
     }
 
@@ -289,6 +296,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val haze = remember { HazeState() }
     val glassBackdrop = remember { HazeState() }
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
+    val glow by c.settings.themeGlow.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // at most once a day: is a newer Utako out on GitHub?
     LaunchedEffect(Unit) { c.updates.checkDaily() }
@@ -381,8 +389,12 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                 snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = FadeBarSpec.solid(mini, navInset))) },
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             ) { pad ->
-                if (liquidGlass && route != Routes.SPOTIFRIED) com.utako.app.ui.theme.LiquidGlassBackdrop(glassBackdrop)
-                if (route != Routes.SPOTIFRIED && !artistPage) TopGlow()
+                if (route != Routes.SPOTIFRIED) {
+                    if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(
+                        glassBackdrop, if (artistPage) com.utako.app.data.EffectLevel.OFF else glow,
+                        Modifier.hazeSource(haze, zIndex = -1f),
+                    ) else if (!artistPage) TopGlow(glow)
+                }
                 Box(Modifier.padding(if (artistPage) { val dir = androidx.compose.ui.platform.LocalLayoutDirection.current; androidx.compose.foundation.layout.PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()) } else pad).consumeWindowInsets(pad).fillMaxSize()) {
                     val inLists by remember { c.db.playlists().observeSongIdsInPlaylists().map { it.toSet() } }.collectAsStateWithLifecycle(emptySet())
                     CompositionLocalProvider(
@@ -706,9 +718,9 @@ private fun Modifier.fadeTop() = graphicsLayer { compositingStrategy = androidx.
     }
 
 @Composable
-private fun TopGlow() {
-    // light mode uses the brighter orange and more of it, so the glow reads about as strongly as on the dark background
-    val glow = com.utako.app.ui.theme.LocalAccent.current.dark.copy(alpha = if (com.utako.app.ui.theme.isDark()) .30f else .40f)
+private fun TopGlow(level: com.utako.app.data.EffectLevel) {
+    if (level == com.utako.app.data.EffectLevel.OFF) return
+    val glow = com.utako.app.ui.theme.LocalAccent.current.dark.copy(alpha = com.utako.app.ui.theme.themeGlowAlpha(level, com.utako.app.ui.theme.isDark()))
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().drawBehind {
             drawRect(
