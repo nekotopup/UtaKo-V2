@@ -56,6 +56,7 @@ internal class LockScreenLyricsOverlay(
     private var request: Triple<String, String?, Set<String>>? = null
     private var loading: Job? = null
     private var ticking: Job? = null
+    private var waking: Job? = null
     private var interactive = power.isInteractive
     private var unlockedSinceScreenOff = false
     private var closed = false
@@ -65,9 +66,14 @@ internal class LockScreenLyricsOverlay(
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             // Broadcast state wins over a lagging PowerManager/KeyguardManager during screen transitions.
+            waking?.cancel()
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> { interactive = false; unlockedSinceScreenOff = false }
-                Intent.ACTION_SCREEN_ON -> interactive = true
+                Intent.ACTION_SCREEN_ON -> {
+                    interactive = true
+                    // Keyguard can still report unlocked during SCREEN_ON; recheck after it settles.
+                    waking = scope.launch { repeat(5) { delay(200); refresh() } }
+                }
                 Intent.ACTION_USER_PRESENT -> unlockedSinceScreenOff = true
             }
             refresh()
@@ -123,9 +129,15 @@ internal class LockScreenLyricsOverlay(
         lines = emptyList()
         hide()
         loading = scope.launch {
-            val found = try { lyrics(song, next.second) as? Lyrics.Timed }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
+            val found = run {
+                // Retry transient lookup failures, not plain/missing lyrics; cancellation still stops immediately.
+                for (attempt in 0..2) {
+                    try { return@run lyrics(song, next.second) as? Lyrics.Timed }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { if (attempt < 2) delay(2_000L * (attempt + 1)) }
+                }
+                null
+            }
             // An old lookup must never repaint after a skip, disable, or service shutdown.
             if (!isActive || closed || request != next) return@launch
             lines = found?.lines.orEmpty().sortedBy { it.atMs }.takeIf { it.any { line -> line.text.isNotBlank() } }.orEmpty()

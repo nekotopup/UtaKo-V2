@@ -244,6 +244,57 @@ class LockScreenLyricsOverlayTest {
         assertTrue(views().isEmpty())
     }
 
+    @Test fun screenOnRechecksKeyguardAfterItsStateSettles() {
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        start()
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        broadcast(Intent.ACTION_SCREEN_ON)
+        assertTrue(views().isEmpty())
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        scheduler.advanceTimeBy(200)
+        scheduler.runCurrent()
+        assertEquals(1, views().size)
+        broadcast(Intent.ACTION_USER_PRESENT)
+        scheduler.advanceTimeBy(1_000)
+        scheduler.runCurrent()
+        assertTrue(views().isEmpty())
+    }
+
+    @Test fun temporaryLyricsFailureRetriesWithoutChangingSongs() {
+        start { _, _ ->
+            lookups++
+            if (lookups < 3) throw java.io.IOException("offline")
+            timed
+        }
+        assertEquals(1, lookups)
+        assertTrue(views().isEmpty())
+        scheduler.advanceTimeBy(2_000)
+        scheduler.runCurrent()
+        assertEquals(2, lookups)
+        scheduler.advanceTimeBy(4_000)
+        scheduler.runCurrent()
+        assertEquals(3, lookups)
+        assertEquals(1, views().size)
+    }
+
+    @Test fun persistentLyricsFailureHasBoundedRetriesAndDisableCancelsBackoff() {
+        start { _, _ -> lookups++; throw java.io.IOException("offline") }
+        scheduler.advanceTimeBy(10_000)
+        scheduler.runCurrent()
+        assertEquals(3, lookups)
+        assertTrue(views().isEmpty())
+        settings.setLockScreenLyrics(false)
+        scheduler.runCurrent()
+        settings.setLockScreenLyrics(true)
+        scheduler.runCurrent()
+        assertEquals(4, lookups)
+        settings.setLockScreenLyrics(false)
+        scheduler.runCurrent()
+        scheduler.advanceTimeBy(10_000)
+        scheduler.runCurrent()
+        assertEquals(4, lookups)
+    }
+
     @Test fun radioPlainLyricsAndInstrumentalsNeverShowStaleWindow() {
         start()
         item = MediaItem.Builder().setMediaId("radio:station").build()
