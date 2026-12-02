@@ -144,7 +144,7 @@ fun GlassSurface(
                 view.backdropSource = host
                 view.updateShape = {
                     val outline = shape.createOutline(
-                        androidx.compose.ui.geometry.Size(view.width.toFloat(), view.height.toFloat()), density, direction,
+                        androidx.compose.ui.geometry.Size(view.width.toFloat(), view.height.toFloat()), direction, density,
                     )
                     // Null primary shape follows future layout sizes; an explicit zero rect never does.
                     view.setPrimaryShape(null)
