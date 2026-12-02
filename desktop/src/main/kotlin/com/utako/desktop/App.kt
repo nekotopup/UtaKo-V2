@@ -96,6 +96,10 @@ fun ApplyTheme(services: Services) {
     val theme by services.library.settings.theme.collectAsState()
     val accent by services.library.settings.accent.collectAsState()
     val liquidGlass by services.library.settings.liquidGlass.collectAsState()
+    val font by services.library.settings.appFont.collectAsState()
+    val weight by services.library.settings.fontWeight.collectAsState()
+    Palette.appFont = font
+    Palette.fontWeight = weight
     Palette.liquidGlass = liquidGlass
     val system = androidx.compose.foundation.isSystemInDarkTheme()
     Palette.dark = when (theme) { com.utako.app.data.ThemeMode.DARK -> true; com.utako.app.data.ThemeMode.LIGHT -> false; else -> system }
@@ -128,16 +132,18 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     val recent by lib.db.history().observeRecent().collectAsState(emptyList())
     val last = if (live.current == null) recent.firstOrNull()?.toSong() else null
     val state = if (last != null) live.copy(current = last, wantsPlay = false, durationMs = last.durationSec * 1000L) else live
+    val onToggle: () -> Unit = {
+        if (last != null) services.player.playList(listOf(last), 0, "Home") else services.player.toggle()
+    }
 
     // the window takes the colour of the cover that plays
     val cover = state.current?.let { it.thumbnailUrl ?: it.localThumbPath }
     val tint by produceState<Color?>(null, cover) { value = cover?.let { c -> Covers.load(artAt(c, false))?.tint() } }
-    val onToggle: () -> Unit = {
-        if (last != null) services.player.playList(listOf(last), 0, "Home") else services.player.toggle()
-    }
     Palette.glow = tint
     val glow by animateColorAsState(tint ?: Palette.accent, tween(600))
-    val base by animateColorAsState(lerp(Palette.bg, tint ?: Palette.accent, if (Palette.dark) 0.12f else 0.10f), tween(600))
+    val shading by lib.settings.themeGlow.collectAsState()
+    val shadingStrength = when (shading) { com.utako.app.data.EffectLevel.OFF -> 0f; com.utako.app.data.EffectLevel.SOFT -> 1f; com.utako.app.data.EffectLevel.STRONG -> 1.5f }
+    val base by animateColorAsState(lerp(Palette.bg, tint ?: Palette.accent, (if (Palette.dark) 0.12f else 0.10f) * shadingStrength), tween(600))
 
     val update by services.library.updates.available.collectAsState()
     val updating by services.library.updates.progress.collectAsState()
@@ -152,16 +158,16 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     val bannerHaze = remember { dev.chrisbanes.haze.HazeState() }
     val jump = remember { FocusRequester() }
     val root = remember { FocusRequester() }
+    val shortcuts = remember { PlaybackShortcuts() }
+    var rootFocused by remember { mutableStateOf(false) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { shortcuts.reset() }
     LaunchedEffect(Unit) { root.requestFocus() }
     fun search(words: String = query) {
         if (words.isBlank()) return
         lib.recentSearches.add(words)
         searchTerm = words.trim(); route = Route.Search; nowPlaying = false; searchRun++
     }
-    val shortcuts = remember { PlaybackShortcuts() }
-    var rootFocused by remember { mutableStateOf(false) }
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(windowFocused) { shortcuts.reset() }
     val tab = when { nowPlaying -> Tab.NowPlaying; route.page == Page.Home -> Tab.Home; route.page == Page.Saved || route.page == Page.Playlists -> Tab.Saved; else -> null }
 
     Box(
@@ -191,7 +197,7 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     ) {
         // the window's colour and glow, and Home's picture over them, are what the frosted search bar, gear and card blur:
         // the same glass on every page, with the picture only where there is one
-        Box(Modifier.fillMaxSize().hazeSource(bannerHaze, zIndex = 0f).background(base).background(Brush.radialGradient(listOf(glow.copy(alpha = if (Palette.dark) 0.42f else 0.22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1500f, -100f), radius = 1100f)))
+        Box(Modifier.fillMaxSize().hazeSource(bannerHaze, zIndex = 0f).background(base).background(Brush.radialGradient(listOf(glow.copy(alpha = (if (Palette.dark) 0.42f else 0.22f) * shadingStrength), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1500f, -100f), radius = 1100f)))
         if (fresh == true && !welcomed) { FirstLaunch(services, flow) { welcomed = true }; BackupDialogs(flow); return@Box }
         if (fresh == null) return@Box
         BoxWithConstraints(Modifier.fillMaxSize()) {

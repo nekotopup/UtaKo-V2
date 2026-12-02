@@ -212,9 +212,10 @@ private fun DrawScope.drawLyric(layout: TextLayoutResult, line: LyricLine, rects
  * A page move ([bus]) starts every line [Shift.px] off its place and lets it travel home after its turn in the chain.
  */
 @Composable
-private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Long>, bus: ShiftBus, calm: Boolean, blurOn: Boolean, ink: Color, reading: () -> Boolean, onClick: () -> Unit) {
+private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Long>, bus: ShiftBus, calm: Boolean, blurOn: Boolean, ink: Color, reading: () -> Boolean, textSize: Int, centered: Boolean, seekEnabled: Boolean, onClick: () -> Unit) {
     val offset = remember { Animatable(0f) }
-    LaunchedEffect(bus) {
+    LaunchedEffect(bus, calm) {
+        if (calm) { offset.snapTo(0f); return@LaunchedEffect }
         // a line that scrolls into view mid-move doesn't take part (the first value is dropped)
         snapshotFlow { bus.event }.drop(1).collectLatest { ev ->
             if (ev.snap) offset.snapTo(0f) else {
@@ -232,15 +233,17 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
             .graphicsLayer {
                 val d = i - focus.value
                 translationY = offset.value
-                if (!calm) { val s = focusScale(d); scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0f, .5f) }
+                val s = if (calm) 1f else focusScale(d)
+                scaleX = s; scaleY = s
+                transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
                 renderEffect = if (blurOn && !reading()) blurOf(blurDp(d) * density) else null
             }
-            .clickable(onClickLabel = "Play from here", onClick = onClick),
+            .clickable(enabled = seekEnabled, onClickLabel = "Play from here", onClick = onClick),
     ) {
         // the text is laid out (and read out by a screen reader) here, but drawn by hand below
         Text(
             line.text,
-            Modifier.fillMaxWidth(.9f).drawWithContent {
+            Modifier.fillMaxWidth(if (centered) 1f else .9f).drawWithContent {
                 boxes.place(line, offsets)
                 val l = boxes.layout ?: return@drawWithContent
                 val d = if (calm) i - Math.round(focus.value).toFloat() else i - focus.value
@@ -249,7 +252,7 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 // while the reader scrolls by hand nothing is blurred or dimmed beyond a line away
                 drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, ink)
             },
-            style = BigLine, onTextLayout = { boxes.set(it, line, offsets) },
+            style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start), onTextLayout = { boxes.set(it, line, offsets) },
         )
     }
 }
@@ -264,6 +267,8 @@ internal fun LyricsLines(
     speed: Float = 1f,
     /** Milliseconds the lyrics run earlier (negative: later). */
     shift: Int = 0, onReading: (Boolean) -> Unit = {},
+    textSize: Int = 26, lineSpacing: Int = 14, centered: Boolean = false,
+    motion: Boolean = true, blur: Boolean = true, seekEnabled: Boolean = true,
 ) {
     val timed = lyrics as? Lyrics.Timed
     val lines = timed?.lines.orEmpty()
@@ -276,9 +281,10 @@ internal fun LyricsLines(
     val now by remember(timed) { derivedStateOf { lines.indexAt(smooth.value) } }
     // animations off in the system settings: no chain, growth, blur or sweep; lines just light when sung
     val context = LocalContext.current
-    val calm = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val reducedMotion = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val calm = !motion || reducedMotion
     // blur makes big text harder to read
-    val blurOn = !calm && LocalDensity.current.fontScale < 1.3f
+    val blurOn = blur && !calm && LocalDensity.current.fontScale < 1.3f
     val ink = androidx.compose.material3.LocalContentColor.current
 
     val list = rememberLazyListState()
@@ -301,7 +307,7 @@ internal fun LyricsLines(
     }
     LaunchedEffect(manual) { onReading(manual) }
     val tgt = now.coerceAtLeast(0)
-    LaunchedEffect(tgt, manual, height, timed) {
+    LaunchedEffect(tgt, manual, height, timed, calm, textSize, lineSpacing, centered) {
         if (manual) { follow.away = true; return@LaunchedEffect }
         if (height == 0 || lines.isEmpty()) return@LaunchedEffect
         fun item() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == tgt }
@@ -328,10 +334,10 @@ internal fun LyricsLines(
     LazyColumn(
         modifier.fillMaxSize().onSizeChanged { height = it.height }, state = list,
         contentPadding = if (timed != null) PaddingValues(start = 24.dp, end = 24.dp, top = with(density) { rest.toDp() }, bottom = with(density) { (height * .7f).toDp() }) else PaddingValues(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(lineSpacing.dp),
     ) {
         if (timed != null) itemsIndexed(timed.lines) { i, line ->
-            LyricRow(i, line, focus, smooth, bus, calm, blurOn, ink, { manual }) {
+            LyricRow(i, line, focus, smooth, bus, calm, blurOn, ink, { manual }, textSize, centered, seekEnabled) {
                 manual = false
                 onSeek((line.atMs - trimStart - shift).coerceAtLeast(0))
             }

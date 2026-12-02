@@ -55,11 +55,15 @@ internal class LockScreenLyricsOverlay(
     private var lines = emptyList<LyricLine>()
     private var request: Triple<String, String?, Set<String>>? = null
     private var loading: Job? = null
+    private var fetching = false
+    private var timedLyrics: Lyrics.Timed? = null
     private var ticking: Job? = null
     private var waking: Job? = null
     private var interactive = power.isInteractive
     private var unlockedSinceScreenOff = false
     private var closed = false
+    private var fullScreenAttempted = false
+    private var fullScreenMode = settings.lockLyricsFullScreen.value
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
@@ -68,9 +72,12 @@ internal class LockScreenLyricsOverlay(
             // Broadcast state wins over a lagging PowerManager/KeyguardManager during screen transitions.
             waking?.cancel()
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> { interactive = false; unlockedSinceScreenOff = false }
+                Intent.ACTION_SCREEN_OFF -> {
+                    interactive = false; unlockedSinceScreenOff = false; fullScreenAttempted = false
+                }
                 Intent.ACTION_SCREEN_ON -> {
                     interactive = true
+                    LockScreenLyricsHost.allowNextScreen()
                     // Keyguard can still report unlocked during SCREEN_ON; recheck after it settles.
                     waking = scope.launch { repeat(5) { delay(200); refresh() } }
                 }
@@ -81,6 +88,7 @@ internal class LockScreenLyricsOverlay(
     }
 
     init {
+        LockScreenLyricsHost.attach(player)
         player.addListener(listener)
         ContextCompat.registerReceiver(context, receiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -88,9 +96,10 @@ internal class LockScreenLyricsOverlay(
             addAction(Intent.ACTION_USER_PRESENT)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch {
-            combine(settings.lockScreenLyrics, settings.lyricsPick, settings.lyricsOff) { _, _, _ -> Unit }
+            combine(settings.lockScreenLyrics, settings.lyricsPick, settings.lyricsOff, settings.lockLyricsFullScreen, settings.lyricsShift) { _, _, _, _, _ -> Unit }
                 .collect { refresh() }
         }
+        scope.launch { LockScreenLyricsHost.visibility.collect { refresh() } }
     }
 
     private fun visible(): Boolean = showLockScreenLyrics(
@@ -100,15 +109,25 @@ internal class LockScreenLyricsOverlay(
 
     private fun refresh() {
         if (closed) return
+        if (fullScreenMode != settings.lockLyricsFullScreen.value) {
+            fullScreenMode = settings.lockLyricsFullScreen.value
+            fullScreenAttempted = false
+        }
         load()
         render()
-        if (visible() && lines.isNotEmpty()) {
-            // Only the visible lock screen needs a song clock; broadcasts/player callbacks restart it.
-            if (ticking == null) ticking = scope.launch { while (true) { delay(200); refresh() } }
-        } else {
-            ticking?.cancel()
-            ticking = null
-        }
+        if (settings.lockLyricsFullScreen.value) {
+            // No polling after Close or a blocked launch; Activity visibility starts/stops its clock.
+            if (LockScreenLyricsHost.showing && LockScreenLyricsHost.state.value.active) startClock() else stopClock()
+        } else if (visible() && lines.isNotEmpty()) startClock() else stopClock()
+    }
+
+    private fun startClock() {
+        if (ticking == null) ticking = scope.launch { while (true) { delay(200); refresh() } }
+    }
+
+    private fun stopClock() {
+        ticking?.cancel()
+        ticking = null
     }
 
     private fun permitted(): Boolean = AndroidSettings.canDrawOverlays(context)
@@ -119,13 +138,15 @@ internal class LockScreenLyricsOverlay(
     private fun load() {
         val song = player.currentMediaItem?.toSong()?.takeUnless { it.isRadio }
         if (!settings.lockScreenLyrics.value || !permitted() || song == null) {
-            loading?.cancel(); loading = null; request = null; lines = emptyList(); hide()
+            loading?.cancel(); loading = null; fetching = false; timedLyrics = null; request = null; lines = emptyList(); hide()
             return
         }
         val next = Triple(song.id, settings.lyricsPick.value[song.id], settings.lyricsOff.value)
         if (next == request) return
         loading?.cancel()
         request = next
+        fetching = true
+        timedLyrics = null
         lines = emptyList()
         hide()
         loading = scope.launch {
@@ -140,7 +161,10 @@ internal class LockScreenLyricsOverlay(
             }
             // An old lookup must never repaint after a skip, disable, or service shutdown.
             if (!isActive || closed || request != next) return@launch
-            lines = found?.lines.orEmpty().sortedBy { it.atMs }.takeIf { it.any { line -> line.text.isNotBlank() } }.orEmpty()
+            fetching = false
+            val clean = found?.lines.orEmpty().sortedBy { it.atMs }.takeIf { it.any { line -> line.text.isNotBlank() } }.orEmpty()
+            timedLyrics = found?.copy(lines = clean)?.takeIf { clean.isNotEmpty() }
+            lines = timedLyrics?.lines.orEmpty()
             refresh()
         }
     }
@@ -149,9 +173,44 @@ internal class LockScreenLyricsOverlay(
         val permission = permitted()
         if (!permission && settings.lockScreenLyrics.value) {
             settings.setLockScreenLyrics(false)
-            loading?.cancel(); request = null; lines = emptyList()
+            loading?.cancel(); request = null; timedLyrics = null; fetching = false; lines = emptyList()
         }
-        if (!visible() || lines.isEmpty()) {
+        val fullScreen = settings.lockLyricsFullScreen.value
+        // Once open, keep paused controls usable. Unlock, screen-off and opt-out always close it.
+        val active = fullScreen && settings.lockScreenLyrics.value && permission && interactive &&
+            keyguard.isKeyguardLocked && !unlockedSinceScreenOff && !LockScreenLyricsHost.dismissed &&
+            player.currentMediaItem?.toSong()?.isRadio == false &&
+            (player.isPlaying || LockScreenLyricsHost.showing)
+        if (active) {
+            hide()
+            val item = player.currentMediaItem
+            val song = item?.toSong()
+            LockScreenLyricsHost.publish(player, LockLyricsSnapshot(
+                active = true, song = song, lyrics = timedLyrics, loading = fetching, playing = player.isPlaying,
+                positionMs = player.currentPosition.coerceAtLeast(0), durationMs = player.duration.coerceAtLeast(0),
+                trimStartMs = item?.clippingConfiguration?.startPositionMs ?: 0,
+                shiftMs = settings.lyricsShift.value[item?.mediaId] ?: 0, speed = player.playbackParameters.speed,
+                canPrevious = player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) && player.hasPreviousMediaItem(),
+                canNext = player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) && player.hasNextMediaItem(),
+                canSeek = player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                canPlay = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE),
+            ))
+            if (!LockScreenLyricsHost.showing && song != null && !fullScreenAttempted) {
+                // ponytail: one launch per screen cycle; OEM blocks need device testing, not repeated launches.
+                fullScreenAttempted = true
+                try {
+                    context.startActivity(Intent(context, LockScreenLyricsActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.util.Log.w("LockLyrics", "Lock screen activity unavailable")
+                } catch (_: SecurityException) {
+                    android.util.Log.w("LockLyrics", "Android blocked lock screen activity")
+                }
+            }
+            return
+        }
+        LockScreenLyricsHost.publish(player, LockLyricsSnapshot())
+        if (fullScreen || !visible() || lines.isEmpty()) {
             hide()
             return
         }
@@ -189,6 +248,7 @@ internal class LockScreenLyricsOverlay(
     fun close() {
         if (closed) return
         closed = true
+        LockScreenLyricsHost.detach(player)
         scope.cancel()
         player.removeListener(listener)
         context.unregisterReceiver(receiver)

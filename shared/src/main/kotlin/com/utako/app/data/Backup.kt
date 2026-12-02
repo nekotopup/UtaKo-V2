@@ -36,9 +36,9 @@ val SETTING_TYPES: Map<String, String> = plainSettingTypes().let { plain ->
 }
 
 private fun plainSettingTypes(): Map<String, String> =
-    listOf(Settings.JIOSAAVN, Settings.MONOCHROME, Settings.DATA_SAVER, Settings.SAVE_LOW, Settings.KEEP_SCREEN_ON, Settings.SAME_LOUDNESS, Settings.SKIP_SILENCE, Settings.SMART_TRIM, Settings.EQ_ON, Settings.MONO, Settings.SPATIAL_ON, Settings.PURE_BLACK, Settings.LIQUID_GLASS, Settings.GLASS_LENS, Settings.LOCK_SCREEN_LYRICS, Settings.SOUND_PER_DEVICE, Settings.TUNE_LIMITER).associateWith { "boolean" } +
+    listOf(Settings.JIOSAAVN, Settings.MONOCHROME, Settings.DATA_SAVER, Settings.SAVE_LOW, Settings.KEEP_SCREEN_ON, Settings.SAME_LOUDNESS, Settings.SKIP_SILENCE, Settings.SMART_TRIM, Settings.EQ_ON, Settings.MONO, Settings.SPATIAL_ON, Settings.PURE_BLACK, Settings.LIQUID_GLASS, Settings.GLASS_LENS, Settings.LOCK_SCREEN_LYRICS, Settings.LOCK_LYRICS_FULL_SCREEN, Settings.LOCK_LYRICS_CENTERED, Settings.LOCK_LYRICS_MOTION, Settings.LOCK_LYRICS_BLUR, Settings.SOUND_PER_DEVICE, Settings.TUNE_LIMITER).associateWith { "boolean" } +
         listOf(Settings.PITCH, Settings.FADE, Settings.TRANSITION, Settings.SILENCE_DB, Settings.SILENCE_CUT, Settings.ACCENT_COLOR, Settings.SPATIAL_HZ, Settings.SPATIAL_DB, Settings.SPATIAL_AMOUNT,
-            Settings.TUNE_BALANCE, Settings.TUNE_WIDTH, Settings.TUNE_GAIN, Settings.TUNE_HIGH_PASS, Settings.TUNE_LOW_PASS, Settings.TUNE_NIGHT, Settings.FONT_WEIGHT).associateWith { "int" } +
+            Settings.TUNE_BALANCE, Settings.TUNE_WIDTH, Settings.TUNE_GAIN, Settings.TUNE_HIGH_PASS, Settings.TUNE_LOW_PASS, Settings.TUNE_NIGHT, Settings.FONT_WEIGHT, Settings.LOCK_LYRICS_SIZE, Settings.LOCK_LYRICS_SPACING).associateWith { "int" } +
         (Settings.SPEED to "float") +
         listOf(Settings.ARTISTS, Settings.NAME, Settings.THEME, Settings.EQ_PRESET, Settings.EQ_LEVELS, Settings.EQ_BANDS_KEY, Settings.EQ_BEFORE, Settings.EQ_SHAPE, Settings.EQ_BASE, Settings.SOUND_SET, Settings.SOUND_STYLE, Settings.ACCENT, Settings.ARTIST_NAMES,
             Settings.GLASS_BLUR, Settings.THEME_GLOW, Settings.ICON_STYLE, Settings.APP_FONT, Settings.PLAYER_SLIDER_STYLE, "recent_searches").associateWith { "string" } +

@@ -59,6 +59,25 @@ class LockScreenLyricsSettingsTest {
         compose.runOnIdle { assertFalse(settings.lockScreenLyrics.value) }
     }
 
+    @Test fun fullScreenNeedsSeparateConsentAndDoesNotEnableLyricsOrPermission() {
+        show()
+        compose.onNodeWithText("Full screen").performClick()
+        compose.onNodeWithText("Use full-screen lock lyrics?").assertIsDisplayed()
+        compose.runOnIdle {
+            assertFalse(settings.lockLyricsFullScreen.value)
+            assertFalse(settings.lockScreenLyrics.value)
+        }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertFalse(settings.lockLyricsFullScreen.value) }
+        compose.onNodeWithText("Full screen").performClick()
+        compose.onNodeWithText("Use full screen").performClick()
+        compose.runOnIdle {
+            assertTrue(settings.lockLyricsFullScreen.value)
+            assertFalse(settings.lockScreenLyrics.value)
+            assertFalse(android.provider.Settings.canDrawOverlays(ApplicationProvider.getApplicationContext()))
+        }
+    }
+
     @Test fun staleEnabledPreferenceIsClearedWhenPermissionWasRevoked() {
         settings.setLockScreenLyrics(true)
         show()

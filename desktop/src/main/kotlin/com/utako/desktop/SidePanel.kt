@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.utako.app.data.Lyrics
 import kotlinx.coroutines.launch
 import com.utako.app.data.indexAt
-import com.utako.app.player.MusicPlayer
 import com.utako.app.player.PlayerUiState
 import com.utako.app.player.RepeatMode
 
@@ -47,7 +46,7 @@ fun SidePanel(services: Services, state: PlayerUiState, width: Dp, height: Dp, m
         // the cover gives way when the window is short, so the controls and what is up next always fit
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side = (height - 340.dp).coerceIn(150.dp, maxWidth)
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SongCover(song, side, RoundedCornerShape(12.dp), large = true) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SongCover(song, side, RoundedCornerShape(12.dp), large = true, modifier = Modifier.songSwipeGestures(song.id, !song.isRadio, player::next, player::previous)) }
         }
         Text(song.title, fontFamily = Display, fontSize = 26.sp, lineHeight = 28.sp, maxLines = 1, color = Palette.ink, modifier = Modifier.padding(top = 20.dp))
         Text(song.artist, color = Palette.accent, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
@@ -126,7 +125,7 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
                 .border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.weight(1f).songSwipeGestures(song.id, !song.isRadio, player::next, player::previous), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             SongCover(song, 56.dp, RoundedCornerShape(8.dp))
             Column {
                 Text(song.title, fontFamily = Display, fontSize = 17.sp, maxLines = 1, color = Palette.ink)
@@ -146,7 +145,7 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
                 if (!song.isRadio) BarIcon(Icons.Next, "Next", Palette.ink, 4.dp) { player.next() }
                 if (!song.isRadio) BarIcon(if (state.repeatMode == RepeatMode.ONE) Icons.RepeatOne else Icons.Repeat, when (state.repeatMode) { RepeatMode.ALL -> "Repeat all"; RepeatMode.ONE -> "Repeat this song"; else -> "Repeat off" }, if (state.repeatMode != RepeatMode.OFF) Palette.accent else Palette.ink2) { player.cycleRepeat() }
             }
-            if (song.isRadio) Box(Modifier.fillMaxWidth().height(20.dp), Alignment.Center) { Text("LIVE", color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) } else BarSeek(player, state)
+            if (song.isRadio) Box(Modifier.fillMaxWidth().height(20.dp), Alignment.Center) { Text("LIVE", color = Palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) } else BarSeek(services, state)
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             val lib = services.library
@@ -174,14 +173,18 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
 
 /** Seek bar with the time on each side, in one line. */
 @Composable
-private fun BarSeek(player: MusicPlayer, s: PlayerUiState) {
+private fun BarSeek(services: Services, s: PlayerUiState) {
+    val player = services.player
     val position by player.position.collectAsState()
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val max = s.durationMs.toFloat().coerceAtLeast(1f)
-    val shown = (dragging ?: position.toFloat()).coerceIn(0f, max)
+    val style by services.library.settings.playerSliderStyle.collectAsState()
+    var dragging by remember(s.current?.id, s.durationMs) { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: if (s.durationMs > 0) (position.toDouble() / s.durationMs).toFloat().coerceIn(0f, 1f) else 0f
+    val shown = seekPosition(fraction, s.durationMs)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TimeText(clock(shown.toLong()), Palette.ink.copy(alpha = 0.5f), 12.sp)
-        Track(shown, max, Palette.accent, { dragging = it }, { dragging?.let { player.seekTo(it.toLong()) }; dragging = null }, Modifier.weight(1f))
+        TimeText(clock(shown), Palette.ink.copy(alpha = 0.5f), 12.sp)
+        PlayerSlider(fraction, s.durationMs, s.current?.id, style, { dragging = it },
+            { dragging?.let { if (s.durationMs > 0) player.seekTo(seekPosition(it, s.durationMs)) }; dragging = null },
+            { dragging = null }, Modifier.weight(1f))
         // the only sign a song is trimmed: scissors before its length
         if (s.trim?.isWhole == false) Tip("Trimmed") { Icon(Icons.Cut, "Trimmed", Modifier.size(13.dp), tint = Palette.ink.copy(alpha = 0.5f)) }
         TimeText(clock(s.durationMs), Palette.ink.copy(alpha = 0.5f), 12.sp)

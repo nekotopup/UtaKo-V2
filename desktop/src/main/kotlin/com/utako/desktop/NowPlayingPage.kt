@@ -85,7 +85,7 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SongCover(
                     song, cover, RoundedCornerShape(14.dp), large = true,
-                    modifier = Modifier.shadow(28.dp, RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+                    modifier = Modifier.songSwipeGestures(song.id, !song.isRadio, services.player::next, services.player::previous).shadow(28.dp, RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
                 )
                 Column(Modifier.padding(start = 40.dp).weight(1f)) {
                     Row(

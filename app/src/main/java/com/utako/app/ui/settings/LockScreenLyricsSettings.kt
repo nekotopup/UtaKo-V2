@@ -26,6 +26,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.contentDescription
 import com.utako.app.data.Settings
 
 @Composable
@@ -33,6 +36,13 @@ fun LockScreenLyricsSettings(settings: Settings) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val enabled by settings.lockScreenLyrics.collectAsStateWithLifecycle()
+    val fullScreen by settings.lockLyricsFullScreen.collectAsStateWithLifecycle()
+    val size by settings.lockLyricsSize.collectAsStateWithLifecycle()
+    val spacing by settings.lockLyricsSpacing.collectAsStateWithLifecycle()
+    val centered by settings.lockLyricsCentered.collectAsStateWithLifecycle()
+    val motion by settings.lockLyricsMotion.collectAsStateWithLifecycle()
+    val blur by settings.lockLyricsBlur.collectAsStateWithLifecycle()
+    var explainFullScreen by rememberSaveable { mutableStateOf(false) }
     var explain by rememberSaveable { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -60,9 +70,40 @@ fun LockScreenLyricsSettings(settings: Settings) {
             onClick = { if (enabled) settings.setLockScreenLyrics(false) else explain = true },
             role = Role.Switch,
         ) { Switch(enabled, null, modifier = Modifier.semantics { toggleableState = ToggleableState(enabled) }, colors = switchColors()) }
-        Item("Device limitations", "Optional Display over other apps access. Android or your phone maker may hide the overlay; it does not replace or change the system lock screen, clock, wallpaper, or player. Its position may differ by device. No accessibility or unlock access is used.")
+        Item("Display mode", "Full screen adds cover art, scrolling lyrics and playback controls. Overlay keeps the system lock screen visible.", below = true) {
+            Segments(listOf("Overlay", "Full screen"), if (fullScreen) 1 else 0, Modifier.fillMaxWidth(), fill = true) {
+                if (it == 1 && !fullScreen) explainFullScreen = true else if (it == 0) settings.setLockLyricsFullScreen(false)
+            }
+        }
+        if (fullScreen) {
+            Item("Text size", "$size sp", below = true) {
+                Slider(size.toFloat(), { settings.setLockLyricsSize(it.toInt()) }, valueRange = 18f..36f, steps = 17,
+                    modifier = Modifier.semantics { contentDescription = "Lock screen lyrics text size" })
+            }
+            Item("Line spacing", "$spacing dp", below = true) {
+                Slider(spacing.toFloat(), { settings.setLockLyricsSpacing(it.toInt()) }, valueRange = 4f..32f, steps = 27,
+                    modifier = Modifier.semantics { contentDescription = "Lock screen lyrics line spacing" })
+            }
+            Item("Text alignment", below = true) {
+                Segments(listOf("Start", "Center"), if (centered) 1 else 0, Modifier.fillMaxWidth(), fill = true) { settings.setLockLyricsCentered(it == 1) }
+            }
+            Item("Lyrics animation", "Word timing and smooth following; respects reduced motion.", onClick = { settings.setLockLyricsMotion(!motion) }, role = Role.Switch) {
+                Switch(motion, null, Modifier.semantics { toggleableState = ToggleableState(motion) }, colors = switchColors())
+            }
+            Item("Blur effects", "Soft cover background and out-of-focus lines.", onClick = { settings.setLockLyricsBlur(!blur) }, role = Role.Switch) {
+                Switch(blur, null, Modifier.semantics { toggleableState = ToggleableState(blur) }, colors = switchColors())
+            }
+        }
+        Item("Device limitations", "Optional Display over other apps access. Full screen appears above the keyguard and can be dismissed back to it. Android or your phone maker may block automatic opening. No accessibility or unlock access is used.")
         error?.let { Item("Permission", it) }
     }
+    if (explainFullScreen) AlertDialog(
+        onDismissRequest = { explainFullScreen = false },
+        title = { Text("Use full-screen lock lyrics?") },
+        text = { Text("An optional Utako music screen will cover the system lock screen while music is playing. Anyone holding your locked phone can read lyrics, pause, skip and seek music. Close or Back returns to the system lock screen. Device authentication is unchanged; the screen does not unlock your phone. Android or your phone maker may block automatic opening.") },
+        confirmButton = { TextButton({ settings.setLockLyricsFullScreen(true); explainFullScreen = false }) { Text("Use full screen") } },
+        dismissButton = { TextButton({ explainFullScreen = false }) { Text("Cancel") } },
+    )
     if (explain) AlertDialog(
         onDismissRequest = { explain = false },
         title = { Text("Show lyrics on the lock screen?") },

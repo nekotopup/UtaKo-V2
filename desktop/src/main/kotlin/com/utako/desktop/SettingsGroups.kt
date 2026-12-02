@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.utako.app.data.Settings
+import com.utako.app.data.AppFont
+import com.utako.app.data.EffectLevel
+import com.utako.app.data.PlayerSliderStyle
 import com.utako.app.data.ThemeMode
 import com.utako.app.player.SilenceRules
 import com.utako.app.player.SpatialSetting
@@ -206,6 +209,10 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val theme by settings.theme.collectAsState()
     val liquidGlass by settings.liquidGlass.collectAsState()
     val accent by settings.accent.collectAsState()
+    val glow by settings.themeGlow.collectAsState()
+    val font by settings.appFont.collectAsState()
+    val weight by settings.fontWeight.collectAsState()
+    val slider by settings.playerSliderStyle.collectAsState()
     val own by lib.homePicture.collectAsState()
     val scope = rememberCoroutineScope()
     Section(null) {
@@ -219,6 +226,9 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     }
     Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
+        Item("Shading effect", "Colour glow behind the app, separate from Liquid Glass.") {
+            Segments(EffectLevel.entries.map { it.label }, glow.ordinal) { settings.setThemeGlow(EffectLevel.entries[it]) }
+        }
         Toggle("Liquid Glass", "Translucent surfaces with a soft sheen", liquidGlass, settings::setLiquidGlass)
         Item("Accent colour", AccentChoice.of(accent).label) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -235,6 +245,22 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
                     )
                 }
             }
+        }
+    }
+    Section("Text") {
+        AppFont.entries.forEach { choice ->
+            Item(choice.label, onClick = { settings.setAppFont(choice) }) {
+                if (font == choice) Icon(Icons.Check, "Selected", Modifier.size(20.dp), tint = Palette.accent)
+            }
+        }
+        if (font != AppFont.ROUNDED) Slide("Text weight", "Lighter or heavier text", signed(weight), weight.toFloat(), -200f..200f,
+            { settings.setFontWeight(it.toInt()) }, {})
+        else Item("Text weight", "Tilt Neon has a fixed weight.")
+        Item("Reset text", "Albert Sans with default weight", onClick = { settings.setAppFont(AppFont.DEFAULT); settings.setFontWeight(0) }) { Action("Reset") }
+    }
+    Section("Player") {
+        Item("Slider style") {
+            Segments(PlayerSliderStyle.entries.map { it.label }, slider.ordinal) { settings.setPlayerSliderStyle(PlayerSliderStyle.entries[it]) }
         }
     }
 }

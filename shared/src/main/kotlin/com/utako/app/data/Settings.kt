@@ -287,6 +287,25 @@ class Settings(private val prefs: Prefs) {
     val lockScreenLyrics: StateFlow<Boolean> = _lockScreenLyrics
     fun setLockScreenLyrics(on: Boolean) { _lockScreenLyrics.value = on; prefs.edit().putBoolean(LOCK_SCREEN_LYRICS, on).apply() }
 
+    private val _lockLyricsFullScreen = MutableStateFlow(prefs.getBoolean(LOCK_LYRICS_FULL_SCREEN, false))
+    val lockLyricsFullScreen: StateFlow<Boolean> = _lockLyricsFullScreen
+    fun setLockLyricsFullScreen(on: Boolean) { _lockLyricsFullScreen.value = on; prefs.edit().putBoolean(LOCK_LYRICS_FULL_SCREEN, on).apply() }
+    private val _lockLyricsSize = MutableStateFlow(prefs.getInt(LOCK_LYRICS_SIZE, 26).coerceIn(18, 36))
+    val lockLyricsSize: StateFlow<Int> = _lockLyricsSize
+    fun setLockLyricsSize(sp: Int) { val safe = sp.coerceIn(18, 36); _lockLyricsSize.value = safe; prefs.edit().putInt(LOCK_LYRICS_SIZE, safe).apply() }
+    private val _lockLyricsSpacing = MutableStateFlow(prefs.getInt(LOCK_LYRICS_SPACING, 14).coerceIn(4, 32))
+    val lockLyricsSpacing: StateFlow<Int> = _lockLyricsSpacing
+    fun setLockLyricsSpacing(dp: Int) { val safe = dp.coerceIn(4, 32); _lockLyricsSpacing.value = safe; prefs.edit().putInt(LOCK_LYRICS_SPACING, safe).apply() }
+    private val _lockLyricsCentered = MutableStateFlow(prefs.getBoolean(LOCK_LYRICS_CENTERED, false))
+    val lockLyricsCentered: StateFlow<Boolean> = _lockLyricsCentered
+    fun setLockLyricsCentered(on: Boolean) { _lockLyricsCentered.value = on; prefs.edit().putBoolean(LOCK_LYRICS_CENTERED, on).apply() }
+    private val _lockLyricsMotion = MutableStateFlow(prefs.getBoolean(LOCK_LYRICS_MOTION, true))
+    val lockLyricsMotion: StateFlow<Boolean> = _lockLyricsMotion
+    fun setLockLyricsMotion(on: Boolean) { _lockLyricsMotion.value = on; prefs.edit().putBoolean(LOCK_LYRICS_MOTION, on).apply() }
+    private val _lockLyricsBlur = MutableStateFlow(prefs.getBoolean(LOCK_LYRICS_BLUR, true))
+    val lockLyricsBlur: StateFlow<Boolean> = _lockLyricsBlur
+    fun setLockLyricsBlur(on: Boolean) { _lockLyricsBlur.value = on; prefs.edit().putBoolean(LOCK_LYRICS_BLUR, on).apply() }
+
     private val _appFont = MutableStateFlow(settingChoice(prefs.getString(APP_FONT, null), AppFont.DEFAULT))
     val appFont: StateFlow<AppFont> = _appFont
     fun setAppFont(font: AppFont) { _appFont.value = font; prefs.edit().putString(APP_FONT, font.name).apply() }
@@ -470,6 +489,12 @@ class Settings(private val prefs: Prefs) {
         const val ICON_STYLE = "icon_style"
         const val PLAYER_SLIDER_STYLE = "player_slider_style"
         const val LOCK_SCREEN_LYRICS = "lock_screen_lyrics"
+        const val LOCK_LYRICS_FULL_SCREEN = "lock_lyrics_full_screen"
+        const val LOCK_LYRICS_SIZE = "lock_lyrics_size"
+        const val LOCK_LYRICS_SPACING = "lock_lyrics_spacing"
+        const val LOCK_LYRICS_CENTERED = "lock_lyrics_centered"
+        const val LOCK_LYRICS_MOTION = "lock_lyrics_motion"
+        const val LOCK_LYRICS_BLUR = "lock_lyrics_blur"
         const val APP_FONT = "app_font"
         const val FONT_WEIGHT = "font_weight"
         const val PURE_BLACK = "pure_black"

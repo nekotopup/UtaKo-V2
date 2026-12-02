@@ -66,6 +66,10 @@ class LockScreenLyricsOverlayTest {
             "isPlaying" -> playing
             "getCurrentMediaItem" -> item
             "getCurrentPosition" -> { positionReads++; 1_000L }
+            "getDuration" -> 180_000L
+            "getPlaybackParameters" -> androidx.media3.common.PlaybackParameters.DEFAULT
+            "isCommandAvailable", "hasPreviousMediaItem" -> true
+            "hasNextMediaItem" -> false
             else -> error("Unexpected player call: ${method.name}")
         }
     } as Player
@@ -110,6 +114,135 @@ class LockScreenLyricsOverlayTest {
     }
 
     private fun views(): List<View> = windows.views
+
+    @Test fun fullScreenOpensWhileFirstLookupIsPendingAndKeepsEmptyResult() {
+        settings.setLockLyricsFullScreen(true)
+        start { _, _ -> delay(1_000); null }
+        val app = shadowOf(context as Application)
+        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertTrue(LockScreenLyricsHost.state.value.loading)
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
+        scheduler.advanceTimeBy(1_000)
+        scheduler.runCurrent()
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertFalse(LockScreenLyricsHost.state.value.loading)
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
+        assertEquals(null, app.nextStartedActivity)
+    }
+
+    @Test fun fullScreenKeepsControlsWhileNextLyricsLoadAndClearsStaleLines() {
+        settings.setLockLyricsFullScreen(true)
+        start { song, _ ->
+            if (song.id == "next-song") { delay(1_000); null } else timed
+        }
+        assertTrue(views().isEmpty())
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertEquals(LockScreenLyricsActivity::class.java.name, shadowOf(context as Application).nextStartedActivity?.component?.className)
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        playing = false
+        event()
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertFalse(LockScreenLyricsHost.state.value.playing)
+        item = MediaItem.Builder().setMediaId("next-song").build()
+        event()
+        val pending = LockScreenLyricsHost.state.value
+        assertTrue(pending.active)
+        assertTrue(pending.loading)
+        assertEquals("next-song", pending.song?.id)
+        assertEquals(null, pending.lyrics)
+        scheduler.advanceTimeBy(1_000)
+        scheduler.runCurrent()
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertFalse(LockScreenLyricsHost.state.value.loading)
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
+        assertEquals(null, shadowOf(context as Application).nextStartedActivity)
+        broadcast(Intent.ACTION_USER_PRESENT)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        LockScreenLyricsHost.hide(screen)
+    }
+
+    @Test fun fullScreenDismissStopsClockUntilNextScreenCycle() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        val app = shadowOf(context as Application)
+        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        assertTrue(LockScreenLyricsHost.state.value.canPlay)
+        assertTrue(LockScreenLyricsHost.state.value.canSeek)
+        assertFalse(LockScreenLyricsHost.state.value.canNext)
+        LockScreenLyricsHost.dismiss(screen)
+        scheduler.runCurrent()
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        val reads = positionReads
+        scheduler.advanceTimeBy(2_000)
+        scheduler.runCurrent()
+        assertEquals(reads, positionReads)
+        event()
+        assertEquals(null, app.nextStartedActivity)
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        broadcast(Intent.ACTION_SCREEN_ON)
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+    }
+
+    @Test fun fullScreenOptOutAndPermissionRevocationClearSharedState() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        settings.setLockLyricsFullScreen(false)
+        scheduler.runCurrent()
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        assertEquals(null, LockScreenLyricsHost.state.value.song)
+        LockScreenLyricsHost.hide(screen)
+        settings.setLockLyricsFullScreen(true)
+        scheduler.runCurrent()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        ShadowSettings.setCanDrawOverlays(false)
+        scheduler.advanceTimeBy(200)
+        scheduler.runCurrent()
+        assertFalse(settings.lockScreenLyrics.value)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
+        assertTrue(views().isEmpty())
+    }
+
+    @Test fun oldActivityCannotHideReplacementAndServiceCloseClearsHost() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        val old = Any()
+        val replacement = Any()
+        LockScreenLyricsHost.show(old)
+        LockScreenLyricsHost.show(replacement)
+        LockScreenLyricsHost.hide(old)
+        LockScreenLyricsHost.dismiss(old)
+        assertTrue(LockScreenLyricsHost.showing)
+        assertFalse(LockScreenLyricsHost.dismissed)
+        overlay!!.close()
+        assertFalse(LockScreenLyricsHost.showing)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        assertEquals(null, LockScreenLyricsHost.player)
+    }
+
+    @Test fun unopenedFullScreenNeverPollsOrLaunchesAgainWithoutScreenCycle() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        val app = shadowOf(context as Application)
+        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+        val reads = positionReads
+        scheduler.advanceTimeBy(2_000)
+        scheduler.runCurrent()
+        assertEquals(reads, positionReads)
+        event()
+        assertEquals(null, app.nextStartedActivity)
+    }
 
     @Test fun onlyLockedPlayingScreenShowsAndUnlockRemovesImmediately() {
         start()

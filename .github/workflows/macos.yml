@@ -4,7 +4,7 @@ name: macos
 # packaged app and takes a picture of it. The disk image and the pictures are kept under "Artifacts" on the run's page.
 on:
   push:
-    branches: [desktop]
+    branches: [main, desktop]
     paths: ["desktop/**", "shared/**", "buildSrc/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/macos.yml"]
   workflow_dispatch:
 
@@ -49,6 +49,7 @@ jobs:
         run: ./gradlew :shared:test :desktop:test --continue
 
       - name: Disk image
+        id: installer
         run: ./gradlew :desktop:packageReleaseDmg :desktop:createReleaseDistributable
 
       - name: Start the packaged app and take a picture
@@ -67,7 +68,7 @@ jobs:
           pkill -f "$app/Contents/MacOS" || true; pkill -x mpv || true
 
       - name: Name the disk image
-        if: always()
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
         run: |
           mkdir -p out
           v=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)

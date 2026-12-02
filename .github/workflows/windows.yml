@@ -4,7 +4,7 @@ name: windows
 # packaged app and takes a picture of it. The installer and the pictures are kept under "Artifacts" on the run's page.
 on:
   push:
-    branches: [desktop]
+    branches: [main, desktop]
     paths: ["desktop/**", "shared/**", "buildSrc/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
