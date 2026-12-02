@@ -85,6 +85,7 @@ class PlayerSliderTest {
         }
     }
 
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test fun keyboardStillAdjustsPosition() {
         show(PlayerSliderStyle.SLIM)
         slider.performSemanticsAction(SemanticsActions.RequestFocus) { assertTrue(it()) }
