@@ -1,46 +1,50 @@
 package com.utako.app.ui.theme
 
 import android.os.Build
+import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.liquidglass.BlurMethod
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
 import com.utako.app.data.EffectLevel
 
 object GlassTint {
     val dark = darkColors.background.copy(alpha = 0.84f)
     val light = lightColors.background.copy(alpha = 0.86f)
-    // Lowest alphas that keep secondary text at 4.5:1 over black, white and bright artwork.
+    // Minimum tint strengths preserving secondary text contrast over bright artwork.
     const val LIQUID_ALPHA = 0.86f
     const val NAV_ALPHA = 0.87f
-    // Cards and controls inside a page sit on the app backdrop, not on artwork, so they can be clearer.
     const val INNER_ALPHA = 0.55f
     const val SHEEN_ALPHA = 0.04f
-    // Backdrop glow share of the theme glow: strong stays under 0.21, where page text keeps 4.5:1.
     const val BACKDROP_GLOW = 0.35f
 }
-
-/** Ambient layer for inline controls. Floating bars receive a separate source containing the scrolling page. */
-val LocalGlassBackdrop = compositionLocalOf<Backdrop?> { null }
 
 fun contrastRatio(fg: Color, bg: Color): Double {
     val a = fg.luminance().toDouble() + 0.05
@@ -55,9 +59,9 @@ internal fun themeGlowAlpha(level: EffectLevel, dark: Boolean) = when (level) {
 }
 
 @Composable
-fun LiquidGlassBackdrop(state: LayerBackdrop, glow: EffectLevel, modifier: Modifier = Modifier) {
+fun LiquidGlassBackdrop(glow: EffectLevel, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Box(modifier.fillMaxSize().layerBackdrop(state).background(scheme.background).background(
+    Box(modifier.fillMaxSize().background(scheme.background).background(
         Brush.linearGradient(listOf(
             scheme.primary.copy(alpha = themeGlowAlpha(glow, isDark()) * GlassTint.BACKDROP_GLOW),
             Color.Transparent,
@@ -65,86 +69,130 @@ fun LiquidGlassBackdrop(state: LayerBackdrop, glow: EffectLevel, modifier: Modif
     ))
 }
 
-/** Backdrop blur with optical refraction on Android 13+, and a tinted fallback below Android 12. */
+private val LocalGlassSource = staticCompositionLocalOf<android.view.View?> { null }
+
+/** Capture a separate background-only composition, never a root containing glass or controls. */
 @Composable
-fun Modifier.liquidSurface(shape: Shape, backdrop: Backdrop? = null, alpha: Float = GlassTint.LIQUID_ALPHA): Modifier {
-    if (!LocalLiquidGlass.current) return this
-    val base = MaterialTheme.colorScheme.background
-    val blurLevel = LocalGlassBlur.current
-    val blurRadius = when (blurLevel) {
-        EffectLevel.OFF -> 0.dp
-        EffectLevel.SOFT -> 16.dp
-        EffectLevel.STRONG -> 34.dp
+internal fun GlassBackdrop(
+    modifier: Modifier = Modifier,
+    background: @Composable () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val composition = rememberCompositionContext()
+    val latestBackground by rememberUpdatedState(background)
+    var source by remember { mutableStateOf<android.view.View?>(null) }
+    Box(modifier) {
+        AndroidView(
+            factory = { context ->
+                androidx.compose.ui.platform.ComposeView(context).apply {
+                    setParentCompositionContext(composition)
+                    setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    setContent { latestBackground() }
+                    source = this
+                }
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+        CompositionLocalProvider(LocalGlassSource provides source) { content() }
     }
-    return frostedBackdrop(backdrop, shape, base.copy(alpha = alpha), blurRadius, LocalGlassLens.current)
-        .glassRim(shape)
 }
 
-@Composable
-private fun Modifier.frostedBackdrop(
-    backdrop: Backdrop?, shape: Shape, tint: Color, blurRadius: Dp, refract: Boolean,
-): Modifier {
-    val base = MaterialTheme.colorScheme.background
-    val clipped = clip(shape)
-    val lensShape = shape as? CornerBasedShape
-    if (backdrop == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return clipped.background(tint)
-    return clipped.drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            if (refract) vibrancy()
-            if (blurRadius > 0.dp) blur(blurRadius.toPx())
-            if (refract && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && lensShape != null) {
-                val radius = minOf(
-                    lensShape.topStart.toPx(size, this), lensShape.topEnd.toPx(size, this),
-                    lensShape.bottomStart.toPx(size, this), lensShape.bottomEnd.toPx(size, this),
-                ).coerceAtMost(size.minDimension / 2f)
-                lens(
-                    refractionHeight = minOf(10.dp.toPx(), radius),
-                    refractionAmount = minOf(14.dp.toPx(), size.minDimension),
-                )
-            }
-        },
-        // Keep the existing rim and avoid adding a second shadow/highlight around every control.
-        highlight = null,
-        shadow = null,
-        onDrawBehind = { drawRect(base) },
-        onDrawSurface = { drawRect(tint) },
-    )
+private class ComposeGlassView(context: android.content.Context) : LiquidGlassView(context) {
+    var updateShape: () -> Unit = {}
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateShape()
+    }
+    override fun onTouchEvent(event: MotionEvent): Boolean = false
 }
 
-/** Lens rim and sheen, or a plain hairline when the lens is off. */
+/** Background-only native renderer; all input and accessible content stay in Compose. */
 @Composable
-private fun Modifier.glassRim(shape: Shape): Modifier {
+fun GlassSurface(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    alpha: Float = GlassTint.LIQUID_ALPHA,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    if (!LocalGlassLens.current) return border(1.dp, scheme.onSurface.copy(alpha = .12f), shape)
-    return background(Brush.verticalGradient(listOf(Color.White.copy(alpha = GlassTint.SHEEN_ALPHA), Color.Transparent)))
-        .border(1.dp, Brush.linearGradient(listOf(
-            Color.White.copy(alpha = if (isDark()) .56f else .94f),
-            scheme.onSurface.copy(alpha = .12f),
-            scheme.primary.copy(alpha = .35f),
-            Color.White.copy(alpha = .42f),
-        )), shape)
+    val host = LocalGlassSource.current
+    if (!LocalLiquidGlass.current || host == null) {
+        // ponytail: standalone surfaces without an isolated source use tint; wrap their background in GlassBackdrop to blur.
+        Box(modifier.clip(shape).background(scheme.surface), content = content)
+        return
+    }
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val blur = LocalGlassBlur.current
+    val lens = LocalGlassLens.current
+    Box(modifier.clip(shape)) {
+        AndroidView(
+            factory = { context ->
+                ComposeGlassView(context).apply {
+                    enableDynamicBackground = true
+                    collectFrameStats = false
+                    enableSensorHighlight = false
+                    enableShadow = false
+                    enablePressEffect = false
+                    isClickable = false
+                    isFocusable = false
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+            },
+            update = { view ->
+                view.backdropSource = host
+                view.updateShape = {
+                    val outline = shape.createOutline(
+                        androidx.compose.ui.geometry.Size(view.width.toFloat(), view.height.toFloat()), density, direction,
+                    )
+                    // Null primary shape follows future layout sizes; an explicit zero rect never does.
+                    view.setPrimaryShape(null)
+                    if (outline is Outline.Rounded) {
+                        val r = outline.roundRect
+                        view.setCornerRadii(r.topLeftCornerRadius.x, r.topRightCornerRadius.x,
+                            r.bottomRightCornerRadius.x, r.bottomLeftCornerRadius.x)
+                    } else view.setCornerRadii(0f, 0f, 0f, 0f)
+                }
+                view.updateShape()
+                view.material = GlassMaterial.REGULAR
+                view.useShaderPipeline = lens && Build.VERSION.SDK_INT >= 33
+                view.enableEdgeHighlight = lens
+                view.enableChromaticAberration = lens
+                view.enableChromaticDispersion = lens
+                view.aberrationIntensity = if (lens) 2f else 0f
+                view.blurMethod = BlurMethod.SMART
+                view.enableBackdropBlur = blur != EffectLevel.OFF
+                view.blurAmount = when (blur) {
+                    EffectLevel.OFF -> 0f
+                    EffectLevel.SOFT -> .06f
+                    EffectLevel.STRONG -> .14f
+                }
+                view.downsampleScale = 2
+                view.highQualityBlur = false
+                view.refractionHeight = if (lens) 12f else 0f
+                view.bevelWidth = if (lens) 18f else 0f
+                view.dispersionStrength = if (lens) .06f else 0f
+                view.setGlassTint(scheme.background.toArgb(), alpha.coerceIn(0f, 1f))
+                view.invalidate()
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+        // Content measures the surface and retains BoxScope alignment (mini-player progress).
+        content()
+    }
 }
 
-/**
- * Cards and controls inside a page or inside another glass panel: [fill] made clear, with the lens rim.
- * Without Liquid Glass it is the plain [fill].
- * ponytail: no blur pass per card; they sit on the smooth app backdrop. Add a backdrop only if they float over artwork.
- */
+/** Tinted non-liquid mini-player fallback. Native glass uses GlassSurface, never a no-op modifier. */
+@Composable
+fun Modifier.glass(shape: Shape): Modifier {
+    val dark = isDark()
+    val tint = if (dark) GlassTint.dark else GlassTint.light
+    return clip(shape).background(tint).border(1.dp,
+        (if (dark) Color.White else Color.Black).copy(alpha = if (dark) .14f else .08f), shape)
+}
+
 @Composable
 fun Modifier.innerGlass(shape: Shape, fill: Color, alpha: Float = GlassTint.INNER_ALPHA): Modifier =
     if (!LocalLiquidGlass.current) clip(shape).background(fill)
-    else clip(shape).background(fill.copy(alpha = fill.alpha * alpha)).glassRim(shape)
-
-/** Mini-player backdrop blur, with the original material unchanged when Liquid Glass is off. */
-@Composable
-fun Modifier.glass(state: Backdrop, shape: Shape): Modifier {
-    if (LocalLiquidGlass.current) return liquidSurface(shape, state, alpha = GlassTint.NAV_ALPHA)
-    val dark = isDark()
-    val base = MaterialTheme.colorScheme.background
-    val tint = base.copy(alpha = if (dark) GlassTint.dark.alpha else GlassTint.light.alpha)
-    val edge = if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-    return frostedBackdrop(state, shape, tint, 22.dp, refract = false)
-        .border(1.dp, edge, shape)
-}
+    else clip(shape).background(fill.copy(alpha = fill.alpha * alpha)).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), shape)

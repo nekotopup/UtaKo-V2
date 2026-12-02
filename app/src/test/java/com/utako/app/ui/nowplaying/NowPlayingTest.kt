@@ -9,6 +9,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
 import com.utako.app.data.testSong
@@ -86,6 +89,47 @@ class NowPlayingTest {
         showWithModes()
         compose.onNodeWithContentDescription("Audio output: Phone speaker").assertIsDisplayed()
     }
+    @Config(qualifiers = "w411dp-h891dp")
+    @Test fun coverSwipesSkipOnceAndVerticalPullStillCloses() {
+        var next = 0
+        var previous = 0
+        var closed = 0
+        compose.setContent {
+            MusicTheme { NowPlayingContent(playing, SaveUi.Saved, { closed++ }, {}, { next++ }, { previous++ }, {}, {}, {}, {}, {}) }
+        }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width * .85f, height * .2f), Offset(width * .15f, height * .2f))
+        }
+        compose.runOnIdle { assertEquals(1, next); assertEquals(0, previous); assertEquals(0, closed) }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width * .15f, height * .2f), Offset(width * .85f, height * .2f))
+        }
+        compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(0, closed) }
+        compose.onRoot().performTouchInput {
+            down(Offset(width * .85f, height * .2f))
+            moveTo(Offset(width * .15f, height * .2f), delayMillis = 200)
+            cancel()
+        }
+        compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(0, closed) }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(centerX, height * .2f), Offset(centerX, height * .42f))
+        }
+        compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(1, closed) }
+    }
+
+    @Config(qualifiers = "w411dp-h891dp")
+    @Test fun seekingCannotSkipSongs() {
+        var skips = 0
+        var seeks = 0
+        compose.setContent {
+            MusicTheme { NowPlayingContent(playing, SaveUi.Saved, {}, {}, { skips++ }, { skips++ }, { seeks++ }, {}, {}, {}, {}) }
+        }
+        compose.onNodeWithContentDescription("Song position").performTouchInput {
+            swipe(Offset(width * .15f, centerY), Offset(width * .85f, centerY))
+        }
+        compose.runOnIdle { assertEquals(0, skips); assertEquals(1, seeks) }
+    }
+
     @Test fun showsTitleAndArtist() { show(SaveUi.Unsaved); compose.onNodeWithText("Title").assertIsDisplayed(); compose.onNodeWithText("Artist").assertIsDisplayed() }
 }
 

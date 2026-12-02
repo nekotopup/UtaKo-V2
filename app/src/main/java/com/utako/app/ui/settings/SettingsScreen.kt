@@ -46,7 +46,6 @@ import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.UpdateState
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.liquidSurface
 import kotlinx.coroutines.flow.collect
 
 /** The main Settings page: category rows with a live line each. Every option lives on the page behind its row. */
@@ -173,7 +172,7 @@ internal fun Group(title: String, content: @Composable () -> Unit) {
     else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape)
-        .then(if (LocalLiquidGlass.current) Modifier.liquidSurface(shape) else Modifier.background(MaterialTheme.colorScheme.surface))) {
+        .then(if (LocalLiquidGlass.current) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = .12f)) else Modifier.background(MaterialTheme.colorScheme.surface))) {
         content()
     }
 }

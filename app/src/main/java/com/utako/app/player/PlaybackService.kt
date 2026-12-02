@@ -45,6 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var lockScreenLyrics: LockScreenLyricsOverlay? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var appendedFor: String? = null
     private var levelFor: String? = null
@@ -103,6 +104,7 @@ class PlaybackService : MediaSessionService() {
                 .setPrioritizeTimeOverSizeThresholds(true).build())
             .build()
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
+        lockScreenLyrics = LockScreenLyricsOverlay(this, player, c.settings, c.lyrics::get, scope)
         c.sleepTimer.attach(player)
         c.audioTap.attach(player)
         c.audioTap.gainDb = { if (loudness.enabled) loudness.leveler.currentGainDb else null }
@@ -587,6 +589,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        lockScreenLyrics?.close()
+        lockScreenLyrics = null
         (application as MusicApp).container.leaveListeningRoomIfStarted()
         (application as MusicApp).container.listenLog.write(listens.moved(null, byListener = false))
         scope.cancel()

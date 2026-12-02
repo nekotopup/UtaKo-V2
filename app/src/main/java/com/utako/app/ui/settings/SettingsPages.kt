@@ -166,6 +166,7 @@ fun PhoneSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
 fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val lyricsOff by vm.settings.lyricsOff.collectAsStateWithLifecycle()
     Page("Lyrics", onBack, bottomInset) {
+        LockScreenLyricsSettings(vm.settings)
         Group("Sources") {
             Lyrics.SOURCES.forEach { name ->
                 val on = name !in lyricsOff

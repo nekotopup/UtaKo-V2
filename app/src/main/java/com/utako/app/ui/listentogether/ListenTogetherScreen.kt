@@ -34,7 +34,7 @@ import com.utako.app.listentogether.ListenTogether
 import com.utako.app.player.MusicPlayer
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.liquidSurface
+import com.utako.app.ui.theme.GlassSurface
 import kotlinx.coroutines.launch
 
 /** Navigation never disconnects a room; only Leave asks the manager to leave. */
@@ -204,7 +204,7 @@ fun ListenTogetherScreen(manager: ListenTogether, player: MusicPlayer, onBack: (
 @Composable
 private fun LTCard(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(20.dp)
-    Surface(shape = shape, color = if (LocalLiquidGlass.current) Color.Transparent else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().liquidSurface(shape)) {
+    GlassSurface(shape, Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }

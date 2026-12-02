@@ -126,9 +126,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import com.utako.app.ui.saved.SavedViewModel
 import com.utako.app.ui.theme.MusicTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 object Routes {
     const val LISTEN = "listen"
@@ -294,10 +291,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     var picture by remember { mutableStateOf<ShareTarget?>(null) }
     var incoming by remember { mutableStateOf<ShareText.Shared?>(null) }
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
-    val pageBackdrop = rememberLayerBackdrop()
-    val glassBackdrop = rememberLayerBackdrop()
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
-    val chromeBackdrop = if (liquidGlass) rememberCombinedBackdrop(glassBackdrop, pageBackdrop) else pageBackdrop
     val glow by c.settings.themeGlow.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // at most once a day: is a newer Utako out on GitHub?
@@ -382,7 +376,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
         else -> null
     })
 
-    CompositionLocalProvider(LocalImageClient provides c.imageClient, com.utako.app.ui.theme.LocalGlassBackdrop provides glassBackdrop) {
+    CompositionLocalProvider(LocalImageClient provides c.imageClient) {
         com.utako.app.ui.SplashHost(splash, { splashPage }) {
             // under the first-launch screens the app is not drawn, so touches and screen readers can't reach it
             if (!covered) Scaffold(
@@ -391,12 +385,13 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                 snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = FadeBarSpec.solid(mini, navInset))) },
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             ) { pad ->
-                if (route != Routes.SPOTIFRIED) {
-                    if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(
-                        glassBackdrop, if (artistPage) com.utako.app.data.EffectLevel.OFF else glow,
-                        Modifier,
-                    ) else if (!artistPage) TopGlow(glow)
-                }
+                com.utako.app.ui.theme.GlassBackdrop(Modifier.fillMaxSize(), background = {
+                    if (route != Routes.SPOTIFRIED) {
+                        if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(
+                            if (artistPage) com.utako.app.data.EffectLevel.OFF else glow,
+                        ) else if (!artistPage) TopGlow(glow)
+                    }
+                }) {
                 Box(Modifier.padding(if (artistPage) { val dir = androidx.compose.ui.platform.LocalLayoutDirection.current; androidx.compose.foundation.layout.PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()) } else pad).consumeWindowInsets(pad).fillMaxSize()) {
                     val inLists by remember { c.db.playlists().observeSongIdsInPlaylists().map { it.toSet() } }.collectAsStateWithLifecycle(emptySet())
                     CompositionLocalProvider(
@@ -404,7 +399,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                         com.utako.app.ui.components.LocalInPlaylist provides inLists,
                         com.utako.app.ui.components.LocalPlaylistCovers provides playlistCovers,
                     ) {
-                    NavHost(nav, startDestination = Routes.LISTEN, modifier = Modifier.fillMaxSize().imePadding().then(if (photoOnTop(route)) Modifier else Modifier.fadeTop()).layerBackdrop(pageBackdrop)) {
+                    NavHost(nav, startDestination = Routes.LISTEN, modifier = Modifier.fillMaxSize().imePadding().then(if (photoOnTop(route)) Modifier else Modifier.fadeTop())) {
                         composable(Routes.LISTEN) {
                             LaunchedEffect(Unit) { artistsVm.refresh() }
                             val artistsHome by artistsVm.state.collectAsStateWithLifecycle()
@@ -496,12 +491,13 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     }
                     }
                     val bar = @Composable {
-                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), backdrop = chromeBackdrop, compact = settingsAtBottom && route == Routes.SETTINGS) {
-                            MiniPlayer(player, position, chromeBackdrop, c.player::toggle, c.player::next, { showPlayer = true })
+                        FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), compact = settingsAtBottom && route == Routes.SETTINGS) {
+                            MiniPlayer(player, position, c.player::toggle, c.player::next, { showPlayer = true }, onPrev = c.player::previous)
                         }
                     }
                     // under the story the bar fades into its black, not into a light page on the light theme
                     if (route == Routes.SPOTIFRIED) com.utako.app.ui.theme.AlwaysDark(com.utako.app.ui.theme.StoryBlack, systemBars = false) { bar() } else bar()
+                }
                 }
             }
 

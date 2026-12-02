@@ -3,8 +3,8 @@ package com.utako.app.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.kyant.backdrop.Backdrop
-import com.utako.app.ui.theme.glass
+import com.utako.app.ui.theme.GlassSurface
+import com.utako.app.ui.theme.GlassTint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -53,9 +53,6 @@ import androidx.compose.ui.unit.dp
 import com.utako.app.Routes
 import com.utako.app.ui.components.rememberStill
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.LocalGlassBackdrop
-import com.utako.app.ui.theme.GlassTint
-import com.utako.app.ui.theme.liquidSurface
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -148,11 +145,10 @@ private suspend fun PillState.moveTo(l: Float, r: Float, width: Int, still: Bool
 @Composable
 fun FadeBar(
     tabs: List<BarTab>, route: String?, onTab: (String) -> Unit, playing: Boolean, modifier: Modifier = Modifier,
-    pill: PillState = rememberPillState(), backdrop: Backdrop? = null, compact: Boolean = false, mini: @Composable () -> Unit = {},
+    pill: PillState = rememberPillState(), compact: Boolean = false, mini: @Composable () -> Unit = {},
 ) {
     val page = MaterialTheme.colorScheme.background
     val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
-    val source = backdrop ?: LocalGlassBackdrop.current
     val still = rememberStill()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
@@ -173,11 +169,12 @@ fun FadeBar(
             if (compact) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     val home = tabs.first { it.route == Routes.LISTEN }
-                    val surface = if (liquid) Modifier.liquidSurface(CircleShape, source, alpha = GlassTint.NAV_ALPHA)
-                        else if (source != null) Modifier.glass(source, CircleShape) else Modifier
-                    Box(Modifier.size(FadeBarSpec.MINI).then(surface).clickable(onClickLabel = home.label) { onTab(home.route) }, Alignment.Center) {
-                        Icon(home.icon, home.label, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    val homeContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+                        Icon(home.icon, home.label, Modifier.align(Alignment.Center).size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
                     }
+                    val homeModifier = Modifier.size(FadeBarSpec.MINI).clickable(onClickLabel = home.label) { onTab(home.route) }
+                    if (liquid) GlassSurface(CircleShape, homeModifier, alpha = GlassTint.NAV_ALPHA, content = homeContent)
+                    else Box(homeModifier, content = homeContent)
                     if (playing) Box(Modifier.weight(1f)) { mini() }
                 }
                 Box(Modifier.height(navInset))
@@ -193,9 +190,9 @@ fun FadeBar(
                 val centre = pill.width.toFloat() / tabs.size * (selected + 0.5f)
                 pill.moveTo(centre - half, centre + half, pill.width, still)
             }
+            val tabContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
             Row(
-                Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).padding(horizontal = 8.dp)
-                    .then(if (liquid) Modifier.liquidSurface(RoundedCornerShape(28.dp), source, alpha = GlassTint.NAV_ALPHA) else Modifier).selectableGroup()
+                Modifier.fillMaxWidth().height(FadeBarSpec.TAB_ROW).selectableGroup()
                     .onSizeChanged { pill.width = it.width }
                     // the splash's last bar lands on the selected tab's pill
                     .onGloballyPositioned {
@@ -219,6 +216,10 @@ fun FadeBar(
             ) {
                 tabs.forEachIndexed { i, t -> Tab(t, i == selected, still) { onTab(t.route) } }
             }
+            }
+            val tabModifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            if (liquid) GlassSurface(RoundedCornerShape(28.dp), tabModifier, alpha = GlassTint.NAV_ALPHA, content = tabContent)
+            else Box(tabModifier, content = tabContent)
             Box(Modifier.height(navInset))
         }
     }

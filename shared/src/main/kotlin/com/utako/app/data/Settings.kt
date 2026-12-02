@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.stateIn
 enum class ThemeMode { PHONE, LIGHT, DARK }
 enum class EffectLevel(val label: String) { OFF("Off"), SOFT("Soft"), STRONG("Strong") }
 enum class IconStyle(val label: String) { LINE("Garis"), IOS("iOS"), ROUND("Bulat") }
-enum class AppFont(val label: String) { DEFAULT("Default"), SYSTEM("System"), ROUNDED("Rounded") }
+enum class AppFont(val label: String) { DEFAULT("Albert Sans (default)"), SYSTEM("System sans-serif"), ROUNDED("Tilt Neon (rounded)") }
+enum class PlayerSliderStyle(val label: String) { CLASSIC("Classic"), SLIM("Slim"), WAVE("Wave") }
 
 private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == value } ?: fallback
@@ -278,6 +279,14 @@ class Settings(private val prefs: Prefs) {
     val iconStyle: StateFlow<IconStyle> = _iconStyle
     fun setIconStyle(style: IconStyle) { _iconStyle.value = style; prefs.edit().putString(ICON_STYLE, style.name).apply() }
 
+    private val _playerSliderStyle = MutableStateFlow(settingChoice(prefs.getString(PLAYER_SLIDER_STYLE, null), PlayerSliderStyle.CLASSIC))
+    val playerSliderStyle: StateFlow<PlayerSliderStyle> = _playerSliderStyle
+    fun setPlayerSliderStyle(style: PlayerSliderStyle) { _playerSliderStyle.value = style; prefs.edit().putString(PLAYER_SLIDER_STYLE, style.name).apply() }
+
+    private val _lockScreenLyrics = MutableStateFlow(prefs.getBoolean(LOCK_SCREEN_LYRICS, false))
+    val lockScreenLyrics: StateFlow<Boolean> = _lockScreenLyrics
+    fun setLockScreenLyrics(on: Boolean) { _lockScreenLyrics.value = on; prefs.edit().putBoolean(LOCK_SCREEN_LYRICS, on).apply() }
+
     private val _appFont = MutableStateFlow(settingChoice(prefs.getString(APP_FONT, null), AppFont.DEFAULT))
     val appFont: StateFlow<AppFont> = _appFont
     fun setAppFont(font: AppFont) { _appFont.value = font; prefs.edit().putString(APP_FONT, font.name).apply() }
@@ -459,6 +468,8 @@ class Settings(private val prefs: Prefs) {
         const val GLASS_BLUR = "glass_blur"
         const val THEME_GLOW = "theme_glow"
         const val ICON_STYLE = "icon_style"
+        const val PLAYER_SLIDER_STYLE = "player_slider_style"
+        const val LOCK_SCREEN_LYRICS = "lock_screen_lyrics"
         const val APP_FONT = "app_font"
         const val FONT_WEIGHT = "font_weight"
         const val PURE_BLACK = "pure_black"

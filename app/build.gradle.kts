@@ -97,7 +97,7 @@ dependencies {
     implementation(project(":shared"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.coroutines.android)
-    implementation(libs.backdrop)
+    implementation(libs.liquid.glass)
     // drag to change a playlist's order, with the list scrolling near the edges
     implementation(libs.reorderable)
 

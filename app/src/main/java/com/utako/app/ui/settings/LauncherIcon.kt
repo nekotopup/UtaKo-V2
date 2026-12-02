@@ -15,7 +15,13 @@ import com.utako.app.R
 internal enum class LauncherIcon(val label: String, @DrawableRes val preview: Int, private val alias: String) {
     DEFAULT("Default", R.drawable.utako_logo, "LauncherDefault"),
     GLASS("Glass", R.drawable.ic_launcher_glass, "LauncherGlass"),
-    ROUND("Round", R.drawable.ic_launcher_round, "LauncherRound");
+    ROUND("Round", R.drawable.ic_launcher_round, "LauncherRound"),
+    MIDNIGHT("Midnight", R.drawable.ic_launcher_midnight, "LauncherMidnight"),
+    SAKURA("Sakura", R.drawable.ic_launcher_sakura, "LauncherSakura"),
+    OCEAN("Ocean", R.drawable.ic_launcher_ocean, "LauncherOcean"),
+    FOREST("Forest", R.drawable.ic_launcher_forest, "LauncherForest"),
+    SUNSET("Sunset", R.drawable.ic_launcher_sunset, "LauncherSunset"),
+    MONO("Mono", R.drawable.ic_launcher_mono, "LauncherMono");
 
     internal fun component(context: Context) = ComponentName(context, "com.utako.app.$alias")
 }
@@ -33,7 +39,26 @@ internal fun currentLauncherIcon(context: Context): LauncherIcon = try {
     LauncherIcon.DEFAULT
 }
 
-private data class LauncherChange(val component: ComponentName, val before: Int, val after: Int)
+internal data class LauncherChange(val component: ComponentName, val before: Int, val after: Int)
+
+/** First change enables the requested alias. Undo it only after every old alias was restored. */
+internal fun applyLauncherChanges(changes: List<LauncherChange>, write: (ComponentName, Int) -> Unit) {
+    val applied = mutableListOf<LauncherChange>()
+    try {
+        for (change in changes) {
+            applied += change
+            write(change.component, change.after)
+        }
+    } catch (e: RuntimeException) {
+        try {
+            for (change in applied.asReversed()) write(change.component, change.before)
+        } catch (rollback: RuntimeException) {
+            // Stop before undoing the new alias if restoring any old alias failed.
+            e.addSuppressed(rollback)
+        }
+        throw e
+    }
+}
 
 @Synchronized
 internal fun setLauncherIcon(context: Context, style: LauncherIcon): Boolean = try {
@@ -56,22 +81,8 @@ internal fun setLauncherIcon(context: Context, style: LauncherIcon): Boolean = t
                 PackageManager.ComponentEnabledSetting(it.component, it.after, DONT_KILL_APP)
             })
         } else {
-            val applied = mutableListOf<LauncherChange>()
-            try {
-                for (change in changes) {
-                    applied += change
-                    manager.setComponentEnabledSetting(change.component, change.after, DONT_KILL_APP)
-                }
-            } catch (e: RuntimeException) {
-                // Restore original entries before undoing the new one. On rollback failure, leave it enabled.
-                try {
-                    for (change in applied.asReversed()) {
-                        manager.setComponentEnabledSetting(change.component, change.before, DONT_KILL_APP)
-                    }
-                } catch (rollback: RuntimeException) {
-                    e.addSuppressed(rollback)
-                }
-                throw e
+            applyLauncherChanges(changes) { component, state ->
+                manager.setComponentEnabledSetting(component, state, DONT_KILL_APP)
             }
         }
     }

@@ -24,6 +24,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -57,11 +59,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.AppFont
 import com.utako.app.data.EffectLevel
 import com.utako.app.data.IconStyle
+import com.utako.app.data.PlayerSliderStyle
 import com.utako.app.data.Settings
 import com.utako.app.data.ThemeMode
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.AccentChoice
+import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalIconStyle
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.accentFor
@@ -69,11 +73,11 @@ import com.utako.app.ui.theme.appTypography
 import com.utako.app.ui.theme.darkColors
 import com.utako.app.ui.theme.isDark
 import com.utako.app.ui.theme.lightColors
-import com.utako.app.ui.theme.liquidSurface
 import com.utako.app.ui.theme.onAccent
 import com.utako.app.ui.theme.themeGlowAlpha
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 private val CardShape = RoundedCornerShape(22.dp)
@@ -94,6 +98,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val icons by settings.iconStyle.collectAsStateWithLifecycle()
     val font by settings.appFont.collectAsStateWithLifecycle()
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
+    val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
     var pickAccent by rememberSaveable { mutableStateOf(false) }
     var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
     var launcherError by remember { mutableStateOf(false) }
@@ -153,11 +158,11 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     }
                     AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
                     AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
-                    Text("Glass blur effect", style = MaterialTheme.typography.bodyMedium)
-                    OptionRow(listOf("Mati", "Lembut", "Kuat"), blur.ordinal, enabled = glass) { settings.setGlassBlur(EffectLevel.entries[it]) }
+                    AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass) {
+                        settings.setGlassBlur(EffectLevel.entries[it])
+                    }
                     Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    Text("Icon style", style = MaterialTheme.typography.bodyMedium)
-                    OptionRow(IconStyle.entries.map { it.label }, icons.ordinal, preview = { i ->
+                    AppearanceDropdown("Icon style", IconStyle.entries.map { it.label }, icons.ordinal, preview = { i ->
                         CompositionLocalProvider(LocalIconStyle provides IconStyle.entries[i]) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Home, null, Modifier.size(19.dp), tint = scheme.onSurface)
@@ -166,8 +171,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             }
                         }
                     }) { settings.setIconStyle(IconStyle.entries[it]) }
-                    Text("App icon", style = MaterialTheme.typography.bodyMedium)
-                    OptionRow(LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
+                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
                         Image(painterResource(LauncherIcon.entries[i].preview), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
                     }) { i ->
                         launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
@@ -186,12 +190,27 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                 }
             }
             item {
+                AppearanceCard("Player slider") {
+                    AppearanceDropdown("Slider style", PlayerSliderStyle.entries.map { it.label }, sliderStyle.ordinal) {
+                        settings.setPlayerSliderStyle(PlayerSliderStyle.entries[it])
+                    }
+                    PlayerSliderPreview(sliderStyle)
+                    Text("Changes the seek bar in Now playing.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+            item {
                 AppearanceCard("Font") {
-                    Text("Utako", style = MaterialTheme.typography.headlineMedium)
-                    Text("Your favourite music, your way.\nAa Bb Cc 0123456789", style = MaterialTheme.typography.bodyLarge)
-                    OptionRow(AppFont.entries.map { it.label }, font.ordinal, labelStyle = { appTypography(AppFont.entries[it], 0).labelMedium }) {
+                    val previewTypography = appTypography(font, weight)
+                    Text("Utako", style = previewTypography.headlineMedium)
+                    Text("Your favourite music, your way.\nAa Bb Cc 0123456789", style = previewTypography.bodyLarge)
+                    AppearanceDropdown("App font", AppFont.entries.map { it.label }, font.ordinal) {
                         settings.setAppFont(AppFont.entries[it])
                     }
+                    Text(when (font) {
+                        AppFont.DEFAULT -> "Albert Sans is Utako's bundled default, not the phone font."
+                        AppFont.SYSTEM -> "Uses Android's sans-serif font, which depends on your device."
+                        AppFont.ROUNDED -> "Tilt Neon gives text a rounded, fixed-weight look."
+                    } + " Applies immediately across the app.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Weight")
                         Text(if (weight == 0) "Default" else if (weight > 0) "+$weight" else "$weight", color = scheme.onSurfaceVariant)
@@ -245,6 +264,59 @@ private fun Modifier.choiceBorder(selected: Boolean, shape: androidx.compose.ui.
     border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, shape)
 
 @Composable
+private fun AppearanceDropdown(
+    title: String, labels: List<String>, selected: Int, enabled: Boolean = true,
+    preview: (@Composable (Int) -> Unit)? = null, onSelect: (Int) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyMedium)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    preview?.invoke(selected)
+                    Text(labels[selected], Modifier.weight(1f), textAlign = TextAlign.Start)
+                }
+                Icon(Icons.Down, null, Modifier.size(20.dp))
+            }
+            DropdownMenu(expanded && enabled, { expanded = false }) {
+                labels.forEachIndexed { i, label ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = preview?.let { { it(i) } },
+                        trailingIcon = { if (i == selected) Icon(Icons.Check, "Selected", Modifier.size(20.dp)) },
+                        onClick = { expanded = false; onSelect(i) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerSliderPreview(style: PlayerSliderStyle) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = "${style.label} slider preview" }) {
+        val start = 8.dp.toPx()
+        val end = size.width - start
+        val y = size.height / 2
+        val thumb = start + (end - start) * .42f
+        val stroke = (if (style == PlayerSliderStyle.SLIM) 2.dp else 5.dp).toPx()
+        drawLine(scheme.surfaceContainerHigh, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
+        if (style == PlayerSliderStyle.WAVE) {
+            val wave = Path().apply {
+                moveTo(start, y)
+                for (x in 1..(thumb - start).toInt()) {
+                    lineTo(start + x, y + sin(x / 6.dp.toPx()) * 4.dp.toPx())
+                }
+            }
+            drawPath(wave, scheme.primary, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = StrokeCap.Round))
+        } else drawLine(scheme.primary, Offset(start, y), Offset(thumb, y), stroke, StrokeCap.Round)
+        drawCircle(scheme.primary, (if (style == PlayerSliderStyle.SLIM) 5.dp else 7.dp).toPx(), Offset(thumb, y))
+    }
+}
+
+@Composable
 private fun OptionRow(
     labels: List<String>, selected: Int, enabled: Boolean = true, preview: (@Composable (Int) -> Unit)? = null,
     labelStyle: (@Composable (Int) -> androidx.compose.ui.text.TextStyle)? = null, onSelect: (Int) -> Unit,
@@ -272,10 +344,9 @@ private fun ThemePreview() {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val glass = LocalLiquidGlass.current
-    val backdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), Alignment.Center) {
         Box(Modifier.size(128.dp, 226.dp).clip(shape).background(scheme.background).border(1.dp, scheme.outline, shape)) {
-            Canvas(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 drawRect(scheme.surface, size = Size(w, h * .2f))
@@ -288,9 +359,15 @@ private fun ThemePreview() {
                 }
                 drawRoundRect(scheme.primary.copy(alpha = .44f), Offset(w * .05f, h * .83f), Size(w * .38f, h * .12f), radius)
             }
-            Box(Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(25.dp)
-                .then(if (glass) Modifier.liquidSurface(CircleShape, backdrop) else Modifier.background(scheme.surfaceContainerHigh, CircleShape)), Alignment.Center) {
-                Icon(Icons.Play, null, Modifier.size(17.dp), tint = scheme.onSurface)
+            val bar = Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(25.dp)
+            if (glass) {
+                GlassSurface(CircleShape, bar) {
+                    Icon(Icons.Play, null, Modifier.align(Alignment.Center).size(17.dp), tint = scheme.onSurface)
+                }
+            } else {
+                Box(bar.background(scheme.surfaceContainerHigh, CircleShape), Alignment.Center) {
+                    Icon(Icons.Play, null, Modifier.size(17.dp), tint = scheme.onSurface)
+                }
             }
         }
     }

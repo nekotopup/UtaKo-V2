@@ -1,8 +1,7 @@
 package com.utako.app.ui.home
 
-import com.utako.app.ui.theme.LocalGlassBackdrop
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.liquidSurface
+import com.utako.app.ui.theme.GlassSurface
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -211,10 +210,10 @@ private fun TypeRow(type: SearchType, onType: (SearchType) -> Unit) {
 @Composable
 fun SearchField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, modifier: Modifier = Modifier, hint: String = "Songs or artists") {
     val scheme = MaterialTheme.colorScheme
+    val frame = modifier.fillMaxWidth().height(52.dp).clip(CircleShape)
+    val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(CircleShape)
-            .then(if (LocalLiquidGlass.current) Modifier.liquidSurface(CircleShape, LocalGlassBackdrop.current) else Modifier.background(scheme.onSurface.copy(alpha = .06f)).border(1.dp, scheme.outline, CircleShape))
-            .padding(start = 18.dp, end = 4.dp),
+        Modifier.fillMaxSize().padding(start = 18.dp, end = 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Icon(Icons.Search, null, Modifier.size(22.dp), tint = scheme.onSurfaceVariant)
@@ -233,4 +232,7 @@ fun SearchField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, mo
         if (text.isNotEmpty()) IconButton({ onText("") }, Modifier.size(44.dp)) { Icon(Icons.Close, "Clear search", Modifier.size(20.dp), tint = scheme.onSurfaceVariant) }
         else Box(Modifier.size(14.dp))
     }
+    }
+    if (LocalLiquidGlass.current) GlassSurface(CircleShape, frame, content = content)
+    else Box(frame.background(scheme.onSurface.copy(alpha = .06f)).border(1.dp, scheme.outline, CircleShape), content = content)
 }

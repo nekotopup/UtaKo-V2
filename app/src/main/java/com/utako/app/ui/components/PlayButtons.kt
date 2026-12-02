@@ -21,9 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.utako.app.ui.Icons
-import com.utako.app.ui.theme.LocalGlassBackdrop
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.liquidSurface
+import com.utako.app.ui.theme.GlassSurface
 
 /** Play (filled with the accent) and Shuffle, side by side, under a list's title. */
 @Composable
@@ -37,15 +36,19 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
 
 @Composable
 fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.height(48.dp).clip(CircleShape)
-            .then(if (LocalLiquidGlass.current && (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)) Modifier.liquidSurface(CircleShape, LocalGlassBackdrop.current) else Modifier.background(fill))
-            .clickable(onClick = onClick).padding(start = 16.dp, end = 20.dp),
-        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides ink) {
-            if (icon != null) Icon(icon, null, Modifier.size(20.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+    val liquid = LocalLiquidGlass.current &&
+        (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)
+    val frame = modifier.height(48.dp).clip(CircleShape).clickable(onClick = onClick)
+    val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+        Row(Modifier.padding(start = 16.dp, end = 20.dp),
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides ink) {
+                if (icon != null) Icon(icon, null, Modifier.size(20.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
+    if (liquid) GlassSurface(CircleShape, frame, content = content)
+    else androidx.compose.foundation.layout.Box(frame.background(fill), Alignment.Center, content = content)
 }

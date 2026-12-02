@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,13 +33,10 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import com.utako.app.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,11 +82,8 @@ import com.utako.app.ui.components.LocalImageClient
 import com.utako.app.ui.components.coverTint
 import com.utako.app.data.source.isLocal
 import com.utako.app.data.source.isRadio
-import com.utako.app.ui.theme.LocalGlassBackdrop
+import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalLiquidGlass
-import com.utako.app.ui.theme.liquidSurface
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 sealed interface SaveUi {
     data object Unsaved : SaveUi
@@ -174,9 +169,8 @@ fun NowPlayingContent(
     // one background for the whole screen: the cover blurred and stretched to fill, under a veil of its colour, so the
     // sharp cover fades into its own texture and no edge can show
     val glass = LocalLiquidGlass.current
-    val playerBackdrop = rememberLayerBackdrop()
-    Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(playerBackdrop) else Modifier).drawBehind {
+    com.utako.app.ui.theme.GlassBackdrop(modifier.fillMaxSize(), background = {
+        Box(Modifier.fillMaxSize().drawBehind {
             drawRect(Brush.verticalGradient(listOf(veilTop, veilBottom)))
             blur?.let { b ->
                 val scale = maxOf(size.width / b.width, size.height / b.height)
@@ -188,7 +182,8 @@ fun NowPlayingContent(
                 drawRect(Brush.verticalGradient(listOf(veilTop.copy(alpha = .8f), veilBottom.copy(alpha = .92f))))
             }
         })
-        CompositionLocalProvider(LocalContentColor provides ink, LocalGlassBackdrop provides playerBackdrop) {
+    }) {
+        CompositionLocalProvider(LocalContentColor provides ink) {
         androidx.compose.animation.Crossfade(mode, animationSpec = tween(220), label = "now playing mode") { m ->
             if (m == NowPlayingMode.Cover) BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
@@ -197,23 +192,24 @@ fun NowPlayingContent(
                 val room = (maxHeight - body - 16.dp).coerceAtLeast(0.dp)
                 val side = room.coerceIn(maxWidth + 48.dp, maxWidth + 88.dp)
                 val shown = minOf(side, room)
-                BigCover(state, onClose, sleep, sleepLeft, onSleep, speedLabel, onSpeed, side, shown)
-                Column(
+                BigCover(state, onClose, sleep, sleepLeft, onSleep, speedLabel, onSpeed, side, shown, onNext, onPrev)
+                PlayerSurface(
+                    RoundedCornerShape(28.dp),
                     Modifier.fillMaxWidth().offset(y = minOf(maxHeight - body, shown + 16.dp)).onSizeChanged { body = with(density) { it.height.toDp() } }
-                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
-                        .liquidSurface(RoundedCornerShape(28.dp), playerBackdrop)
-                        .then(if (glass) Modifier.padding(vertical = 12.dp) else Modifier),
+                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
                 ) {
-                    TitleRow(song, save, note, onSave, onMore, onNote, Modifier.padding(horizontal = 12.dp), starred, onStar)
-                    if (live) {
-                        LiveBar(state.onAir, Modifier.padding(horizontal = 12.dp).padding(top = 18.dp))
-                        LiveControls(state, onToggle, Modifier.padding(top = 16.dp))
-                    } else {
-                        LyricsPeek(lyrics, sung, { onMode(NowPlayingMode.Lyrics) }, onRetryLyrics, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
-                        ProgressBar(state, position, Modifier.padding(horizontal = 12.dp).padding(top = 8.dp), onSeek, onTrim, onQuality)
-                        Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 16.dp))
+                    Column(Modifier.then(if (glass) Modifier.padding(vertical = 12.dp) else Modifier)) {
+                        TitleRow(song, save, note, onSave, onMore, onNote, Modifier.padding(horizontal = 12.dp), starred, onStar)
+                        if (live) {
+                            LiveBar(state.onAir, Modifier.padding(horizontal = 12.dp).padding(top = 18.dp))
+                            LiveControls(state, onToggle, Modifier.padding(top = 16.dp))
+                        } else {
+                            LyricsPeek(lyrics, sung, { onMode(NowPlayingMode.Lyrics) }, onRetryLyrics, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
+                            ProgressBar(state, position, Modifier.padding(horizontal = 12.dp).padding(top = 8.dp), onSeek, onTrim, onQuality)
+                            Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 16.dp))
+                        }
+                        Tools(m, output, onMode, onOutput, Modifier.padding(top = 16.dp), live)
                     }
-                    Tools(m, output, onMode, onOutput, Modifier.padding(top = 16.dp), live)
                 }
             } else ModeView(
                 m, state, lyrics, onRetryLyrics, position, speed, lyricsShift, onLyricsShift, onLyricsSource, onSeek, onTrim, onQuality,
@@ -222,6 +218,13 @@ fun NowPlayingContent(
         }
         }
     }
+}
+
+/** Keep the cover-coloured page visible when glass is off. */
+@Composable
+private fun PlayerSurface(shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, alpha: Float = com.utako.app.ui.theme.GlassTint.LIQUID_ALPHA, content: @Composable BoxScope.() -> Unit) {
+    if (LocalLiquidGlass.current) GlassSurface(shape, modifier, alpha = alpha, content = content)
+    else Box(modifier, content = content)
 }
 
 /** [c]'s hue, light: its saturation times [keep] at brightness [value], so a light page still carries the cover's colour. */
@@ -237,7 +240,7 @@ private fun pale(c: Color, keep: Float, value: Float): Color {
 @Composable
 private fun BigCover(
     state: PlayerUiState, onClose: () -> Unit, sleep: SleepState, sleepLeft: () -> Long?, onSleep: () -> Unit, speedLabel: String?, onSpeed: () -> Unit,
-    side: androidx.compose.ui.unit.Dp, shown: androidx.compose.ui.unit.Dp,
+    side: androidx.compose.ui.unit.Dp, shown: androidx.compose.ui.unit.Dp, onNext: () -> Unit, onPrev: () -> Unit,
 ) {
     val song = state.current ?: return
     val density = LocalDensity.current
@@ -247,7 +250,7 @@ private fun BigCover(
             rememberDraggableState { pulled += it }, Orientation.Vertical,
             onDragStarted = { pulled = 0f },
             onDragStopped = { v -> if (pulled > with(density) { 72.dp.toPx() } || v > 1_800f) onClose() },
-        ),
+        ).songSwipeGestures(song.id, !song.isRadio, onNext, onPrev),
     ) {
         // no box around it: the cover itself turns clear by [shown], over the page's one background, so there is no edge to see
         Cover(
@@ -386,9 +389,11 @@ private fun LiveBar(onAir: String?, modifier: Modifier) {
 @Composable
 private fun LiveControls(state: PlayerUiState, onToggle: () -> Unit, modifier: Modifier) {
     Box(modifier.fillMaxWidth(), Alignment.Center) {
-        Box(Modifier.size(72.dp).clip(CircleShape).liquidSurface(CircleShape, alpha = .28f)
-            .clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
-            com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
+        PlayerSurface(CircleShape, Modifier.size(72.dp).clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onToggle), alpha = .28f) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
+            }
         }
     }
 }
@@ -492,15 +497,18 @@ private fun ModeView(
             }
         }
         androidx.compose.animation.AnimatedVisibility(!hider.hidden) {
-            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 12.dp, end = 12.dp, bottom = if (mode == NowPlayingMode.Lyrics) 24.dp else 20.dp)
-                .liquidSurface(RoundedCornerShape(28.dp), LocalGlassBackdrop.current)
-                .then(if (LocalLiquidGlass.current) Modifier.padding(vertical = 10.dp) else Modifier)) {
-                if (mode == NowPlayingMode.Lyrics && ready != null) TimingRow(ready, shift, onShift, Modifier.padding(start = 12.dp), onSource)
-                ProgressBar(state, position, Modifier.padding(horizontal = 12.dp), onSeek, onTrim, onQuality)
-                if (mode == NowPlayingMode.Queue) {
-                    Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 6.dp))
-                    Tools(mode, output, onMode, onOutput, Modifier.padding(top = 12.dp))
+            PlayerSurface(
+                RoundedCornerShape(28.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 12.dp, end = 12.dp, bottom = if (mode == NowPlayingMode.Lyrics) 24.dp else 20.dp),
+            ) {
+                Column(Modifier.then(if (LocalLiquidGlass.current) Modifier.padding(vertical = 10.dp) else Modifier)) {
+                    if (mode == NowPlayingMode.Lyrics && ready != null) TimingRow(ready, shift, onShift, Modifier.padding(start = 12.dp), onSource)
+                    ProgressBar(state, position, Modifier.padding(horizontal = 12.dp), onSeek, onTrim, onQuality)
+                    if (mode == NowPlayingMode.Queue) {
+                        Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 6.dp))
+                        Tools(mode, output, onMode, onOutput, Modifier.padding(top = 12.dp))
+                    }
                 }
             }
         }
@@ -541,31 +549,25 @@ private fun SaveButton(save: SaveUi, onSave: () -> Unit) {
     }
 }
 
-/** A thick bar with no knob, still dragged to seek. Under it: time played, the quality label (opens the audio path) and time left. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Seek bar in the chosen style, then time played, audio quality and time left. */
 @Composable
 internal fun ProgressBar(state: PlayerUiState, position: () -> Long, modifier: Modifier, onSeek: (Long) -> Unit, onTrim: (() -> Unit)? = null, onQuality: (() -> Unit)? = null) {
-    var drag by remember { mutableStateOf<Float?>(null) }
-    val duration = state.durationMs.takeIf { it > 0 } ?: ((state.current?.durationSec ?: 0) * 1000)
+    val duration = state.durationMs.takeIf { it > 0 } ?: ((state.current?.durationSec ?: 0) * 1000).coerceAtLeast(0)
+    var drag by remember(state.current?.id, duration) { mutableStateOf<Float?>(null) }
     val fraction = drag ?: if (duration > 0) (position().toFloat() / duration).coerceIn(0f, 1f) else 0f
     // full ink is too heavy on a pale page
     val ink = LocalContentColor.current.let { if (com.utako.app.ui.theme.isDark()) it else it.copy(alpha = .72f) }
     val dim = Dim
     val small = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum")
     Column(modifier) {
-        Slider(
-            value = fraction, onValueChange = { drag = it },
-            onValueChangeFinished = { drag?.let { onSeek((it * duration).toLong()) }; drag = null },
-            colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = dim),
-            thumb = { Spacer(Modifier.size(0.dp, 20.dp)) },
-            track = {
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(dim)) {
-                    Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ink))
-                }
-            },
-            modifier = Modifier.height(20.dp).semantics { contentDescription = "Song position" },
+        PlayerSlider(
+            fraction = fraction, durationMs = duration, activeColor = ink, inactiveColor = dim,
+            onValueChange = { drag = it },
+            onValueChangeFinished = { drag?.let { onSeek(seekPosition(it, duration)) }; drag = null },
+            onDragCancel = { drag = null },
+            songId = state.current?.id,
         )
-        val played = (fraction * duration).toLong()
+        val played = seekPosition(fraction, duration)
         Box(Modifier.fillMaxWidth().height(32.dp)) {
             Text(formatTime(played), Modifier.align(Alignment.CenterStart), style = small, color = Faint)
             state.quality?.let {
@@ -612,9 +614,11 @@ private fun Controls(
             onShuffle()
         }
         IconButton(onPrev, Modifier.size(64.dp)) { Icon(Icons.Prev, "Previous song", Modifier.size(40.dp)) }
-        Box(Modifier.size(72.dp).clip(CircleShape).liquidSurface(CircleShape, alpha = .28f)
-            .clickable(role = Role.Button, onClick = onToggle), Alignment.Center) {
-            com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
+        PlayerSurface(CircleShape, Modifier.size(72.dp).clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onToggle), alpha = .28f) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
+            }
         }
         IconButton(onNext, Modifier.size(64.dp)) { Icon(Icons.Next, "Next song", Modifier.size(40.dp)) }
         ToggleIcon(

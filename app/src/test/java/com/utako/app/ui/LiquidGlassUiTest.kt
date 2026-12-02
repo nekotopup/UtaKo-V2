@@ -11,8 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -32,7 +30,7 @@ import com.utako.app.ui.home.SearchField
 import com.utako.app.ui.settings.AppearancePage
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.MusicTheme
-import com.utako.app.ui.theme.liquidSurface
+import com.utako.app.ui.theme.GlassSurface
 import androidx.compose.material3.Text
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -54,7 +52,9 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithContentDescription("Liquid Glass").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Glass lens effect").performScrollTo().performClick()
-        compose.onNodeWithText("Kuat").performScrollTo().performClick()
+        compose.onNodeWithText("Glass blur effect").performScrollTo()
+        compose.onNodeWithText("Soft").performClick()
+        compose.onNodeWithText("Strong").performClick()
         compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {
             val restored = Settings(prefs)
@@ -72,7 +72,8 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.DARK) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNodeWithText("Bulat").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("iOS").performScrollTo().performClick()
+        compose.onNodeWithText("Bulat").performClick()
         compose.runOnIdle { assertEquals(com.utako.app.data.IconStyle.ROUND, Settings(prefs).iconStyle.value) }
     }
 
@@ -86,14 +87,12 @@ class LiquidGlassUiTest {
         var clicks = 0
         compose.setContent {
             MusicTheme(mode = ThemeMode.DARK, liquidGlass = glass, glassLens = lens, glassBlur = blur) {
-                val backdrop = rememberLayerBackdrop()
                 Box {
-                    Box(Modifier.size(240.dp).layerBackdrop(backdrop).background(Color.Blue))
+                    Box(Modifier.size(240.dp).background(Color.Blue))
                     Column {
-                        Box(Modifier.size(120.dp, 56.dp).liquidSurface(RoundedCornerShape(20.dp), backdrop)
+                        GlassSurface(RoundedCornerShape(20.dp), Modifier.size(120.dp, 56.dp)
                             .clickable { clicks++ }) { Text("Rounded control") }
-                        // A shape without corners must skip the lens shader instead of throwing.
-                        Box(Modifier.size(120.dp, 56.dp).liquidSurface(RectangleShape, backdrop)
+                        GlassSurface(RectangleShape, Modifier.size(120.dp, 56.dp)
                             .clickable { clicks++ }) { Text("Square control") }
                     }
                 }
@@ -118,7 +117,7 @@ class LiquidGlassUiTest {
             MusicTheme(mode = mode, liquidGlass = glass) {
                 Column {
                     Text(if (LocalLiquidGlass.current) "Glass on" else "Glass off")
-                    Box(Modifier.liquidSurface(RoundedCornerShape(18.dp))) { Text("Readable card") }
+                    GlassSurface(RoundedCornerShape(18.dp)) { Text("Readable card") }
                     SearchField(query, { query = it }, {}, hint = "Find music")
                 }
             }

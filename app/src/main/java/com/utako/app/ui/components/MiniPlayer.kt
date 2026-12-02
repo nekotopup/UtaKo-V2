@@ -3,14 +3,13 @@ package com.utako.app.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.utako.app.ui.Icon
 import androidx.compose.material3.IconButton
@@ -25,15 +24,23 @@ import androidx.compose.ui.unit.dp
 import com.utako.app.data.source.isRadio
 import com.utako.app.player.PlayerUiState
 import com.utako.app.ui.Icons
+import com.utako.app.ui.nowplaying.songSwipeGestures
+import com.utako.app.ui.theme.GlassSurface
+import com.utako.app.ui.theme.GlassTint
+import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.glass
-import com.kyant.backdrop.Backdrop
 
 /** Glass element 1 of 2. Sits above the bottom bar on every tab. */
 @Composable
-fun MiniPlayer(state: PlayerUiState, position: () -> Long, backdrop: Backdrop, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(state: PlayerUiState, position: () -> Long, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onPrev: (() -> Unit)? = null) {
     val song = state.current ?: return
     val shape = RoundedCornerShape(28.dp)
-    Box(modifier.fillMaxWidth().height(com.utako.app.ui.FadeBarSpec.MINI).glass(backdrop, shape).clickable(onClickLabel = "Open player", onClick = onOpen)) {
+    val liquid = LocalLiquidGlass.current
+    val surfaceModifier = modifier.fillMaxWidth().height(com.utako.app.ui.FadeBarSpec.MINI)
+        .then(if (liquid) Modifier else Modifier.glass(shape))
+        .songSwipeGestures(song.id, !song.isRadio, onNext, onPrev)
+        .clickable(onClickLabel = "Open player", onClick = onOpen)
+    val content: @Composable BoxScope.() -> Unit = {
         Row(Modifier.padding(start = 7.dp, end = 4.dp).height(com.utako.app.ui.FadeBarSpec.MINI), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Cover(song.id, song.thumbnailUrl, song.localThumbPath, 42.dp, radius = 21.dp, label = song.title)
             Column(Modifier.weight(1f)) {
@@ -51,4 +58,6 @@ fun MiniPlayer(state: PlayerUiState, position: () -> Long, backdrop: Backdrop, o
             drawRect(color, size = size.copy(width = size.width * fraction))
         })
     }
+    if (liquid) GlassSurface(shape, surfaceModifier, alpha = GlassTint.NAV_ALPHA, content = content)
+    else Box(surfaceModifier, content = content)
 }

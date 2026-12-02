@@ -56,6 +56,33 @@ class BackupRoundTripTest {
         assertEquals(null, db2.songs().get("a")!!.filePath)
     }
 
+    @Test fun appearanceChoicesRoundTripAndWrongTypesAreRejected() = runBlocking {
+        val (_, app1, backups1) = device()
+        Settings(app1).apply {
+            setPlayerSliderStyle(PlayerSliderStyle.WAVE)
+            setLockScreenLyrics(true)
+            setAppFont(AppFont.SYSTEM)
+            setFontWeight(100)
+        }
+        val bytes = ByteArrayOutputStream().also { writeBackup(backups1.build(), it) }.toByteArray()
+        val (_, app2, backups2) = device()
+        assertEquals(0, backups2.restore(readBackup(ByteArrayInputStream(bytes))))
+        val restored = Settings(app2)
+        assertEquals(PlayerSliderStyle.WAVE, restored.playerSliderStyle.value)
+        assertTrue(restored.lockScreenLyrics.value)
+        assertEquals(AppFont.SYSTEM, restored.appFont.value)
+        assertEquals(100, restored.fontWeight.value)
+        val badSettings = backups1.build().settings.toMutableMap().apply {
+            this[Settings.PLAYER_SLIDER_STYLE] = true
+            this[Settings.LOCK_SCREEN_LYRICS] = "true"
+        }
+        val bad = backups1.build().copy(settings = badSettings)
+        assertEquals(setOf(Settings.PLAYER_SLIDER_STYLE, Settings.LOCK_SCREEN_LYRICS), backups2.unusableSettings(bad))
+        assertEquals(2, backups2.restore(bad))
+        assertEquals(PlayerSliderStyle.WAVE, Settings(app2).playerSliderStyle.value)
+        assertTrue(Settings(app2).lockScreenLyrics.value)
+    }
+
     @Test fun fanartKeyNeverInABackup() = runBlocking {
         val (_, app, backups) = device()
         app.edit().putString(Settings.FANART_KEY, "secret").putString(Settings.ARTIST_NAMES, "x\ttext\tpixel\t\t1").apply()
