@@ -89,14 +89,19 @@ class LockScreenLyricsActivity : ComponentActivity() {
             val centered by c.settings.lockLyricsCentered.collectAsStateWithLifecycle()
             val motion by c.settings.lockLyricsMotion.collectAsStateWithLifecycle()
             val blur by c.settings.lockLyricsBlur.collectAsStateWithLifecycle()
+            val accent by c.settings.accent.collectAsStateWithLifecycle()
+            val accentColor by c.settings.accentColor.collectAsStateWithLifecycle()
+            val black by c.settings.pureBlack.collectAsStateWithLifecycle()
+            val font by c.settings.appFont.collectAsStateWithLifecycle()
+            val fontWeight by c.settings.fontWeight.collectAsStateWithLifecycle()
             MusicTheme(
                 mode = ThemeMode.DARK,
                 accent = com.utako.app.ui.theme.accentFor(
-                    com.utako.app.ui.theme.AccentChoice.of(c.settings.accent.value), c.settings.accentColor.value, this,
+                    com.utako.app.ui.theme.AccentChoice.of(accent), accentColor, this,
                 ),
-                black = c.settings.pureBlack.value,
-                font = c.settings.appFont.value,
-                fontWeight = c.settings.fontWeight.value,
+                black = black,
+                font = font,
+                fontWeight = fontWeight,
             ) {
                 CompositionLocalProvider(LocalImageClient provides c.imageClient, LocalContentColor provides Color.White) {
                     Screen(snapshot, size, spacing, centered, motion, blur)

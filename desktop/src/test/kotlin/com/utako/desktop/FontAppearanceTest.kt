@@ -6,6 +6,49 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FontAppearanceTest {
+    private var previousFont = AppFont.DEFAULT
+    private var previousWeight = 0
+
+    @org.junit.Before fun resetAppearance() {
+        previousFont = Palette.appFont
+        previousWeight = Palette.fontWeight
+        Palette.appFont = AppFont.DEFAULT
+        Palette.fontWeight = 0
+    }
+
+    @org.junit.After fun restoreAppearance() {
+        Palette.appFont = previousFont
+        Palette.fontWeight = previousWeight
+    }
+
+    @Test fun liveAliasesMapEveryRequestedWeightToBundledResources() {
+        val beforeFont = Palette.appFont
+        val beforeWeight = Palette.fontWeight
+        try {
+            for (shift in listOf(-200, 0, 200)) {
+                Palette.appFont = AppFont.DEFAULT
+                Palette.fontWeight = shift
+                for (family in listOf(Albert, Display, Manrope, Heading)) {
+                    for (font in family as androidx.compose.ui.text.font.FontListFontFamily) {
+                        val resource = font as androidx.compose.ui.text.platform.ResourceFont
+                        assertTrue(resource.name, javaClass.classLoader.getResource(resource.name) != null)
+                    }
+                }
+            }
+            Palette.appFont = AppFont.ROUNDED
+            for (family in listOf(Albert, Display, Manrope, Heading)) {
+                val resources = (family as androidx.compose.ui.text.font.FontListFontFamily).map {
+                    (it as androidx.compose.ui.text.platform.ResourceFont).name
+                }
+                assertEquals(setOf("font/tiltneon.ttf"), resources.toSet())
+                assertEquals(9, resources.size)
+            }
+        } finally {
+            Palette.appFont = beforeFont
+            Palette.fontWeight = beforeWeight
+        }
+    }
+
     @Test fun defaultUsesOnlyBundledStaticWeights() {
         for (shift in -200..200) for (requested in 100..900 step 100) {
             for (family in listOf(Albert, Display)) {

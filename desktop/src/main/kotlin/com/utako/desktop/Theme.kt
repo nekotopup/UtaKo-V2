@@ -10,14 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import com.utako.app.data.AppFont
@@ -71,63 +67,59 @@ private fun albertAt(shift: Int = 0) = FontFamily(listOf(400, 500, 600, 700, 800
     Font(resource = "font/albertsans-${minOf(w + shift, 800)}.ttf", weight = FontWeight(w))
 })
 
-val Albert = albertAt()
+private val DefaultAlbert = albertAt()
+private val DefaultDisplay = albertAt(200)
+private val DefaultManrope = FontFamily(Font(resource = "font/manrope-700.ttf", weight = FontWeight.Bold), Font(resource = "font/manrope-800.ttf", weight = FontWeight.ExtraBold))
+private val DefaultHeading = FontFamily(Font(resource = "font/manrope-800.ttf"))
 
-/**
- * Headlines, song names and lyrics: Albert Sans like the rest, two steps heavier (regular shows semi-bold), the phone's
- * look for titles. Ali's choice, 2026-11-12; was Noto Serif, then Unbounded for a day.
- */
-val Display = albertAt(200)
+// Resolve existing explicit font aliases as well as Material typography, without replacing Compose's sealed resolver.
+private val bodyFont = derivedStateOf { appearanceFamily(DefaultAlbert) }
+private val displayFont = derivedStateOf { appearanceFamily(DefaultDisplay) }
+private val titleFont = derivedStateOf { appearanceFamily(DefaultManrope) }
+private val headingFont = derivedStateOf { appearanceFamily(DefaultHeading) }
+val Albert get() = bodyFont.value
+val Display get() = displayFont.value
+val Manrope get() = titleFont.value
+val Heading get() = headingFont.value
 
-/** Manrope, bold and extra bold: Home's big song name and section titles, after Ali's mockup (2026-11-12). */
-val Manrope = FontFamily(Font(resource = "font/manrope-700.ttf", weight = FontWeight.Bold), Font(resource = "font/manrope-800.ttf", weight = FontWeight.ExtraBold))
-
-/** Every heading: page and section titles, dialog titles, empty pages. Manrope extra bold whatever weight is asked. Ali's choice, 2026-11-12. */
-val Heading = FontFamily(Font(resource = "font/manrope-800.ttf"))
-
-/** Tilt Neon has one design weight; disable synthesis even for explicitly bold text. */
-private val Rounded = FontFamily(Font(resource = "font/tiltneon.ttf"))
+private val Rounded = FontFamily((100..900 step 100).map { w -> Font(resource = "font/tiltneon.ttf", weight = FontWeight(w)) })
 
 internal fun appearanceWeight(font: AppFont, family: FontFamily?, requested: Int, shift: Int): Int {
     if (font == AppFont.ROUNDED) return 400
     val base = when (family) {
-        Display -> (requested.coerceIn(400, 800) + 200).coerceAtMost(800)
-        Heading -> 800
-        Manrope -> requested.coerceIn(700, 800)
+        DefaultDisplay -> (requested.coerceIn(400, 800) + 200).coerceAtMost(800)
+        DefaultHeading -> 800
+        DefaultManrope -> requested.coerceIn(700, 800)
         else -> requested
     }
     val adjusted = (base + shift.coerceIn(-200, 200)).coerceIn(100, 900)
     if (font != AppFont.DEFAULT) return adjusted
     // ponytail: bundled static cuts only; add lighter/heavier cuts before widening these bounds.
-    val supported = if (family == Manrope || family == Heading) 700..800 step 100 else 400..800 step 100
+    val supported = if (family == DefaultManrope || family == DefaultHeading) 700..800 step 100 else 400..800 step 100
     return supported.minBy { kotlin.math.abs(it - adjusted) }
 }
 
-/** Resolve at the text boundary so existing explicit font families follow live settings too. */
-private class AppearanceResolver(
-    private val delegate: FontFamily.Resolver,
-    private val font: AppFont,
-    private val shift: Int,
-) : FontFamily.Resolver {
-    override suspend fun preload(fontFamily: FontFamily) = delegate.preload(fontFamily)
-
-    override fun resolve(
-        fontFamily: FontFamily?,
-        fontWeight: FontWeight,
-        fontStyle: FontStyle,
-        fontSynthesis: FontSynthesis,
-    ): State<Any> {
-        if (font == AppFont.DEFAULT && shift == 0) return delegate.resolve(fontFamily, fontWeight, fontStyle, fontSynthesis)
-        val family = when (font) {
-            AppFont.SYSTEM -> FontFamily.SansSerif
-            AppFont.ROUNDED -> Rounded
-            AppFont.DEFAULT -> if (fontFamily == Heading || fontFamily == Manrope) Manrope else Albert
+/** Map requested text weights onto real bundled cuts; Rounded maps every weight to the same file. */
+private fun appearanceFamily(base: FontFamily): FontFamily {
+    val font = Palette.appFont
+    val shift = Palette.fontWeight.coerceIn(-200, 200)
+    if (font == AppFont.DEFAULT && shift == 0) return base
+    if (font == AppFont.ROUNDED) return Rounded
+    if (font == AppFont.SYSTEM) {
+        val names = when {
+            System.getProperty("os.name").startsWith("Win") -> listOf("Segoe UI", "Arial")
+            System.getProperty("os.name") == "Mac OS X" -> listOf(".AppleSystemUIFont", "Helvetica Neue")
+            else -> listOf("Noto Sans", "DejaVu Sans")
         }
-        return delegate.resolve(
-            family, FontWeight(appearanceWeight(font, fontFamily, fontWeight.weight, shift)), fontStyle,
-            if (font == AppFont.ROUNDED) FontSynthesis.None else fontSynthesis,
-        )
+        val weight = appearanceWeight(font, base, 400, shift)
+        val style = org.jetbrains.skia.FontStyle(weight, org.jetbrains.skia.FontWidth.NORMAL, org.jetbrains.skia.FontSlant.UPRIGHT)
+        val face = names.firstNotNullOfOrNull { org.jetbrains.skia.FontMgr.default.matchFamilyStyle(it, style) }
+        return face?.let { FontFamily(androidx.compose.ui.text.platform.Typeface(it)) } ?: FontFamily.SansSerif
     }
+    val name = if (base == DefaultHeading || base == DefaultManrope) "manrope" else "albertsans"
+    return FontFamily((100..900 step 100).map { requested ->
+        Font(resource = "font/$name-${appearanceWeight(font, base, requested, shift)}.ttf", weight = FontWeight(requested))
+    })
 }
 
 private fun Typography.with(f: FontFamily) = copy(
@@ -140,20 +132,14 @@ private fun Typography.with(f: FontFamily) = copy(
 
 @Composable
 fun UtakoTheme(content: @Composable () -> Unit) {
-    val delegate = LocalFontFamilyResolver.current
-    val font = Palette.appFont
-    val shift = Palette.fontWeight.coerceIn(-200, 200)
-    val resolver = remember(delegate, font, shift) { AppearanceResolver(delegate, font, shift) }
-    CompositionLocalProvider(LocalFontFamilyResolver provides resolver) {
-        MaterialTheme(
-            colorScheme = (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
-                background = Palette.bg, surface = Palette.surface, surfaceContainer = Palette.surface, surfaceContainerHigh = Palette.high,
-                outline = Palette.line, outlineVariant = Palette.line, onBackground = Palette.ink, onSurface = Palette.ink,
-                onSurfaceVariant = Palette.ink2, primary = Palette.accent, onPrimary = Palette.onAccent,
-            ),
-            typography = Typography().with(Albert),
-        ) { CompositionLocalProvider(LocalContentColor provides Palette.ink, content = content) }
-    }
+    MaterialTheme(
+        colorScheme = (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
+            background = Palette.bg, surface = Palette.surface, surfaceContainer = Palette.surface, surfaceContainerHigh = Palette.high,
+            outline = Palette.line, outlineVariant = Palette.line, onBackground = Palette.ink, onSurface = Palette.ink,
+            onSurfaceVariant = Palette.ink2, primary = Palette.accent, onPrimary = Palette.onAccent,
+        ),
+        typography = Typography().with(Albert),
+    ) { CompositionLocalProvider(LocalContentColor provides Palette.ink, content = content) }
 }
 
 
