@@ -14,6 +14,11 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import com.utako.app.ui.nowplaying.PlayerSlider
+import com.utako.app.ui.nowplaying.seekPosition
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -144,7 +147,10 @@ class LockScreenLyricsActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().background(Color(0xFF101014))) {
             if (blur) CoverArt(song.id, song.thumbnailUrl, song.localThumbPath, Modifier.fillMaxSize().blur(48.dp))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Black.copy(alpha = .9f)))))
-            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+            // Short windows and large text scroll instead of clipping playback controls.
+            val contentHeight = maxOf(maxHeight, (480 * LocalDensity.current.fontScale).dp)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(contentHeight)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Utako · Lock screen lyrics", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                     IconButton(onClick = {
@@ -172,14 +178,15 @@ class LockScreenLyricsActivity : ComponentActivity() {
                     else Text("No timed lyrics for this song")
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                    var seeking by remember(song.id) { mutableStateOf<Float?>(null) }
                     val duration = snapshot.durationMs
-                    Slider(
-                        value = (seeking ?: snapshot.positionMs.toFloat()).coerceIn(0f, duration.coerceAtLeast(0).toFloat()),
+                    var seeking by remember(song.id, duration) { mutableStateOf<Float?>(null) }
+                    val fraction = seeking ?: if (duration > 0) (snapshot.positionMs.toDouble() / duration).toFloat() else 0f
+                    PlayerSlider(
+                        fraction = fraction, durationMs = duration,
+                        activeColor = Color.White, inactiveColor = Color.White.copy(alpha = .25f),
                         onValueChange = { seeking = it },
-                        onValueChangeFinished = { seeking?.let { seek(song.id, it.toLong()) }; seeking = null },
-                        valueRange = 0f..duration.coerceAtLeast(1).toFloat(), enabled = duration > 0 && snapshot.canSeek,
-                        modifier = Modifier.semantics { contentDescription = "Playback position" },
+                        onValueChangeFinished = { seeking?.let { seek(song.id, seekPosition(it, duration)) }; seeking = null },
+                        onDragCancel = { seeking = null }, songId = song.id, enabled = snapshot.canSeek,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(formatTime(snapshot.positionMs), style = MaterialTheme.typography.labelSmall)
@@ -190,9 +197,9 @@ class LockScreenLyricsActivity : ComponentActivity() {
                             command(song.id, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() }
                         }, enabled = snapshot.canPrevious, modifier = Modifier.size(56.dp)) { Icon(Icons.Prev, "Previous song") }
                         FilledIconButton(onClick = {
-                            command(song.id, Player.COMMAND_PLAY_PAUSE) { if (it.isPlaying) it.pause() else it.play() }
+                            command(song.id, Player.COMMAND_PLAY_PAUSE, ::toggleLockLyricsPlayback)
                         }, enabled = snapshot.canPlay, modifier = Modifier.size(64.dp), shape = RoundedCornerShape(24.dp)) {
-                            Icon(if (snapshot.playing) Icons.Pause else Icons.Play, if (snapshot.playing) "Pause" else "Play")
+                            Icon(if (snapshot.wantsPlay) Icons.Pause else Icons.Play, if (snapshot.wantsPlay) "Pause" else "Play")
                         }
                         IconButton(onClick = {
                             command(song.id, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
@@ -200,6 +207,16 @@ class LockScreenLyricsActivity : ComponentActivity() {
                     }
                 }
             }
+            }
         }
+    }
+}
+
+@UnstableApi
+internal fun toggleLockLyricsPlayback(player: Player) {
+    if (player.playWhenReady) player.pause()
+    else {
+        if (needsPrepare(player.playbackState) && player.isCommandAvailable(Player.COMMAND_PREPARE)) player.prepare()
+        player.play()
     }
 }

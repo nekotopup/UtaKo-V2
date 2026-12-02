@@ -54,6 +54,9 @@ class LockScreenLyricsOverlayTest {
     private lateinit var windows: ShadowWindowManagerImpl
     private var overlay: LockScreenLyricsOverlay? = null
     private var playing = true
+    private var wantsPlay: Boolean? = null
+    private var playbackState = Player.STATE_READY
+    private val commands = mutableListOf<String>()
     private var item: MediaItem? = MediaItem.Builder().setMediaId("song").build()
     private var positionReads = 0
     private val listeners = mutableListOf<Player.Listener>()
@@ -64,6 +67,9 @@ class LockScreenLyricsOverlayTest {
             "addListener" -> { listeners += args!![0] as Player.Listener; null }
             "removeListener" -> { listeners -= args!![0] as Player.Listener; null }
             "isPlaying" -> playing
+            "getPlayWhenReady" -> wantsPlay ?: playing
+            "getPlaybackState" -> playbackState
+            "prepare", "play", "pause" -> { commands += method.name; null }
             "getCurrentMediaItem" -> item
             "getCurrentPosition" -> { positionReads++; 1_000L }
             "getDuration" -> 180_000L
@@ -114,6 +120,45 @@ class LockScreenLyricsOverlayTest {
     }
 
     private fun views(): List<View> = windows.views
+
+    @Test fun idlePlaybackIsPreparedBeforeRetry() {
+        playing = false
+        playbackState = Player.STATE_IDLE
+        toggleLockLyricsPlayback(player)
+        assertEquals(listOf("prepare", "play"), commands)
+    }
+
+    @Test fun bufferingPlaybackCanBePausedAndPublishesIntent() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        playing = false
+        wantsPlay = true
+        playbackState = Player.STATE_BUFFERING
+        event()
+        assertFalse(LockScreenLyricsHost.state.value.playing)
+        assertTrue(LockScreenLyricsHost.state.value.wantsPlay)
+        toggleLockLyricsPlayback(player)
+        assertEquals(listOf("pause"), commands)
+    }
+
+    @Test fun pauseBeforeActivityStartsDoesNotInvalidatePendingLaunch() {
+        settings.setLockLyricsFullScreen(true)
+        start()
+        val app = shadowOf(context as Application)
+        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+        playing = false
+        event()
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertFalse(LockScreenLyricsHost.state.value.wantsPlay)
+        assertEquals(null, app.nextStartedActivity)
+        broadcast(Intent.ACTION_USER_PRESENT)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        LockScreenLyricsHost.hide(screen)
+    }
 
     @Test fun fullScreenOpensWhileFirstLookupIsPendingAndKeepsEmptyResult() {
         settings.setLockLyricsFullScreen(true)

@@ -12,6 +12,7 @@ internal data class LockLyricsSnapshot(
     val lyrics: Lyrics.Timed? = null,
     val loading: Boolean = false,
     val playing: Boolean = false,
+    val wantsPlay: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val trimStartMs: Long = 0,

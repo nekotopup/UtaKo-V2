@@ -60,6 +60,7 @@ internal fun PlayerSlider(
     fraction: Float, durationMs: Long, activeColor: Color, inactiveColor: Color,
     onValueChange: (Float) -> Unit, onValueChangeFinished: () -> Unit, onDragCancel: () -> Unit,
     songId: String?, style: PlayerSliderStyle = selectedSliderStyle(), modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val cancel by rememberUpdatedState(onDragCancel)
     val finish by rememberUpdatedState(onValueChangeFinished)
@@ -110,7 +111,7 @@ internal fun PlayerSlider(
                 val wasCancelled = interaction.cancelled
                 interaction.cancelled = false
                 if (wasCancelled) cancel() else finish()
-            }, enabled = durationMs > 0,
+            }, enabled = enabled && durationMs > 0,
             interactionSource = interaction,
             colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor),
             thumb = {

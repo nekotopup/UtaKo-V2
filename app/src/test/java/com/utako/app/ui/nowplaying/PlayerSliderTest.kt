@@ -36,14 +36,14 @@ class PlayerSliderTest {
     private val seeks = mutableListOf<Long>()
     private var cancelled = 0
 
-    private fun show(style: PlayerSliderStyle, duration: Long = 200_000, initialFraction: Float = .25f) = compose.setContent {
+    private fun show(style: PlayerSliderStyle, duration: Long = 200_000, initialFraction: Float = .25f, enabled: Boolean = true) = compose.setContent {
         var value by remember { mutableStateOf(initialFraction) }
         MusicTheme {
             PlayerSlider(
                 value, duration, Color.Black, Color.Gray,
                 onValueChange = { value = it },
                 onValueChangeFinished = { seeks += seekPosition(value, duration) },
-                onDragCancel = { cancelled++ }, songId = "song", style = style,
+                onDragCancel = { cancelled++ }, songId = "song", style = style, enabled = enabled,
             )
         }
     }
@@ -115,6 +115,31 @@ class PlayerSliderTest {
         show(PlayerSliderStyle.WAVE, initialFraction = Float.NaN)
         assertEquals(0f, slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
         assertEquals("0:00 of 3:20", slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+    }
+
+    @Test fun unavailableSeekCommandDisablesSlider() {
+        show(PlayerSliderStyle.CLASSIC, enabled = false)
+        slider.assertIsNotEnabled()
+        compose.runOnIdle { assertTrue(seeks.isEmpty()) }
+    }
+
+    @Test fun trackChangeCancelsMaterialGesture() {
+        val song = mutableStateOf("first")
+        compose.setContent {
+            var value by remember(song.value) { mutableStateOf(.25f) }
+            PlayerSlider(value, 200_000, Color.Black, Color.Gray,
+                onValueChange = { value = it },
+                onValueChangeFinished = { seeks += seekPosition(value, 200_000) },
+                onDragCancel = { cancelled++ }, songId = song.value, style = PlayerSliderStyle.CLASSIC)
+        }
+        slider.performTouchInput {
+            down(Offset(width * .25f, centerY))
+            moveTo(Offset(width * .8f, centerY), delayMillis = 200)
+        }
+        compose.runOnIdle { song.value = "second" }
+        compose.waitForIdle()
+        slider.performTouchInput { up() }
+        compose.runOnIdle { assertTrue(seeks.isEmpty()) }
     }
 
     @Test fun unknownDurationDisablesSeeking() {

@@ -180,13 +180,14 @@ internal class LockScreenLyricsOverlay(
         val active = fullScreen && settings.lockScreenLyrics.value && permission && interactive &&
             keyguard.isKeyguardLocked && !unlockedSinceScreenOff && !LockScreenLyricsHost.dismissed &&
             player.currentMediaItem?.toSong()?.isRadio == false &&
-            (player.isPlaying || LockScreenLyricsHost.showing)
+            (player.isPlaying || LockScreenLyricsHost.showing || fullScreenAttempted && LockScreenLyricsHost.state.value.active)
         if (active) {
             hide()
             val item = player.currentMediaItem
             val song = item?.toSong()
             LockScreenLyricsHost.publish(player, LockLyricsSnapshot(
                 active = true, song = song, lyrics = timedLyrics, loading = fetching, playing = player.isPlaying,
+                wantsPlay = player.playWhenReady,
                 positionMs = player.currentPosition.coerceAtLeast(0), durationMs = player.duration.coerceAtLeast(0),
                 trimStartMs = item?.clippingConfiguration?.startPositionMs ?: 0,
                 shiftMs = settings.lyricsShift.value[item?.mediaId] ?: 0, speed = player.playbackParameters.speed,
