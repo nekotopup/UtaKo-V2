@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -39,6 +41,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.utako.app.data.isFreshInstall
 import com.utako.app.data.source.artAt
+import com.utako.app.data.source.isRadio
 import dev.chrisbanes.haze.hazeSource
 
 /** Where the window is: a page, or a playlist opened from Playlists. */
@@ -127,6 +132,9 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     // the window takes the colour of the cover that plays
     val cover = state.current?.let { it.thumbnailUrl ?: it.localThumbPath }
     val tint by produceState<Color?>(null, cover) { value = cover?.let { c -> Covers.load(artAt(c, false))?.tint() } }
+    val onToggle: () -> Unit = {
+        if (last != null) services.player.playList(listOf(last), 0, "Home") else services.player.toggle()
+    }
     Palette.glow = tint
     val glow by animateColorAsState(tint ?: Palette.accent, tween(600))
     val base by animateColorAsState(lerp(Palette.bg, tint ?: Palette.accent, if (Palette.dark) 0.12f else 0.10f), tween(600))
@@ -150,12 +158,36 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
         lib.recentSearches.add(words)
         searchTerm = words.trim(); route = Route.Search; nowPlaying = false; searchRun++
     }
+    val shortcuts = remember { PlaybackShortcuts() }
+    var rootFocused by remember { mutableStateOf(false) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { shortcuts.reset() }
     val tab = when { nowPlaying -> Tab.NowPlaying; route.page == Page.Home -> Tab.Home; route.page == Page.Saved || route.page == Page.Playlists -> Tab.Saved; else -> null }
 
     Box(
-        Modifier.fillMaxSize().background(base).focusRequester(root).focusable()
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) root.requestFocus() } } }
-            .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && (it.isCtrlPressed || (isMac && it.isMetaPressed)) && it.key == Key.K) { jump.requestFocus(); true } else false },
+        Modifier.fillMaxSize().background(base).focusRequester(root)
+            .onFocusChanged { rootFocused = it.isFocused; if (!it.isFocused) shortcuts.reset() }
+            .onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && (it.isCtrlPressed || (isMac && it.isMetaPressed)) && it.key == Key.K) {
+                    jump.requestFocus()
+                    true
+                } else if (!rootFocused || !windowFocused) false
+                else {
+                    val action = shortcuts.action(it.key, it.type, it.isCtrlPressed, it.isAltPressed, it.isShiftPressed, it.isMetaPressed)
+                    when (action) {
+                        PlaybackShortcut.Toggle -> onToggle()
+                        PlaybackShortcut.Next -> if (state.current?.isRadio != true) services.player.next()
+                        PlaybackShortcut.Previous -> if (state.current?.isRadio != true) services.player.previous()
+                        PlaybackShortcut.Mute -> services.volume.toggleMute()
+                        PlaybackShortcut.VolumeUp -> services.volume.adjust(5)
+                        PlaybackShortcut.VolumeDown -> services.volume.adjust(-5)
+                        null -> Unit
+                    }
+                    action != null
+                }
+            }
+            .focusable()
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) root.requestFocus() } } },
     ) {
         // the window's colour and glow, and Home's picture over them, are what the frosted search bar, gear and card blur:
         // the same glass on every page, with the picture only where there is one
@@ -221,7 +253,7 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
                     else SidePanel(services, state, if (compact) 330.dp else 380.dp, this@BoxWithConstraints.maxHeight)
                 }
             }
-            PlayerBar(services, state, haze, if (nowPlaying) npQueue else queueOpen, { if (nowPlaying) { if (soundPath) soundPath = false else npQueue = !npQueue } else queueOpen = !queueOpen }, { if (last != null) services.player.playList(listOf(last), 0, "Home") else services.player.toggle() }, Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = 20.dp))
+            PlayerBar(services, state, haze, if (nowPlaying) npQueue else queueOpen, { if (nowPlaying) { if (soundPath) soundPath = false else npQueue = !npQueue } else queueOpen = !queueOpen }, onToggle, Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = 20.dp))
             val notice by services.notice.collectAsState()
             androidx.compose.animation.AnimatedVisibility(notice != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 112.dp), enter = androidx.compose.animation.fadeIn(tween(200)), exit = androidx.compose.animation.fadeOut(tween(300))) {
                 var shown by remember { mutableStateOf("") }

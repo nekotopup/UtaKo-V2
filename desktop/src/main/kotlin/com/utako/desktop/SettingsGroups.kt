@@ -163,6 +163,11 @@ internal fun SoundGroup(services: Services, onEqualizer: () -> Unit) {
     if (DISCORD_APP_ID.isNotEmpty()) Section("Discord") {
         Toggle("Show what you're playing", "Your Discord profile shows the song, artist and cover. Needs the Discord app open on this computer.", discord, lib::setDiscord)
     }
+    Section("Keyboard shortcuts") {
+        Item("Playback", "Space: play/pause · M: mute/unmute") {}
+        Item("Tracks", "Ctrl+Right: next · Ctrl+Left: previous (also on macOS)") {}
+        Item("Volume", "Ctrl+Up / Ctrl+Down: ±5%. Active when the app area has focus, not text fields or other controls.") {}
+    }
     Section("Window") {
         Toggle("Keep playing in the tray", "Closing the window hides it and the music goes on. Use Quit below to stop. Not every desktop shows the tray icon's menu.", keep, lib::setKeepInTray)
         Item("Quit Utako", "Stops the music and closes the app.", danger = true, onClick = { services.quit() })

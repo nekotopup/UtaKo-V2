@@ -51,7 +51,7 @@ fun dataDir(): File = File(Platform.dataRoot(), "spotifry").also { it.mkdirs() }
 
 /** What the screens use. The real one is built by [productionServices]; tests build their own. */
 class Services(
-    val scope: CoroutineScope, val source: MusicSource, val library: Library, val player: MusicPlayer, val setVolume: (Int) -> Unit,
+    val scope: CoroutineScope, val source: MusicSource, val library: Library, val player: MusicPlayer, setVolume: (Int) -> Unit,
     /** Lyrics for a song; null when no source has them. */
     val lyrics: suspend (com.utako.app.data.source.Song) -> com.utako.app.data.Lyrics? = { null },
     /** Stops the player and closes the database, before the window is built again. */
@@ -74,11 +74,14 @@ class Services(
     val betterComing: kotlinx.coroutines.flow.StateFlow<Map<String, String>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
     val getVolume: () -> Float = { 1f },
 ) {
+    internal val volume = PlaybackVolume((getVolume() * 100).toInt(), setVolume)
+    val setVolume: (Int) -> Unit = volume::set
+
     private val listeningRoom = lazy {
         com.utako.app.listentogether.ListenTogether(
             library.client, FilePrefs(File(library.dir, "listen_together.json")), player,
             CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate),
-            getVolume = getVolume, setVolume = { setVolume((it * 100).toInt().coerceIn(0, 100)) },
+            getVolume = { volume.percent / 100f }, setVolume = { this.setVolume((it * 100).toInt().coerceIn(0, 100)) },
         )
     }
     val listenTogether get() = listeningRoom.value
@@ -174,7 +177,7 @@ fun productionServices(): Services {
     scope.launch { library.musicFolder.refresh() }
     library.updates.checkDaily()
     // media keys and the desktop's player widget go through D-Bus, which only Linux has
-    if (Platform.isLinux) services.mpris = Mpris.start(player, scope, player::setVolume, raise = { services.raise() }, quit = { services.quit() })
+    if (Platform.isLinux) services.mpris = Mpris.start(player, scope, services.setVolume, raise = { services.raise() }, quit = { services.quit() })
     if (DISCORD_APP_ID.isNotEmpty()) scope.discordPresence(player, library.discord)
     return services
 }

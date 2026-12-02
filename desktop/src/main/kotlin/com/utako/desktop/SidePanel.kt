@@ -167,8 +167,7 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
             BarIcon(Icons.Queue, "Queue", if (queueOpen) Palette.accent else Palette.ink2, 6.dp, onQueue)
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Volume, "Volume", Modifier.size(20.dp), tint = Palette.ink2)
-            var volume by remember { mutableStateOf(100f) }
-            Track(volume, 100f, Palette.ink2, { volume = it; services.setVolume(it.toInt()) }, {}, Modifier.padding(start = 8.dp).width(110.dp))
+            Track(services.volume.percent.toFloat(), 100f, Palette.ink2, { services.setVolume(it.toInt()) }, {}, Modifier.padding(start = 8.dp).width(110.dp))
         }
     }
 }
