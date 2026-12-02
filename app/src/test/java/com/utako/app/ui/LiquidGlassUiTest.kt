@@ -52,8 +52,7 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithContentDescription("Liquid Glass").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Glass lens effect").performScrollTo().performClick()
-        compose.onNodeWithText("Glass blur effect").performScrollTo()
-        compose.onNodeWithText("Soft").performClick()
+        compose.onNodeWithText("Soft").performScrollTo().performClick()
         compose.onNodeWithText("Strong").performClick()
         compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {

@@ -15,7 +15,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import com.utako.app.data.LyricLine
@@ -135,7 +138,7 @@ class LyricsPeekTest {
         val state = PlayerUiState(current = testSong, isPlaying = true, durationMs = 200_000, queue = listOf(testSong), quality = "Lossless")
         compose.setContent { MusicTheme { NowPlayingContent(state, SaveUi.Unsaved, {}, {}, {}, {}, {}, {}, {}, {}, {}, lyrics = longSong, note = "A note") } }
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
-        val screen = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val screen = compose.onNode(isRoot() and hasAnyDescendant(hasText("Now playing"))).getUnclippedBoundsInRoot().bottom
         assertTrue(compose.onNodeWithContentDescription("Queue").getUnclippedBoundsInRoot().bottom <= screen)
         assertTrue(compose.onNodeWithText("Title").getUnclippedBoundsInRoot().top > compose.onNodeWithText("Now playing").getUnclippedBoundsInRoot().bottom)
     }

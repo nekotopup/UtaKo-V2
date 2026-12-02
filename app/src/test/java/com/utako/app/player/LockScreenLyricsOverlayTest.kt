@@ -73,6 +73,8 @@ class LockScreenLyricsOverlayTest {
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
         context = ApplicationProvider.getApplicationContext()
+        // AndroidX's merged-manifest signature permission is granted at install time on devices.
+        shadowOf(context as Application).grantPermissions("${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
         val prefs = context.getSharedPreferences("lockscreen-overlay-test", 0)
         prefs.edit().clear().commit()
         settings = Settings(prefs)

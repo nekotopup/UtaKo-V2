@@ -10,7 +10,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertCountEquals
@@ -97,21 +100,21 @@ class NowPlayingTest {
         compose.setContent {
             MusicTheme { NowPlayingContent(playing, SaveUi.Saved, { closed++ }, {}, { next++ }, { previous++ }, {}, {}, {}, {}, {}) }
         }
-        compose.onRoot().performTouchInput {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText("Now playing"))).performTouchInput {
             swipe(Offset(width * .85f, height * .2f), Offset(width * .15f, height * .2f))
         }
         compose.runOnIdle { assertEquals(1, next); assertEquals(0, previous); assertEquals(0, closed) }
-        compose.onRoot().performTouchInput {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText("Now playing"))).performTouchInput {
             swipe(Offset(width * .15f, height * .2f), Offset(width * .85f, height * .2f))
         }
         compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(0, closed) }
-        compose.onRoot().performTouchInput {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText("Now playing"))).performTouchInput {
             down(Offset(width * .85f, height * .2f))
             moveTo(Offset(width * .15f, height * .2f), delayMillis = 200)
             cancel()
         }
         compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(0, closed) }
-        compose.onRoot().performTouchInput {
+        compose.onNode(isRoot() and hasAnyDescendant(hasText("Now playing"))).performTouchInput {
             swipe(Offset(centerX, height * .2f), Offset(centerX, height * .42f))
         }
         compose.runOnIdle { assertEquals(1, next); assertEquals(1, previous); assertEquals(1, closed) }

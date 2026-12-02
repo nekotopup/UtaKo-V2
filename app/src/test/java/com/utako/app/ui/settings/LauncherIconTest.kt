@@ -1,11 +1,18 @@
 package com.utako.app.ui.settings
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32], application = Application::class)
 class LauncherIconTest {
     @Test fun failedSwitchRestoresLauncherWhenRestorationCanSucceed() {
         val old = ComponentName("com.utako.app", "com.utako.app.LauncherOld")
@@ -25,6 +32,7 @@ class LauncherIconTest {
                 states[component] = state
             }
         } catch (_: IllegalStateException) { }
+        assertTrue(failed)
         assertEquals(COMPONENT_ENABLED_STATE_ENABLED, states[old])
         assertEquals(COMPONENT_ENABLED_STATE_DISABLED, states[next])
     }
