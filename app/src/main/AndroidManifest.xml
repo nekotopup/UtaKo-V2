@@ -48,7 +48,7 @@
         <!-- Private music-only screen above keyguard. System authentication remains untouched. -->
         <activity android:name=".player.LockScreenLyricsActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop"
-            android:showWhenLocked="true" android:theme="@android:style/Theme.Material.NoActionBar"/>
+            android:showWhenLocked="true" android:theme="@style/Theme.Utako.LockLyrics"/>
         <!-- Only launcher entries are switched. Shares, widgets and notifications still open MainActivity. -->
         <activity-alias android:name=".LauncherDefault" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/ic_launcher">
             <intent-filter>

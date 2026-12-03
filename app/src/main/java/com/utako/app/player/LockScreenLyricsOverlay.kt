@@ -44,7 +44,7 @@ internal class LockScreenLyricsOverlay(
     private val context: Context,
     private val player: Player,
     private val settings: Settings,
-    private val lyrics: suspend (Song, String?) -> Lyrics?,
+    private val lyrics: suspend (Song, String?, (Lyrics.Timed) -> Unit) -> Lyrics?,
     parentScope: CoroutineScope,
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -79,7 +79,7 @@ internal class LockScreenLyricsOverlay(
                     interactive = true
                     LockScreenLyricsHost.allowNextScreen()
                     // Keyguard can still report unlocked during SCREEN_ON; recheck after it settles.
-                    waking = scope.launch { repeat(5) { delay(200); refresh() } }
+                    waking = scope.launch { repeat(20) { delay(50); refresh() } }
                 }
                 Intent.ACTION_USER_PRESENT -> unlockedSinceScreenOff = true
             }
@@ -122,7 +122,7 @@ internal class LockScreenLyricsOverlay(
     }
 
     private fun startClock() {
-        if (ticking == null) ticking = scope.launch { while (true) { delay(200); refresh() } }
+        if (ticking == null) ticking = scope.launch { while (true) { delay(100); refresh() } }
     }
 
     private fun stopClock() {
@@ -150,10 +150,18 @@ internal class LockScreenLyricsOverlay(
         lines = emptyList()
         hide()
         loading = scope.launch {
+            val lookup = coroutineContext[Job]!!
             val found = run {
-                // Retry transient lookup failures, not plain/missing lyrics; cancellation still stops immediately.
+                // Paint the first timed answer; a slow source must not hold the lock screen blank.
                 for (attempt in 0..2) {
-                    try { return@run lyrics(song, next.second) as? Lyrics.Timed }
+                    try {
+                        return@run lyrics(song, next.second) { partial ->
+                            if (lookup.isActive && !closed && request == next) {
+                                updateLyrics(partial)
+                                refresh()
+                            }
+                        } as? Lyrics.Timed
+                    }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { if (attempt < 2) delay(2_000L * (attempt + 1)) }
                 }
@@ -162,11 +170,15 @@ internal class LockScreenLyricsOverlay(
             // An old lookup must never repaint after a skip, disable, or service shutdown.
             if (!isActive || closed || request != next) return@launch
             fetching = false
-            val clean = found?.lines.orEmpty().sortedBy { it.atMs }.takeIf { it.any { line -> line.text.isNotBlank() } }.orEmpty()
-            timedLyrics = found?.copy(lines = clean)?.takeIf { clean.isNotEmpty() }
-            lines = timedLyrics?.lines.orEmpty()
+            updateLyrics(found ?: timedLyrics)
             refresh()
         }
+    }
+
+    private fun updateLyrics(found: Lyrics.Timed?) {
+        val clean = found?.lines.orEmpty().sortedBy { it.atMs }.takeIf { it.any { line -> line.text.isNotBlank() } }.orEmpty()
+        timedLyrics = found?.copy(lines = clean)?.takeIf { clean.isNotEmpty() }
+        lines = timedLyrics?.lines.orEmpty()
     }
 
     private fun render() {

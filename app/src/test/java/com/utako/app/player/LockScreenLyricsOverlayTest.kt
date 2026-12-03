@@ -103,7 +103,7 @@ class LockScreenLyricsOverlayTest {
     }
 
     private fun start(lookup: suspend (Song, String?) -> Lyrics? = { _, _ -> lookups++; timed }) {
-        overlay = LockScreenLyricsOverlay(context, player, settings, lookup, scope)
+        overlay = LockScreenLyricsOverlay(context, player, settings, { song, pick, _ -> lookup(song, pick) }, scope)
         scheduler.runCurrent()
     }
 

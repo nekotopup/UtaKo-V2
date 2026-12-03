@@ -2,10 +2,12 @@ package com.utako.app.data
 
 import com.utako.app.data.source.Song
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -71,33 +73,55 @@ class LyricsSource(private val client: OkHttpClient, private val off: () -> Set<
     private fun named(song: Song) = song.copy(title = titleForLyrics(song.title, song.artist), artist = artistForLyrics(song.artist))
 
     private val bySource = HashMap<String, Lyrics?>()
+    private val sourceLocks = HashMap<String, Mutex>()
+
+    private suspend fun lookup(song: Song, source: String): Lyrics? {
+        val key = song.id + "/" + source
+        val lock = synchronized(sourceLocks) { sourceLocks.getOrPut(key) { Mutex() } }
+        return lock.withLock {
+            val cached = synchronized(bySource) { (key in bySource) to bySource[key] }
+            if (cached.first) return@withLock cached.second
+            val named = named(song)
+            val found = withContext(Dispatchers.IO) {
+                (if (source == Lyrics.LRCLIB) lrclib(named) else asking[source]?.invoke(named))?.cleaned()
+            }
+            synchronized(bySource) { bySource[key] = found }
+            found
+        }
+    }
 
     /**
      * What one source has for [song]: null when it has nothing or couldn't be asked. Kept for this run of the app. Feeds the
      * Lyrics source sheet and a source the listener picked.
      */
-    suspend fun from(song: Song, source: String): Lyrics? {
-        val key = song.id + "/" + source
-        if (key in bySource) return bySource[key]
-        val named = named(song)
-        val found = try {
-            withContext(Dispatchers.IO) { (if (source == Lyrics.LRCLIB) lrclib(named) else asking[source]?.invoke(named))?.cleaned() }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return null }
-        bySource[key] = found
-        return found
-    }
+    suspend fun from(song: Song, source: String): Lyrics? = try {
+        lookup(song, source)
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
     /** [pick] is the source the listener chose for this song: used when it has lyrics, else the best one is. */
-    suspend fun get(song: Song, pick: String? = null): Lyrics? {
+    suspend fun get(song: Song, pick: String? = null): Lyrics? = get(song, pick) {}
+
+    /**
+     * Publishes timed matches on the caller's context as they improve: word timing first, then source priority.
+     * A successful [pick] is final; plain lyrics and misses never publish. Only the final answer is cached.
+     */
+    suspend fun get(song: Song, pick: String?, onTimed: (Lyrics.Timed) -> Unit): Lyrics? {
         val skip = off()
-        if (pick != null && pick !in skip) from(song, pick)?.let { return it }
-        val key = song.id + skip.sorted()
-        if (key in known) return known[key]
-        val named = named(song)
-        val found = withContext(Dispatchers.IO) {
-            (fromSources(named, skip) ?: if (Lyrics.LRCLIB in skip) null else lrclib(named))?.cleaned()
+        if (pick != null && pick !in skip) from(song, pick)?.let {
+            if (it is Lyrics.Timed) onTimed(it)
+            return it
         }
-        known[key] = found
+        val key = song.id + skip.sorted()
+        val cached = synchronized(known) { (key in known) to known[key] }
+        if (cached.first) {
+            (cached.second as? Lyrics.Timed)?.let(onTimed)
+            return cached.second
+        }
+        val found = fromSources(song, skip, onTimed) ?: if (Lyrics.LRCLIB in skip) null else {
+            // LRCLIB stays a fallback: speculative requests add traffic even when a better source has the song.
+            lookup(song, Lyrics.LRCLIB).also { if (it is Lyrics.Timed) onTimed(it) }
+        }
+        synchronized(known) { known[key] = found }
         return found
     }
 
@@ -108,10 +132,24 @@ class LyricsSource(private val client: OkHttpClient, private val off: () -> Set<
     )
 
     /** Word-timed beats line-timed whatever the source; within each, the better source (earlier in [Lyrics.SOURCES]) wins. */
-    private suspend fun fromSources(song: Song, skip: Set<String>): Lyrics? = coroutineScope {
-        val asked = asking.filterKeys { it !in skip }.values.map { ask -> async { ask(song) } }
-        val answers = asked.awaitAll().filterNotNull() // all run together, each capped at 4 seconds
-        answers.firstOrNull { a -> a is Lyrics.Timed && a.lines.any { it.words.isNotEmpty() } } ?: answers.firstOrNull()
+    private suspend fun fromSources(song: Song, skip: Set<String>, onTimed: (Lyrics.Timed) -> Unit): Lyrics? = coroutineScope {
+        val sources = asking.keys.filter { it !in skip }
+        val completed = Channel<Pair<Int, Lyrics?>>(sources.size)
+        val answers = arrayOfNulls<Lyrics>(sources.size)
+        var best: Lyrics? = null
+        try {
+            sources.forEachIndexed { order, source -> launch { completed.send(order to from(song, source)) } }
+            repeat(sources.size) {
+                val (order, answer) = completed.receive()
+                answers[order] = answer
+                val next = answers.firstOrNull { it?.kind() == LyricsKind.WORD } ?: answers.firstOrNull { it != null }
+                if (next is Lyrics.Timed && next != best) onTimed(next)
+                best = next
+            }
+            best
+        } finally {
+            completed.cancel()
+        }
     }
 
     /** Time left of a source's 4 seconds, so a source that needs two or three requests still answers in 4 s in all. */

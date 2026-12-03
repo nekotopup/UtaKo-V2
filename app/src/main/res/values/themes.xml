@@ -4,4 +4,9 @@
     <style name="Theme.Utako.Starting" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_window</item>
     </style>
+    <style name="Theme.Utako.LockLyrics" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#93868D</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>
