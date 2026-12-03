@@ -52,6 +52,7 @@ import com.utako.app.ui.nowplaying.PlayerSlider
 import com.utako.app.ui.nowplaying.formatTime
 import com.utako.app.ui.nowplaying.seekPosition
 import com.utako.app.ui.theme.MusicTheme
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /** Displays music over the keyguard; never dismisses or replaces device authentication. */
