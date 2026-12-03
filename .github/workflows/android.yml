@@ -8,6 +8,10 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - site/**
+      - .github/workflows/android.yml
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 concurrency:
