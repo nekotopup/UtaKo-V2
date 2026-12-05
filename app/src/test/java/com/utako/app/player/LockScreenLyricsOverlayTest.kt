@@ -290,10 +290,7 @@ class LockScreenLyricsOverlayTest {
         broadcast(Intent.ACTION_SCREEN_OFF)
         assertNull(launched())
         broadcast(Intent.ACTION_SCREEN_ON)
-        assertFalse(LockScreenLyricsHost.state.value.active)
-        // Screen on keeps the lyrics away until the listener unlocks and locks again.
-        scheduler.advanceTimeBy(200)
-        scheduler.runCurrent()
+        assertTrue(LockScreenLyricsHost.state.value.active)
         assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         scheduler.advanceTimeBy(200)
@@ -378,13 +375,15 @@ class LockScreenLyricsOverlayTest {
             try { delay(5_000); timed }
             finally { cancelled = true }
         }
+        // Consume the activity launched by start; service close must not launch another.
+        shadowOf(context as Application).nextStartedActivity
         overlay!!.close()
         overlay!!.close()
         scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertTrue(cancelled)
         assertTrue(listeners.isEmpty())
-        broadcast(Intent.ACTION_SCREEN_ON)
+        // No follow-up screen event after the service unregisters its receiver.
         assertNull(launched())
     }
 

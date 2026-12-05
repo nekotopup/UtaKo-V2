@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -60,8 +61,10 @@ import kotlinx.coroutines.launch
 @UnstableApi
 class LockScreenLyricsActivity : ComponentActivity() {
     private var registered = false
+    private var leaving = false
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (leaving) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT -> finish()
             }
@@ -80,9 +83,9 @@ class LockScreenLyricsActivity : ComponentActivity() {
             addAction(Intent.ACTION_USER_PRESENT)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         registered = true
-        lifecycleScope.launch { LockScreenLyricsHost.state.collect { if (!it.active) finish() } }
+        lifecycleScope.launch { LockScreenLyricsHost.state.collect { if (!it.active && !leaving) finish() } }
         val c = (application as MusicApp).container
-        lifecycleScope.launch { c.settings.lockScreenLyrics.collect { if (!it) finish() } }
+        lifecycleScope.launch { c.settings.lockScreenLyrics.collect { if (!it && !leaving) finish() } }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = leave()
         })
@@ -125,7 +128,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
         super.onStop()
         if (!isChangingConfigurations) {
             LockScreenLyricsHost.hide(this)
-            finish()
+            if (!leaving) finish()
         }
     }
     override fun onDestroy() {
@@ -135,7 +138,8 @@ class LockScreenLyricsActivity : ComponentActivity() {
     }
     /** Swipe up, a tap on the bottom strip, or Back: hand over to Android's PIN/password or the home screen. */
     private fun leave() {
-        // Also clears the shared snapshot, so the overlay does not relaunch before the next screen cycle.
+        // Ignore the host's cleared snapshot while handing the screen to Android's PIN/password UI.
+        leaving = true
         LockScreenLyricsHost.dismiss(this)
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (android.os.Build.VERSION.SDK_INT < 26 || !keyguard.isDeviceSecure) { finish(); return }
@@ -161,7 +165,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
     private fun Screen(snapshot: LockLyricsSnapshot, size: Int, spacing: Int, centered: Boolean, motion: Boolean, blur: Boolean) {
         val song = snapshot.song ?: return
         val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
-        Box(Modifier.fillMaxSize().background(Color(0xFF93868D))) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF93868D)).clickable(onClick = ::leave)) {
             if (blur) CoverArt(song.id, song.thumbnailUrl, song.localThumbPath, Modifier.fillMaxSize().blur(72.dp))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                 Color(0xFF9D9493).copy(alpha = .8f), Color(0xFFBC9EAD).copy(alpha = .78f), Color(0xFF443C45).copy(alpha = .84f),
