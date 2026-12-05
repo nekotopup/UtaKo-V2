@@ -92,7 +92,7 @@ internal fun LockScreenLyricLines(
     }
 }
 
-internal enum class LockGlyph { LOCK, PLAY, PAUSE, PREVIOUS, NEXT }
+internal enum class LockGlyph { PLAY, PAUSE, PREVIOUS, NEXT }
 
 /** Fixed music shapes; lock screen controls do not inherit the app's optional icon packs. */
 @Composable
@@ -117,10 +117,6 @@ internal fun LockScreenGlyph(glyph: LockGlyph, description: String, modifier: Mo
             LockGlyph.PLAY -> triangle(true, 6f, 21f)
             LockGlyph.PREVIOUS -> { rect(3f, 4f, 2.4f, 16f, 1.2f); triangle(false, 7f, 21f) }
             LockGlyph.NEXT -> { triangle(true, 3f, 17f); rect(19f, 4f, 2.4f, 16f, 1.2f) }
-            LockGlyph.LOCK -> {
-                drawArc(ink, 180f, 180f, false, Offset(7f * unit, 1f * unit), Size(10f * unit, 14f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * unit))
-                rect(4f, 9f, 16f, 14f, 2.5f)
-            }
         }
     }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lock_lyrics_return">Swipe up for system lock screen</string>
+    <string name="lock_lyrics_return">Swipe up to open the phone</string>
     <string name="lock_lyrics_empty">No timed lyrics for this song</string>
     <string name="lock_lyrics_previous">Previous song</string>
     <string name="lock_lyrics_next">Next song</string>

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
@@ -55,7 +56,7 @@ import com.utako.app.ui.theme.MusicTheme
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-/** Displays music over the keyguard; never dismisses or replaces device authentication. */
+/** Displays music over the keyguard; a tap asks Android for the PIN/password, it never unlocks anything itself. */
 @UnstableApi
 class LockScreenLyricsActivity : ComponentActivity() {
     private var registered = false
@@ -82,9 +83,8 @@ class LockScreenLyricsActivity : ComponentActivity() {
         lifecycleScope.launch { LockScreenLyricsHost.state.collect { if (!it.active) finish() } }
         val c = (application as MusicApp).container
         lifecycleScope.launch { c.settings.lockScreenLyrics.collect { if (!it) finish() } }
-        lifecycleScope.launch { c.settings.lockLyricsFullScreen.collect { if (!it) finish() } }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = dismiss()
+            override fun handleOnBackPressed() = leave()
         })
         setContent {
             val snapshot by LockScreenLyricsHost.state.collectAsStateWithLifecycle()
@@ -113,7 +113,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
     }
     private fun canShow(): Boolean {
         val settings = (application as MusicApp).container.settings
-        return settings.lockScreenLyrics.value && settings.lockLyricsFullScreen.value &&
+        return settings.lockScreenLyrics.value &&
             AndroidSettings.canDrawOverlays(this) && getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
             getSystemService(PowerManager::class.java).isInteractive && LockScreenLyricsHost.state.value.active
     }
@@ -133,9 +133,19 @@ class LockScreenLyricsActivity : ComponentActivity() {
         if (!isChangingConfigurations) LockScreenLyricsHost.hide(this)
         super.onDestroy()
     }
-    private fun dismiss() {
+    /** Swipe up, a tap on the bottom strip, or Back: hand over to Android's PIN/password or the home screen. */
+    private fun leave() {
+        // Also clears the shared snapshot, so the overlay does not relaunch before the next screen cycle.
         LockScreenLyricsHost.dismiss(this)
-        finish()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (android.os.Build.VERSION.SDK_INT < 26 || !keyguard.isDeviceSecure) { finish(); return }
+        // The bouncer is a system window, so this screen may go away while the listener types.
+        lifecycleScope.launch { kotlinx.coroutines.delay(1_500); finish() }
+        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = finish()
+            override fun onDismissCancelled() = finish()
+            override fun onDismissError() = finish()
+        })
     }
     private fun command(songId: String, command: Int, action: (Player) -> Unit) {
         if (!canShow() || isFinishing) return
@@ -164,9 +174,6 @@ class LockScreenLyricsActivity : ComponentActivity() {
                         Modifier.fillMaxWidth().height(contentHeight * .28f).padding(top = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        IconButton(onClick = ::dismiss, modifier = Modifier.size(40.dp)) {
-                            LockScreenGlyph(LockGlyph.LOCK, stringResource(R.string.lock_lyrics_return), Modifier.size(20.dp))
-                        }
                         LockClock(date = true, modifier = Modifier.fillMaxWidth().height(30.dp))
                         LockClock(date = false, modifier = Modifier.fillMaxWidth().height(112.dp))
                     }
@@ -229,12 +236,12 @@ class LockScreenLyricsActivity : ComponentActivity() {
                             }
                         }
                     }
-                    TextButton(onClick = ::dismiss, modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(swipeThreshold) {
+                    TextButton(onClick = ::leave, modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(swipeThreshold) {
                         var distance = 0f
                         detectVerticalDragGestures(
                             onDragStart = { distance = 0f }, onDragCancel = { distance = 0f },
                             onVerticalDrag = { change, amount -> change.consume(); distance += amount },
-                            onDragEnd = { if (distance < -swipeThreshold) dismiss(); distance = 0f },
+                            onDragEnd = { if (distance < -swipeThreshold) leave(); distance = 0f },
                         )
                     }) { Text(stringResource(R.string.lock_lyrics_return), color = Color.White.copy(alpha = .7f), fontSize = 13.sp) }
                 }
@@ -251,7 +258,12 @@ private fun LockClock(date: Boolean, modifier: Modifier) {
             gravity = android.view.Gravity.CENTER
             setTextColor(android.graphics.Color.WHITE)
             includeFontPadding = false
-            typeface = android.graphics.Typeface.create("sans-serif", if (date) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            // Albert Sans matches the reference lock screen clock. The weight axis applies on API 28+.
+            val albert = ResourcesCompat.getFont(context, R.font.albertsans)
+            val bold = android.graphics.Typeface.BOLD
+            typeface = if (albert == null) android.graphics.Typeface.create("sans-serif", bold)
+                else if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(albert, if (date) 500 else 700, false)
+                else android.graphics.Typeface.create(albert, if (date) android.graphics.Typeface.NORMAL else bold)
             textSize = if (date) 18f else 88f
             if (date) {
                 val pattern = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEE d MMMM")

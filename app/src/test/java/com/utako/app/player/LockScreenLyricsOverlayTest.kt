@@ -5,8 +5,6 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
-import android.view.View
-import android.view.WindowManager
 import androidx.media3.common.FlagSet
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -31,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -38,9 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSettings
-import org.robolectric.shadows.ShadowWindowManagerImpl
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @UnstableApi
@@ -51,7 +48,6 @@ class LockScreenLyricsOverlayTest {
     private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
     private lateinit var context: Context
     private lateinit var settings: Settings
-    private lateinit var windows: ShadowWindowManagerImpl
     private var overlay: LockScreenLyricsOverlay? = null
     private var playing = true
     private var wantsPlay: Boolean? = null
@@ -92,7 +88,6 @@ class LockScreenLyricsOverlayTest {
         ShadowSettings.setCanDrawOverlays(true)
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(true)
-        windows = Shadow.extract(context.getSystemService(WindowManager::class.java))
     }
 
     @After fun tearDown() {
@@ -119,7 +114,8 @@ class LockScreenLyricsOverlayTest {
         scheduler.runCurrent()
     }
 
-    private fun views(): List<View> = windows.views
+    /** Full screen always: the one launch per screen cycle is what the overlay shows. */
+    private fun launched(): String? = shadowOf(context as Application).nextStartedActivity?.component?.className
 
     @Test fun idlePlaybackIsPreparedBeforeRetry() {
         playing = false
@@ -129,7 +125,6 @@ class LockScreenLyricsOverlayTest {
     }
 
     @Test fun bufferingPlaybackCanBePausedAndPublishesIntent() {
-        settings.setLockLyricsFullScreen(true)
         start()
         playing = false
         wantsPlay = true
@@ -142,7 +137,6 @@ class LockScreenLyricsOverlayTest {
     }
 
     @Test fun pauseBeforeActivityStartsDoesNotInvalidatePendingLaunch() {
-        settings.setLockLyricsFullScreen(true)
         start()
         val app = shadowOf(context as Application)
         assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
@@ -161,7 +155,6 @@ class LockScreenLyricsOverlayTest {
     }
 
     @Test fun fullScreenOpensWhileFirstLookupIsPendingAndKeepsEmptyResult() {
-        settings.setLockLyricsFullScreen(true)
         start { _, _ -> delay(1_000); null }
         val app = shadowOf(context as Application)
         assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
@@ -177,13 +170,11 @@ class LockScreenLyricsOverlayTest {
     }
 
     @Test fun fullScreenKeepsControlsWhileNextLyricsLoadAndClearsStaleLines() {
-        settings.setLockLyricsFullScreen(true)
         start { song, _ ->
             if (song.id == "next-song") { delay(1_000); null } else timed
         }
-        assertTrue(views().isEmpty())
         assertTrue(LockScreenLyricsHost.state.value.active)
-        assertEquals(LockScreenLyricsActivity::class.java.name, shadowOf(context as Application).nextStartedActivity?.component?.className)
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         val screen = Any()
         LockScreenLyricsHost.show(screen)
         scheduler.runCurrent()
@@ -203,23 +194,23 @@ class LockScreenLyricsOverlayTest {
         assertTrue(LockScreenLyricsHost.state.value.active)
         assertFalse(LockScreenLyricsHost.state.value.loading)
         assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
-        assertEquals(null, shadowOf(context as Application).nextStartedActivity)
+        assertEquals(null, launched())
         broadcast(Intent.ACTION_USER_PRESENT)
         assertFalse(LockScreenLyricsHost.state.value.active)
         LockScreenLyricsHost.hide(screen)
     }
 
-    @Test fun fullScreenDismissStopsClockUntilNextScreenCycle() {
-        settings.setLockLyricsFullScreen(true)
+    @Test fun dismissingHoldsTheScreenAwayUntilTheNextScreenCycle() {
         start()
         val app = shadowOf(context as Application)
-        assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         val screen = Any()
         LockScreenLyricsHost.show(screen)
         scheduler.runCurrent()
         assertTrue(LockScreenLyricsHost.state.value.canPlay)
         assertTrue(LockScreenLyricsHost.state.value.canSeek)
         assertFalse(LockScreenLyricsHost.state.value.canNext)
+        // The tap that reaches the PIN/password clears the snapshot and stops the clock.
         LockScreenLyricsHost.dismiss(screen)
         scheduler.runCurrent()
         assertFalse(LockScreenLyricsHost.state.value.active)
@@ -235,18 +226,17 @@ class LockScreenLyricsOverlayTest {
         assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
     }
 
-    @Test fun fullScreenOptOutAndPermissionRevocationClearSharedState() {
-        settings.setLockLyricsFullScreen(true)
+    @Test fun optOutAndPermissionRevocationClearSharedState() {
         start()
         val screen = Any()
         LockScreenLyricsHost.show(screen)
         scheduler.runCurrent()
-        settings.setLockLyricsFullScreen(false)
+        settings.setLockScreenLyrics(false)
         scheduler.runCurrent()
         assertFalse(LockScreenLyricsHost.state.value.active)
         assertEquals(null, LockScreenLyricsHost.state.value.song)
         LockScreenLyricsHost.hide(screen)
-        settings.setLockLyricsFullScreen(true)
+        settings.setLockScreenLyrics(true)
         scheduler.runCurrent()
         LockScreenLyricsHost.show(screen)
         scheduler.runCurrent()
@@ -256,11 +246,9 @@ class LockScreenLyricsOverlayTest {
         assertFalse(settings.lockScreenLyrics.value)
         assertFalse(LockScreenLyricsHost.state.value.active)
         assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
-        assertTrue(views().isEmpty())
     }
 
     @Test fun oldActivityCannotHideReplacementAndServiceCloseClearsHost() {
-        settings.setLockLyricsFullScreen(true)
         start()
         val old = Any()
         val replacement = Any()
@@ -277,7 +265,6 @@ class LockScreenLyricsOverlayTest {
     }
 
     @Test fun unopenedFullScreenNeverPollsOrLaunchesAgainWithoutScreenCycle() {
-        settings.setLockLyricsFullScreen(true)
         start()
         val app = shadowOf(context as Application)
         assertEquals(LockScreenLyricsActivity::class.java.name, app.nextStartedActivity?.component?.className)
@@ -289,69 +276,66 @@ class LockScreenLyricsOverlayTest {
         assertEquals(null, app.nextStartedActivity)
     }
 
-    @Test fun onlyLockedPlayingScreenShowsAndUnlockRemovesImmediately() {
+    @Test fun lockAndPlayLaunchOnceAndUnlockStopsImmediately() {
         start()
-        assertEquals(1, views().size)
-        val params = views().single().layoutParams as WindowManager.LayoutParams
-        assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, params.type)
-        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
-        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
-        assertTrue(params.alpha <= .8f)
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         // Even if KeyguardManager still reports locked, USER_PRESENT wins until the next screen-off.
         broadcast(Intent.ACTION_USER_PRESENT)
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
         event()
-        assertTrue(views().isEmpty())
+        assertNull(launched())
         scheduler.advanceTimeBy(1_000)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertNull(launched())
         broadcast(Intent.ACTION_SCREEN_OFF)
-        assertTrue(views().isEmpty())
+        assertNull(launched())
         broadcast(Intent.ACTION_SCREEN_ON)
-        assertEquals(1, views().size)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        // Screen on keeps the lyrics away until the listener unlocks and locks again.
+        scheduler.advanceTimeBy(200)
+        scheduler.runCurrent()
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         scheduler.advanceTimeBy(200)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
     }
 
-    @Test @Config(sdk = [25]) @Suppress("DEPRECATION")
-    fun olderAndroidUsesLegacyWindowTypeWithoutFocusOrTouch() {
-        start()
-        val params = views().single().layoutParams as WindowManager.LayoutParams
-        assertEquals(WindowManager.LayoutParams.TYPE_PHONE, params.type)
-        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
-        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
-    }
-
-    @Test fun screenOffPauseDisableAndPermissionRevokeAllRemoveWindow() {
+    @Test fun screenOffPauseDisableAndPermissionRevokeAllStopIt() {
         start()
         broadcast(Intent.ACTION_SCREEN_OFF)
         event()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
         broadcast(Intent.ACTION_SCREEN_ON)
-        assertEquals(1, views().size)
         playing = false
         event()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
         playing = true
         event()
-        assertEquals(1, views().size)
+        assertTrue(LockScreenLyricsHost.state.value.active)
         settings.setLockScreenLyrics(false)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
         settings.setLockScreenLyrics(true)
         scheduler.runCurrent()
-        assertEquals(1, views().size)
+        assertTrue(LockScreenLyricsHost.state.value.active)
         ShadowSettings.setCanDrawOverlays(false)
         scheduler.advanceTimeBy(200)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
         assertFalse(settings.lockScreenLyrics.value)
     }
 
-    @Test fun clockStopsWhenScreenOffPausedOrUnlocked() {
+    @Test fun clockRunsOnlyWhileTheScreenIsShown() {
         start()
+        // Nothing is on screen before the activity reports itself shown, so nothing polls.
+        val idleReads = positionReads
+        scheduler.advanceTimeBy(400)
+        scheduler.runCurrent()
+        assertEquals(idleReads, positionReads)
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
         val showingReads = positionReads
         scheduler.advanceTimeBy(400)
         scheduler.runCurrent()
@@ -362,32 +346,30 @@ class LockScreenLyricsOverlayTest {
         scheduler.runCurrent()
         assertEquals(screenOffReads, positionReads)
         broadcast(Intent.ACTION_SCREEN_ON)
+        scheduler.runCurrent()
+        val screenOnReads = positionReads
+        scheduler.advanceTimeBy(400)
+        scheduler.runCurrent()
+        assertTrue(positionReads > screenOnReads)
         playing = false
         event()
+        LockScreenLyricsHost.dismiss(screen)
         val pausedReads = positionReads
         scheduler.advanceTimeBy(1_000)
         scheduler.runCurrent()
         assertEquals(pausedReads, positionReads)
-        playing = true
-        event()
-        broadcast(Intent.ACTION_USER_PRESENT)
-        val unlockedReads = positionReads
-        scheduler.advanceTimeBy(1_000)
-        scheduler.runCurrent()
-        assertEquals(unlockedReads, positionReads)
     }
 
     @Test fun noPermissionNeverAsksForLyricsAndUnlockedHomeNeverShows() {
         ShadowSettings.setCanDrawOverlays(false)
         start()
-        assertTrue(views().isEmpty())
         assertFalse(settings.lockScreenLyrics.value)
         assertEquals(0, lookups)
         ShadowSettings.setCanDrawOverlays(true)
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         settings.setLockScreenLyrics(true)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertNull(launched())
     }
 
     @Test fun serviceCloseIsIdempotentAndCancelsInflightLyrics() {
@@ -396,16 +378,14 @@ class LockScreenLyricsOverlayTest {
             try { delay(5_000); timed }
             finally { cancelled = true }
         }
-        assertTrue(views().isEmpty())
         overlay!!.close()
         overlay!!.close()
         scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertTrue(cancelled)
         assertTrue(listeners.isEmpty())
-        assertTrue(views().isEmpty())
         broadcast(Intent.ACTION_SCREEN_ON)
-        assertTrue(views().isEmpty())
+        assertNull(launched())
     }
 
     @Test fun staleLookupCannotShowPreviousSongEvenIfItSwallowsCancellation() {
@@ -419,7 +399,7 @@ class LockScreenLyricsOverlayTest {
         event()
         scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
     }
 
     @Test fun screenOnRechecksKeyguardAfterItsStateSettles() {
@@ -427,15 +407,15 @@ class LockScreenLyricsOverlayTest {
         start()
         broadcast(Intent.ACTION_SCREEN_OFF)
         broadcast(Intent.ACTION_SCREEN_ON)
-        assertTrue(views().isEmpty())
+        assertNull(launched())
         shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
         scheduler.advanceTimeBy(200)
         scheduler.runCurrent()
-        assertEquals(1, views().size)
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
         broadcast(Intent.ACTION_USER_PRESENT)
         scheduler.advanceTimeBy(1_000)
         scheduler.runCurrent()
-        assertTrue(views().isEmpty())
+        assertFalse(LockScreenLyricsHost.state.value.active)
     }
 
     @Test fun temporaryLyricsFailureRetriesWithoutChangingSongs() {
@@ -445,14 +425,14 @@ class LockScreenLyricsOverlayTest {
             timed
         }
         assertEquals(1, lookups)
-        assertTrue(views().isEmpty())
+        assertNull(LockScreenLyricsHost.state.value.lyrics)
         scheduler.advanceTimeBy(2_000)
         scheduler.runCurrent()
         assertEquals(2, lookups)
         scheduler.advanceTimeBy(4_000)
         scheduler.runCurrent()
         assertEquals(3, lookups)
-        assertEquals(1, views().size)
+        assertEquals(timed.lines, LockScreenLyricsHost.state.value.lyrics?.lines)
     }
 
     @Test fun persistentLyricsFailureHasBoundedRetriesAndDisableCancelsBackoff() {
@@ -460,7 +440,7 @@ class LockScreenLyricsOverlayTest {
         scheduler.advanceTimeBy(10_000)
         scheduler.runCurrent()
         assertEquals(3, lookups)
-        assertTrue(views().isEmpty())
+        assertNull(LockScreenLyricsHost.state.value.lyrics)
         settings.setLockScreenLyrics(false)
         scheduler.runCurrent()
         settings.setLockScreenLyrics(true)
@@ -473,18 +453,18 @@ class LockScreenLyricsOverlayTest {
         assertEquals(4, lookups)
     }
 
-    @Test fun radioPlainLyricsAndInstrumentalsNeverShowStaleWindow() {
+    @Test fun radioPlainLyricsAndInstrumentalsNeverShowStaleState() {
         start()
         item = MediaItem.Builder().setMediaId("radio:station").build()
         event()
-        assertTrue(views().isEmpty())
+        assertEquals(null, LockScreenLyricsHost.state.value.song)
         assertEquals(1, lookups)
         overlay!!.close()
         item = MediaItem.Builder().setMediaId("plain-song").build()
         start { _, _ -> Lyrics.Plain(listOf("Not synchronized")) }
-        assertTrue(views().isEmpty())
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
         overlay!!.close()
         start { _, _ -> Lyrics.Timed(listOf(LyricLine(0, " "))) }
-        assertTrue(views().isEmpty())
+        assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
     }
 }

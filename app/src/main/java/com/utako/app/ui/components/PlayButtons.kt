@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,7 +41,7 @@ fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: ()
         (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)
     val frame = modifier.height(48.dp).clip(CircleShape).clickable(onClick = onClick)
     val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
-        Row(Modifier.padding(start = 16.dp, end = 20.dp),
+        Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 20.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             CompositionLocalProvider(LocalContentColor provides ink) {

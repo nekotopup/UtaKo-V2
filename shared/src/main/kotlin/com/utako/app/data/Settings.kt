@@ -287,9 +287,6 @@ class Settings(private val prefs: Prefs) {
     val lockScreenLyrics: StateFlow<Boolean> = _lockScreenLyrics
     fun setLockScreenLyrics(on: Boolean) { _lockScreenLyrics.value = on; prefs.edit().putBoolean(LOCK_SCREEN_LYRICS, on).apply() }
 
-    private val _lockLyricsFullScreen = MutableStateFlow(prefs.getBoolean(LOCK_LYRICS_FULL_SCREEN, false))
-    val lockLyricsFullScreen: StateFlow<Boolean> = _lockLyricsFullScreen
-    fun setLockLyricsFullScreen(on: Boolean) { _lockLyricsFullScreen.value = on; prefs.edit().putBoolean(LOCK_LYRICS_FULL_SCREEN, on).apply() }
     private val _lockLyricsSize = MutableStateFlow(prefs.getInt(LOCK_LYRICS_SIZE, 26).coerceIn(18, 36))
     val lockLyricsSize: StateFlow<Int> = _lockLyricsSize
     fun setLockLyricsSize(sp: Int) { val safe = sp.coerceIn(18, 36); _lockLyricsSize.value = safe; prefs.edit().putInt(LOCK_LYRICS_SIZE, safe).apply() }
@@ -489,7 +486,6 @@ class Settings(private val prefs: Prefs) {
         const val ICON_STYLE = "icon_style"
         const val PLAYER_SLIDER_STYLE = "player_slider_style"
         const val LOCK_SCREEN_LYRICS = "lock_screen_lyrics"
-        const val LOCK_LYRICS_FULL_SCREEN = "lock_lyrics_full_screen"
         const val LOCK_LYRICS_SIZE = "lock_lyrics_size"
         const val LOCK_LYRICS_SPACING = "lock_lyrics_spacing"
         const val LOCK_LYRICS_CENTERED = "lock_lyrics_centered"
