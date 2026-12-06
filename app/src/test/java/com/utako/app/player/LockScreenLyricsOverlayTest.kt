@@ -298,7 +298,7 @@ class LockScreenLyricsOverlayTest {
         assertFalse(LockScreenLyricsHost.state.value.active)
     }
 
-    @Test fun screenOffPauseDisableAndPermissionRevokeAllStopIt() {
+    @Test fun screenOffDisableAndPermissionRevokeAllStopIt() {
         start()
         broadcast(Intent.ACTION_SCREEN_OFF)
         event()
@@ -306,7 +306,9 @@ class LockScreenLyricsOverlayTest {
         broadcast(Intent.ACTION_SCREEN_ON)
         playing = false
         event()
-        assertFalse(LockScreenLyricsHost.state.value.active)
+        // Pause keeps the opened controls usable; only screen-off, disable, and permission loss close it.
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertFalse(LockScreenLyricsHost.state.value.playing)
         playing = true
         event()
         assertTrue(LockScreenLyricsHost.state.value.active)
