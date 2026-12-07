@@ -5,6 +5,7 @@ const root = new URL('../web/', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
 const lib = await readFile(new URL('library.html', root), 'utf8');
 const js = await readFile(new URL('library.js', root), 'utf8');
+const player = await readFile(new URL('player.js', root), 'utf8');
 const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 
 // a song link is /<videoId>: Vercel rewrites exactly an 11-character id to the song page, and /library to the account page
@@ -24,4 +25,13 @@ assert.doesNotMatch(js, /localStorage/);
 assert.match(js, /rest\/v1|playlists\?select=/);
 assert.match(lib, /id="playlists"/);
 assert.match(html, /id="title"/);
+// the song page plays here: the player is loaded, and the bar's button calls it
+assert.match(html, /\/player\.js/);
+assert.match(html, /id="play"/);
+assert.match(js, /UtakoPlay|UtakoPlayList/);
+assert.match(lib, /\/player\.js/);
+// the player uses YouTube's own embed, and never a proxy or a key
+assert.match(player, /youtube\.com\/iframe_api/);
+assert.match(player, /UtakoPlayList/);
+assert.doesNotMatch(player, /service_role|api_key=|proxy/);
 console.log('web ok');
