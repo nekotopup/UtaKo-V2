@@ -6,7 +6,9 @@
 (() => {
   const API_SRC = 'https://www.youtube.com/iframe_api';
   let apiPromise = null;
+  /** The player once it is ready; while it is being made, the promise of it, so a second tap doesn't make another. */
   let player = null;
+  let making = null;
   let queue = [];
   let index = 0;
 
@@ -41,42 +43,49 @@
 
   function label() {
     const s = queue[index];
-    document.querySelector('#ut-title').textContent = s?.title || 'Lagu Utako';
-    document.querySelector('#ut-artist').textContent = s?.artist || 'YouTube';
-    document.querySelector('#ut-prev').disabled = index <= 0;
-    document.querySelector('#ut-next').disabled = index >= queue.length - 1;
+    bar.querySelector('#ut-title').textContent = s?.title || 'Lagu Utako';
+    bar.querySelector('#ut-artist').textContent = s?.artist || 'YouTube';
+    bar.querySelector('#ut-prev').disabled = index <= 0;
+    bar.querySelector('#ut-next').disabled = index >= queue.length - 1;
   }
 
-  async function ensurePlayer(videoId) {
-    const YT = await loadApi();
-    if (player) return player;
-    player = await new Promise((resolve, reject) => {
-      const host = document.querySelector('#ut-video');
+  /** The player, made once and then fed new ids: a fresh one per song would pile up iframes. */
+  function ensurePlayer(videoId) {
+    if (player) return Promise.resolve(player);
+    if (making) return making;
+    making = (async () => {
+      const YT = await loadApi();
+      const host = bar.querySelector('#ut-video');
       const el = document.createElement('div');
       host.appendChild(el);
-      const made = new YT.Player(el, {
-        width: '100%',
-        height: '100%',
-        videoId,
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
-        events: {
-          onReady: () => resolve(made),
-          onStateChange: (e) => {
-            if (e.data === YT.PlayerState.ENDED) next();
-            document.querySelector('#ut-play').textContent = e.data === YT.PlayerState.PLAYING ? '⏸' : '▶';
+      let settled = false;
+      const made = await new Promise((resolve, reject) => {
+        const p = new YT.Player(el, {
+          width: '100%',
+          height: '100%',
+          videoId,
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: () => { settled = true; resolve(p); },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.ENDED) next();
+              bar.querySelector('#ut-play').textContent = e.data === YT.PlayerState.PLAYING ? '⏸' : '▶';
+            },
+            onError: () => {
+              const notice = document.querySelector('#notice');
+              if (notice) notice.textContent = 'Lagu ini tidak bisa diputar di sini. Buka di YouTube.';
+              bar.querySelector('#ut-play').textContent = '▶';
+              // a removed or blocked video: move on instead of stopping the whole list
+              if (queue.length > 1) setTimeout(next, 800);
+            },
           },
-          onError: () => {
-            const notice = document.querySelector('#notice');
-            if (notice) notice.textContent = 'Lagu ini tidak bisa diputar di sini. Buka di YouTube.';
-            document.querySelector('#ut-play').textContent = '▶';
-            // a removed or blocked video: move on instead of stopping the whole list
-            if (queue.length > 1) setTimeout(next, 800);
-          },
-        },
+        });
+        setTimeout(() => { if (!settled) { el.remove(); reject(new Error('YouTube player tidak merespons')); } }, 12_000);
       });
-      setTimeout(() => reject(new Error('YouTube player tidak merespons')), 12_000);
-    });
-    return player;
+      player = made;
+      return made;
+    })().finally(() => { making = null; });
+    return making;
   }
 
   async function start(at) {
@@ -85,9 +94,13 @@
     bar.hidden = false;
     document.body.classList.add('has-player');
     label();
+    const song = queue[index];
     try {
-      const p = await ensurePlayer(queue[index].id);
-      if (p.loadVideoById) p.loadVideoById(queue[index].id);
+      const fresh = !player;
+      const p = await ensurePlayer(song.id);
+      // a player just made already has the id; only a reused one is moved on
+      if (!fresh && p.loadVideoById) p.loadVideoById(song.id);
+      bar.querySelector('#ut-play').textContent = '▶';
     } catch (e) {
       const notice = document.querySelector('#notice');
       if (notice) notice.textContent = e.message;
@@ -102,9 +115,10 @@
     if (state === 1) player.pauseVideo(); else player.playVideo();
   }
 
-  document.querySelector('#ut-play').addEventListener('click', toggle);
-  document.querySelector('#ut-next').addEventListener('click', next);
-  document.querySelector('#ut-prev').addEventListener('click', prev);
+  // the bar is made but not yet in the page: its buttons are found inside it, not through the document
+  bar.querySelector('#ut-play').addEventListener('click', toggle);
+  bar.querySelector('#ut-next').addEventListener('click', next);
+  bar.querySelector('#ut-prev').addEventListener('click', prev);
 
   /** Plays one song; [song] is {id, title, artist}. */
   window.UtakoPlay = (song) => { queue = [song]; start(0); };
