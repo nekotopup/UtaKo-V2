@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -52,7 +54,7 @@ class AccountSync(
     val email: StateFlow<String?> = _email
 
     private var started = false
-    private val oneAtATime = kotlinx.coroutines.sync.Mutex()
+    private val oneAtATime = Mutex()
     /** The playlist list as it was last sent, so an unchanged library costs no request at all. */
     private var pushedPlaylists: String? = null
 
