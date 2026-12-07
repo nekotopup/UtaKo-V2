@@ -1,9 +1,15 @@
 package com.utako.app.data.supabase
 
 import java.io.File
+import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,12 +41,16 @@ data class Session(
     val access: String, val refresh: String?, val userId: String, val email: String, val expiresAt: Long,
     /** Google's own token from the Google sign-in: it is what the YouTube API takes, not Supabase's. */
     val providerToken: String? = null,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
 )
+
+data class GoogleProfile(val email: String, val name: String?, val avatarUrl: String?)
 
 class AuthError(message: String) : Exception(message)
 
 /**
- * Supabase's REST API over OkHttp, so neither app needs its SDK. Sign-up, sign-in, token refresh, table reads and
+ * Supabase's REST API over OkHttp, so neither app needs its SDK. Google sign-in, token refresh, table reads and
  * writes. Only the publishable key lives here; every table is protected by row-level security (supabase/migrations).
  */
 class Supabase(
@@ -52,65 +62,121 @@ class Supabase(
 ) {
     private val json = "application/json".toMediaType()
     private val mutex = Mutex()
-    @Volatile private var session: Session? = runCatching { store.read()?.let(::decodeSession) }.getOrNull()
+    private var saved = runCatching { JSONObject(store.read().orEmpty()) }.getOrDefault(JSONObject())
+    @Volatile private var session: Session? = runCatching { decodeSession(saved.toString()) }.getOrNull()
+    private var authGeneration = 0L
+    private val _authMessage = MutableStateFlow<String?>(null)
+    val authMessage: StateFlow<String?> = _authMessage
 
+    val configured: Boolean get() = url.isNotBlank() && key.isNotBlank()
     val signedIn: Boolean get() = session != null
     val email: String? get() = session?.email
     val userId: String? get() = session?.userId
     val providerToken: String? get() = session?.providerToken
+    val profile: GoogleProfile? get() = session?.let { GoogleProfile(it.email, it.displayName, it.avatarUrl) }
 
-    private fun keep(s: Session?) {
+    @Synchronized private fun persist(value: JSONObject) {
+        val text = value.takeIf { it.length() > 0 }?.toString()
+        store.write(text)
+        check(store.read() == text) { "Couldn't save account sign-in on this device" }
+        saved = value
+    }
+
+    @Synchronized private fun keep(s: Session?) {
+        val value = s?.let { JSONObject(encodeSession(it)) } ?: JSONObject()
+        saved.optJSONObject("pending_oauth")?.let { value.put("pending_oauth", it) }
+        persist(value)
         session = s
-        store.write(s?.let(::encodeSession))
     }
 
-    /** Null when the project asks for the email to be confirmed first. */
-    suspend fun signUp(email: String, password: String): Session? {
-        val (code, text) = postJson("$url/auth/v1/signup", JSONObject().put("email", email).put("password", password))
-        if (code !in 200..299) throw AuthError(messageOf(text, code))
-        if (parseSessionOrNull(text) == null) { log("sign-up: confirm the email, then sign in"); return null }
-        return signIn(email, password)
+    @Synchronized fun signOut() {
+        persist(JSONObject())
+        session = null
+        authGeneration++
+        _authMessage.value = null
     }
 
-    suspend fun signIn(email: String, password: String): Session {
-        val (code, text) = postJson("$url/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password))
-        if (code !in 200..299) throw AuthError(messageOf(text, code))
-        return (parseSessionOrNull(text) ?: throw AuthError("Unexpected answer from the server")).also(::keep)
-    }
-
-    fun signOut() = keep(null)
-
-    /** The page to open for Google or another provider; the answer comes back to [redirect], with the tokens after its #. */
-    fun oauthUrl(provider: String, redirect: String, scopes: String? = null): String = buildString {
-        append("$url/auth/v1/authorize?provider=").append(enc(provider)).append("&redirect_to=").append(enc(redirect))
-        if (!scopes.isNullOrBlank()) append("&scopes=").append(enc(scopes))
-    }
-
-    /**
-     * Reads the answer the provider sent back: the tokens arrive after the `#` of the redirect address, as `k=v&k=v`.
-     * The user's name and id are not in it, so they are asked for. True when it held a session.
-     */
-    suspend fun finishOAuth(answer: String): Boolean {
-        val params = UriQuery.of(answer)
-        val access = params["access_token"] ?: run {
-            log("sign-in: ${params["error_description"] ?: params["error"] ?: "no token"}")
-            return false
+    /** Supabase owns Google's OAuth state. Our state travels in redirect_to, bound to this device's PKCE verifier. */
+    @Synchronized fun oauthUrl(provider: String, redirect: String, scopes: String? = null): String {
+        check(configured) { "Account sign-in isn't configured for this build" }
+        require(provider == "google") { "Only Google sign-in is supported" }
+        val target = URI(redirect)
+        require(!target.isOpaque && target.scheme != null && target.rawQuery == null && target.rawFragment == null && target.rawUserInfo == null)
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        fun randomCode() = encoder.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes))
+        val state = randomCode()
+        val verifier = randomCode()
+        val challenge = encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+        val pending = JSONObject().put("state", state).put("verifier", verifier).put("redirect", redirect)
+            .put("created_at", System.currentTimeMillis())
+        persist(JSONObject(saved.toString()).put("pending_oauth", pending))
+        authGeneration++
+        _authMessage.value = null
+        return buildString {
+            append("$url/auth/v1/authorize?provider=google&redirect_to=").append(enc("$redirect?state=$state"))
+            append("&code_challenge=").append(enc(challenge)).append("&code_challenge_method=s256")
+            if (!scopes.isNullOrBlank()) append("&scopes=").append(enc(scopes))
         }
-        val user = fetchUser(access) ?: run { log("sign-in: no user"); return false }
-        keep(Session(access, params["refresh_token"], user.first, user.second,
-            System.currentTimeMillis() + (params["expires_in"]?.toLongOrNull() ?: 3600) * 1000, null))
-        return true
     }
 
-    private suspend fun fetchUser(access: String): Pair<String, String>? = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder().url("$url/auth/v1/user").header("apikey", key).header("Authorization", "Bearer $access").build()
-            client.newCall(request).execute().use { r ->
-                if (!r.isSuccessful) return@runCatching null
-                val o = JSONObject(r.body?.string().orEmpty())
-                o.getString("id") to o.optString("email")
+    /** One matching callback consumes the persisted attempt, including provider errors; tokens in fragments never count. */
+    suspend fun finishOAuth(answer: String): Boolean = mutex.withLock {
+        val attempt = synchronized(this) {
+            val pending = saved.optJSONObject("pending_oauth") ?: return@withLock false
+            val uri = runCatching { URI(answer) }.getOrNull() ?: return@withLock false
+            if (answer.length > 8192 || answer.substringBefore('?').substringBefore('#') != pending.optString("redirect")) return@withLock false
+            val params = runCatching {
+                fun parse(raw: String?): Map<String, String> = if (raw.isNullOrEmpty()) emptyMap() else {
+                    raw.split('&').associate { part ->
+                        require('=' in part)
+                        URLDecoder.decode(part.substringBefore('='), "UTF-8") to URLDecoder.decode(part.substringAfter('='), "UTF-8")
+                    }.also { require(it.size == raw.split('&').size) }
+                }
+                val query = parse(uri.rawQuery)
+                val fragment = parse(uri.rawFragment)
+                require(fragment.isEmpty() || fragment.containsKey("error") || fragment.containsKey("error_description"))
+                require(query.keys.intersect(fragment.keys).isEmpty())
+                (query + fragment).also {
+                    require(!it.containsKey("access_token") && !it.containsKey("refresh_token"))
+                    require(uri.rawFragment == null || !it.containsKey("code"))
+                }
+            }.getOrNull() ?: return@withLock false
+            if (params["state"] != pending.optString("state").takeIf { it.isNotBlank() }) return@withLock false
+            persist(JSONObject(saved.toString()).apply { remove("pending_oauth") })
+            val age = System.currentTimeMillis() - pending.optLong("created_at")
+            if (age !in 0..600_000) {
+                _authMessage.value = "Google sign-in expired. Please try again."
+                return@withLock false
             }
-        }.getOrNull()
+            if (params.containsKey("error") || params.containsKey("error_description")) {
+                _authMessage.value = "Google sign-in was cancelled or refused. Please try again."
+                return@withLock false
+            }
+            val code = params["code"]?.takeIf { it.isNotBlank() } ?: run {
+                _authMessage.value = "Google sign-in returned no code. Please try again."
+                return@withLock false
+            }
+            Triple(code, pending.getString("verifier"), authGeneration)
+        }
+        val success = runCatching {
+            val (code, text) = postJson("$url/auth/v1/token?grant_type=pkce", JSONObject()
+                .put("auth_code", attempt.first).put("code_verifier", attempt.second))
+            if (code !in 200..299) throw AuthError("Google sign-in failed. Please try again.")
+            parseSessionOrNull(text)?.takeIf { it.access.isNotBlank() && it.userId.isNotBlank() }
+                ?: throw AuthError("Google sign-in returned an invalid session. Please try again.")
+        }.getOrElse { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            synchronized(this) {
+                if (authGeneration == attempt.third) _authMessage.value = "Google sign-in failed. Please try again."
+            }
+            return@withLock false
+        }
+        synchronized(this) {
+            if (authGeneration != attempt.third) return@withLock false
+            keep(success)
+            _authMessage.value = null
+        }
+        true
     }
 
     /** A live access token, refreshed when it is about to run out. Null when the user has to sign in again. */
@@ -121,7 +187,9 @@ class Supabase(
         val (code, text) = runCatching { postJson("$url/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh)) }
             .getOrElse { return@withLock s.access }
         if (code !in 200..299) { log("session ended: $code"); keep(null); return@withLock null }
-        (parseSessionOrNull(text) ?: return@withLock null).copy(providerToken = s.providerToken).also(::keep).access
+        val renewed = parseSessionOrNull(text) ?: return@withLock null
+        renewed.copy(providerToken = s.providerToken, displayName = renewed.displayName ?: s.displayName,
+            avatarUrl = renewed.avatarUrl ?: s.avatarUrl).also(::keep).access
     }
 
     suspend fun get(path: String): String = call("GET", path, null, null)
@@ -168,17 +236,28 @@ class Supabase(
             o.optJSONObject("user")?.optString("id").orEmpty(), o.optJSONObject("user")?.optString("email").orEmpty(),
             System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000,
             o.optString("provider_token").takeIf { it.isNotBlank() },
+            profileName(o.optJSONObject("user")), profileAvatar(o.optJSONObject("user")),
         )
     }.getOrNull()
 
     private fun encodeSession(s: Session) = JSONObject().put("access_token", s.access).put("refresh_token", s.refresh)
         .put("expires_at", s.expiresAt).put("provider_token", s.providerToken)
-        .put("user", JSONObject().put("id", s.userId).put("email", s.email)).toString()
+        .put("user", JSONObject().put("id", s.userId).put("email", s.email)
+            .put("user_metadata", JSONObject().put("full_name", s.displayName).put("avatar_url", s.avatarUrl))).toString()
 
     private fun decodeSession(text: String) = JSONObject(text).let {
         Session(it.getString("access_token"), it.optString("refresh_token").takeIf { v -> v.isNotBlank() },
             it.optJSONObject("user")?.optString("id").orEmpty(), it.optJSONObject("user")?.optString("email").orEmpty(),
-            it.optLong("expires_at"), it.optString("provider_token").takeIf { v -> v.isNotBlank() })
+            it.optLong("expires_at"), it.optString("provider_token").takeIf { v -> v.isNotBlank() },
+            profileName(it.optJSONObject("user")), profileAvatar(it.optJSONObject("user")))
+    }
+
+    private fun metadata(user: JSONObject?, vararg keys: String): String? = user?.optJSONObject("user_metadata")?.let { meta ->
+        keys.firstNotNullOfOrNull { key -> meta.optString(key).takeIf { it.isNotBlank() && it != "null" } }
+    }
+    private fun profileName(user: JSONObject?) = metadata(user, "full_name", "name")
+    private fun profileAvatar(user: JSONObject?) = metadata(user, "avatar_url", "picture")?.takeIf {
+        runCatching { URI(it).let { uri -> uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null } }.getOrDefault(false)
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

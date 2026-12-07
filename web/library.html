@@ -14,10 +14,9 @@ h1 { font-size: 1.7rem; margin: 0; }
 main { max-width: 900px; margin: auto; padding: 0 20px 48px; }
 section { margin-top: 28px; padding: 20px; border: 1px solid #34363c; border-radius: 20px; background: #1b1d22; }
 h2 { font-size: 1.05rem; margin: 0 0 12px; }
-label { display: block; margin: 12px 0 4px; color: #aaaeb8; font-size: .9rem; }
-input, select, button, a.button { font: inherit; min-height: 44px; border-radius: 12px; }
-input, select { width: 100%; padding: 0 12px; border: 1px solid #3a3d45; background: #15171b; color: inherit; }
+button, a.button { font: inherit; min-height: 44px; border-radius: 12px; }
 button, a.button { display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 0; background: #ff8a3d; color: #22150e; font-weight: 700; cursor: pointer; text-decoration: none; }
+button:disabled { cursor: wait; opacity: .6; }
 button.secondary { background: #33363e; color: #f5f3ef; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .row > a.button, .row > button { flex: 0 0 auto; }
@@ -39,18 +38,11 @@ button.secondary { background: #33363e; color: #f5f3ef; }
 <header><h1>Utako</h1><a class="button secondary" href="/">Link lagu</a></header>
 <main>
   <section id="auth">
-    <h2 id="authTitle">Masuk</h2>
-    <form id="authForm">
-      <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="email" required>
-      <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" required minlength="6">
-      <div class="row">
-        <button id="submit" type="submit">Masuk</button>
-        <button id="switch" class="secondary" type="button">Buat akun</button>
-      </div>
-    </form>
+    <h2>Masuk dengan Google</h2>
+    <p class="muted">Akses playlist dan riwayat dengar. Tidak perlu membuat password Utako.</p>
+    <button id="googleSignIn" type="button">Lanjutkan dengan Google</button>
     <p id="status" role="status"></p>
+    <noscript>Aktifkan JavaScript untuk masuk dengan Google.</noscript>
   </section>
 
   <section id="library" hidden>

@@ -55,6 +55,12 @@ private val LosslessMark: ImageVector = ImageVector.Builder("lossless", 38.14.dp
 ).build()
 
 object Icons {
+    val Profile = icon("profile", "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21v-2a8 6 0 0 1 16 0v2z")
+    val Flame = icon("flame", "M13 2c1 5-4 6-4 10 0 1 .5 2 1 2-1-4 4-4 4-7 4 4 6 7 6 10a8 8 0 0 1-16 0c0-4 3-7 4-8-1 5 1 5 1 5-1-6 5-7 4-12z")
+    val YouTube = ImageVector.Builder("youtube", 24.dp, 24.dp, 24f, 24f).addPath(
+        pathData = addPathNodes("M22 7s-.2-1.4-.8-2c-.8-.8-1.7-.8-2.1-.9C16.2 4 12 4 12 4s-4.2 0-7.1.1c-.4.1-1.3.1-2.1.9C2.2 5.6 2 7 2 7s-.2 1.6-.2 3.2v1.6C1.8 13.4 2 15 2 15s.2 1.4.8 2c.8.8 1.9.8 2.4.9C7 18 12 18 12 18s4.2 0 7.1-.1c.4-.1 1.3-.1 2.1-.9.6-.6.8-2 .8-2s.2-1.6.2-3.2v-1.6C22.2 8.6 22 7 22 7zM10 8l6 3-6 3z"),
+        fill = SolidColor(Color.Black), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+    ).build()
 val Lossless = LosslessMark
 val Headphones = icon("headphones", "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z")
     val Home = icon("home", "M12 3 3 10.5V21h6v-6h6v6h6V10.5z")

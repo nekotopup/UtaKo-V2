@@ -1,7 +1,6 @@
 package com.utako.app.ui.settings
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +47,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,8 +99,6 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
     val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
     var pickAccent by rememberSaveable { mutableStateOf(false) }
-    var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
-    var launcherError by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -173,13 +169,6 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             }
                         }
                     }) { settings.setIconStyle(IconStyle.entries[it]) }
-                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
-                        Image(painterResource(LauncherIcon.entries[i].preview), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
-                    }) { i ->
-                        launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
-                        launcher = currentLauncherIcon(context)
-                    }
-                    Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
             item {

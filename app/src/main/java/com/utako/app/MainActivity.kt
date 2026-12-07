@@ -251,7 +251,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val plVm: PlaylistsViewModel = viewModel(factory = viewModelFactory { initializer { PlaylistsViewModel(c.db.playlists(), c.db.songs(), c.player, com.utako.app.data.PlaylistOrders(c.prefs), playlistCovers, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "playlist_logos")), c.downloads) } })
     val listeningRow: com.utako.app.ui.listening.ListeningRowViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningRowViewModel(c.db.listens()) } })
     val settingsVm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer {
-        SettingsViewModel(c.settings, c.recentSearches, c.db.history(), c.db.plays(), c.db.listens(), c.db.songs(), java.io.File(c.filesDir, "songs"), c.imageClient.cache, c.songCache, c.resolver::clear, appContext.getDatabasePath("music.db").parentFile, c::setFanartKey)
+        SettingsViewModel(c.settings, c.recentSearches, c.db.history(), c.db.plays(), c.db.listens(), c.db.songs(), java.io.File(c.filesDir, "songs"), c.imageClient.cache, c.songCache, c.resolver::clear, appContext.getDatabasePath("music.db").parentFile, c::setFanartKey, streakPrefs = c.prefs)
     } })
     val importVm: ImportViewModel = viewModel(factory = viewModelFactory { initializer { ImportViewModel({ SpotifyImport.fetch(c.client, it) }, c.source, c.db.playlists(), c.db.songs()) } })
     val artistsVm: com.utako.app.ui.home.ArtistsHomeViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.home.ArtistsHomeViewModel(c.settings, com.utako.app.data.ArtistSongs(c.source)) } })
@@ -514,7 +514,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             PlaylistsScreen(
                                 plVm, importVm, { nav.navigate(Routes.playlist(it)) }, { q -> home.onQueryChanged(q); goTo(Routes.SEARCH) }, inset,
                                 onShared = { incoming = it },
-                                onSignIn = if (account) null else ({ nav.navigate(Routes.ACCOUNT) }),
+                                onSignIn = if (account) null else ({ nav.navigate(Routes.SETTINGS) }),
                             )
                         }
                         composable(Routes.PLAYLIST, listOf(navArgument("id") { type = NavType.LongType })) { e ->

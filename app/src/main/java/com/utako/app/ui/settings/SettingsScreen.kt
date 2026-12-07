@@ -79,6 +79,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Settings", onBack = onBack) }
+        item { ProfileCard(vm, onOpen) }
         if (updates != null) item { UpdateBanner(updates) }
         item {
             Group("") {
@@ -91,7 +92,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
                 NavRow(com.utako.app.ui.Icons.Storage, "Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…") { onOpen(Routes.STORAGE) }
                 NavRow(com.utako.app.ui.Icons.Headphones, "Listen Together", "Create or join a shared listening room") { onOpen(Routes.LISTEN_TOGETHER) }
                 NavRow(com.utako.app.ui.Icons.History, "History", "Searches and listening history") { onOpen(Routes.SETTINGS_HISTORY) }
-                NavRow(com.utako.app.ui.Icons.Link, "Account", "Sign in to sync with your web library") { onOpen(Routes.ACCOUNT) }
             }
             DiscordGroup()
             Group("") {

@@ -2,11 +2,11 @@
 // The session lives in sessionStorage only: closing the tab signs the browser out, and nothing outlives it.
 const cfg = window.UTAKO_SUPABASE;
 const KEY = 'utako.session';
+const OAUTH_KEY = 'utako.oauth';
 const $ = (s) => document.querySelector(s);
 
-const auth = $('#auth'), lib = $('#library'), form = $('#authForm'), status = $('#status');
+const auth = $('#auth'), lib = $('#library'), google = $('#googleSignIn'), status = $('#status');
 let session = loadSession();
-let registering = false;
 
 function loadSession() {
   try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; }
@@ -27,7 +27,11 @@ async function authCall(path, body) {
     body: JSON.stringify(body),
   });
   const text = await r.text();
-  if (!r.ok) throw new Error(JSON.parse(text)?.msg || `HTTP ${r.status}`);
+  if (!r.ok) {
+    let error;
+    try { error = JSON.parse(text); } catch { /* non-JSON gateway response */ }
+    throw new Error(error?.msg || error?.error_description || error?.message || `HTTP ${r.status}`);
+  }
   return JSON.parse(text);
 }
 
@@ -118,27 +122,53 @@ async function showLibrary() {
   }
 }
 
-form.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  say('');
-  try {
-    if (registering) {
-      const up = await authCall('signup', { email: $('#email').value.trim(), password: $('#password').value });
-      if (!up.access_token) { say('Cek email untuk tautan konfirmasi, lalu masuk.'); return; }
-    }
-    keep(await authCall('token?grant_type=password', { email: $('#email').value.trim(), password: $('#password').value }));
-    say('');
-    showLibrary();
-  } catch (e) { say(e.message, true); }
-});
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
-$('#switch').addEventListener('click', () => {
-  registering = !registering;
-  $('#authTitle').textContent = registering ? 'Buat akun' : 'Masuk';
-  $('#submit').textContent = registering ? 'Buat akun' : 'Masuk';
-  $('#switch').textContent = registering ? 'Sudah punya akun' : 'Buat akun';
-  $('#password').autocomplete = registering ? 'new-password' : 'current-password';
+async function startGoogleSignIn() {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  // Fail closed if storage is blocked: the return trip needs this verifier.
+  sessionStorage.setItem(OAUTH_KEY, JSON.stringify({ verifier, state, startedAt: Date.now() }));
+  const redirect = new URL(location.pathname, location.origin);
+  redirect.searchParams.set('oauth_state', state);
+  const url = new URL(`${cfg.url}/auth/v1/authorize`);
+  url.search = new URLSearchParams({
+    provider: 'google', redirect_to: redirect.href,
+    code_challenge: challenge, code_challenge_method: 's256',
+  }).toString();
+  location.assign(url.href);
+}
+
+async function finishGoogleSignIn() {
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const code = params.get('code');
+  const error = params.get('error_description') || params.get('error') || fragment.get('error_description') || fragment.get('error');
+  if (!code && !error && !params.has('oauth_state') && !fragment.has('access_token')) return;
+  history.replaceState(null, '', location.pathname);
+  let pending;
+  try { pending = JSON.parse(sessionStorage.getItem(OAUTH_KEY) || 'null'); }
+  finally { sessionStorage.removeItem(OAUTH_KEY); }
+  if (!pending?.verifier || !pending.state || params.get('oauth_state') !== pending.state
+      || !Number.isFinite(pending.startedAt) || Date.now() - pending.startedAt > 600_000 || pending.startedAt > Date.now()) {
+    throw new Error('Sesi masuk tidak valid atau kedaluwarsa. Coba lagi.');
+  }
+  if (error) throw new Error(error);
+  if (!code) throw new Error('Google tidak mengembalikan kode masuk. Coba lagi.');
+  const result = await authCall('token?grant_type=pkce', { auth_code: code, code_verifier: pending.verifier });
+  if (!result.access_token || !result.refresh_token || !result.user?.id) throw new Error('Respons masuk tidak valid.');
+  keep(result);
+}
+
+google.addEventListener('click', async () => {
+  google.disabled = true;
   say('');
+  try { await startGoogleSignIn(); }
+  catch (e) { say(e.message, true); google.disabled = false; }
 });
 
 $('#sync').addEventListener('click', showLibrary);
@@ -152,7 +182,13 @@ $('#signOut').addEventListener('click', async () => {
   }
   saveSession(null);
   lib.hidden = true; auth.hidden = false;
-  form.reset();
+  google.disabled = false;
+  say('');
 });
 
-if (session) showLibrary(); else say('');
+// bfcache restores the disabled button when returning from a cancelled provider page.
+window.addEventListener('pageshow', () => { google.disabled = false; });
+
+try { await finishGoogleSignIn(); }
+catch (e) { say(e.message, true); }
+if (session) showLibrary();

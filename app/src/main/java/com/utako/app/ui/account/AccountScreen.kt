@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,8 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,10 +52,6 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    var emailIn by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var registering by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var youtubeConnected by remember { mutableStateOf(youtube.connected) }
     var playlists by remember { mutableStateOf<List<YouTubeAccount.Playlist>?>(null) }
@@ -70,29 +62,8 @@ fun AccountScreen(
         item { ScreenHeader("Account", onBack = onBack) }
         if (!signedIn) item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Sign in to keep your playlists, what you listen to and where you stopped on every device, and on the web.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                OutlinedTextField(emailIn, { emailIn = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(
-                    password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true,
-                    shape = RoundedCornerShape(14.dp), visualTransformation = if (registering) VisualTransformation.None else PasswordVisualTransformation(),
-                )
-                if (registering) Text("At least 6 characters. Your account has no name or photo.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                Pill(Icons.Check, if (registering) "Create account" else "Sign in", scheme.primary, scheme.onPrimary, {
-                    if (!busy) {
-                        busy = true; say(null)
-                        scope.launch {
-                            try {
-                                if (registering) {
-                                    val s = supabase.signUp(emailIn.trim(), password)
-                                    if (s == null) say("Check your email for a link, then sign in.")
-                                } else supabase.signIn(emailIn.trim(), password)
-                                if (supabase.signedIn) { account.refreshAccount(); account.syncNow() }
-                            } catch (e: Exception) { say(e.message) } finally { busy = false }
-                        }
-                    }
-                }, Modifier.fillMaxWidth())
-                TextButton({ registering = !registering; say(null) }) { Text(if (registering) "I already have an account" else "Create an account") }
-                message?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
+                Text("Sign in from the profile card in Settings.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                TextButton(onBack) { Text("Back to Settings") }
             }
         } else item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -109,7 +80,8 @@ fun AccountScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pill(null, "Sync now", scheme.surfaceContainerHigh, scheme.onSurface, { account.syncNow() }, Modifier.weight(1f))
                     Pill(null, "Sign out", scheme.surfaceContainerHigh, scheme.onSurface, {
-                        supabase.signOut(); account.refreshAccount(); say(null)
+                        runCatching { supabase.signOut(); account.refreshAccount(); say(null) }
+                            .onFailure { say("Couldn't save sign-out on this device. Please try again.") }
                     }, Modifier.weight(1f))
                 }
             }

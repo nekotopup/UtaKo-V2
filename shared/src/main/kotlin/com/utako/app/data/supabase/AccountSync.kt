@@ -52,6 +52,8 @@ class AccountSync(
     val signedIn: StateFlow<Boolean> = _signedIn
     private val _email = MutableStateFlow(supabase.email)
     val email: StateFlow<String?> = _email
+    private val _profile = MutableStateFlow(supabase.profile)
+    val profile: StateFlow<GoogleProfile?> = _profile
 
     private var started = false
     private val oneAtATime = Mutex()
@@ -67,6 +69,7 @@ class AccountSync(
     fun refreshAccount() {
         _signedIn.value = supabase.signedIn
         _email.value = supabase.email
+        _profile.value = supabase.profile
         if (!supabase.signedIn) { _state.value = SyncState.SignedOut; pushedPlaylists = null }
     }
 
@@ -84,6 +87,8 @@ class AccountSync(
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             Log.w("account", "sync: ${e.message}")
             _state.value = SyncState.Failed(e.message ?: "Couldn't reach the account")
+        } finally {
+            refreshAccount()
         }
     }
 

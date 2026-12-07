@@ -20,7 +20,12 @@ Add `c21.utako.biz.id` under Vercel → Project → Settings → Domains. Set DN
 
 `config.js` contains the project URL and public publishable key. The publishable key is designed to be visible in browser source; never put `service_role` or other secret keys there. Table access depends on the row-level security policies in `../supabase/migrations/0001_init.sql`.
 
-In Supabase → Authentication → URL Configuration, set Site URL to `https://c21.utako.biz.id` and add `https://c21.utako.biz.id/**` to Redirect URLs if OAuth/email callbacks use this site.
+Sign-in uses Google only, through Supabase OAuth with PKCE. New users get an account during Google sign-in; there is no separate registration form. Sessions and the one-time verifier stay in `sessionStorage`.
+
+1. In Google Cloud Console, create an OAuth client of type **Web application**. Set its authorized redirect URI to the callback URL shown in Supabase → Authentication → Sign In / Providers → Google (`https://<project-ref>.supabase.co/auth/v1/callback`).
+2. Enable Google in Supabase and enter that client ID and client secret. Keep the secret in Supabase, never `config.js`.
+3. In Supabase → Authentication → URL Configuration, set Site URL to `https://c21.utako.biz.id` and add `https://c21.utako.biz.id/**` to Redirect URLs. The wildcard includes `/library?oauth_state=...`, used to match the callback to the browser that started sign-in. Add development/preview origins explicitly if needed. For Android, also allow `com.utako.app://account/callback**` (the app appends a one-time `state` query parameter).
+4. Disable the Email provider in Supabase if email/password sign-in must also be rejected by the backend. Removing the form alone does not disable existing password credentials.
 
 ## Check before deploy
 

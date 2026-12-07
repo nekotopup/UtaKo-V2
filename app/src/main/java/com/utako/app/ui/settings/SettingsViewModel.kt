@@ -12,6 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import com.utako.app.data.listeningStreak
+import com.utako.app.data.recoverListeningStreak
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import okhttp3.Cache
 import java.io.File
 
@@ -31,12 +37,42 @@ class SettingsViewModel(
     private val dbDir: File? = null,
     /** Saves the fanart.tv key; a new key also forgets the "no logo found" answers of the old one. */
     val setFanartKey: (String) -> Unit = settings::setFanartKey,
+    private val streakPrefs: android.content.SharedPreferences? = null,
 ) : ViewModel() {
     private val _storage = MutableStateFlow<Storage?>(null)
     /** Null while counting. Counted each time the page opens and after clearing covers. */
     val storage: StateFlow<Storage?> = _storage
 
-    init { count() }
+    private var listenRows = emptyList<com.utako.app.data.db.ListenRow>()
+    private var listensLoaded = false
+    private var recovered = streakPrefs?.getStringSet("streak_recovered_dates", emptySet()).orEmpty()
+        .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet()
+    private val _streak = MutableStateFlow(listeningStreak(emptySet(), emptySet(), LocalDate.now()))
+    val streak: StateFlow<com.utako.app.data.ListeningStreak> = _streak
+
+    init {
+        count()
+        viewModelScope.launch {
+            listens.observeAll().collect { rows -> listenRows = rows; listensLoaded = true; refreshStreak() }
+        }
+    }
+
+    fun refreshStreak(recover: Boolean = false) {
+        if (!listensLoaded) return
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val days = listenRows.filter { it.secondsHeard > 0 && it.startedAt <= System.currentTimeMillis() }
+            .groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
+            .filterValues { rows -> rows.sumOf { it.secondsHeard.toLong() } >= 30 }.keys
+        val next = if (recover) recoverListeningStreak(days, recovered, today) else listeningStreak(days, recovered, today)
+        // Keep past spent dates; dropping them could reconnect old history with a fresh budget after reload.
+        val spent = recovered + next.recoveredDates
+        if (spent != recovered) {
+            streakPrefs?.edit()?.putStringSet("streak_recovered_dates", spent.map { it.toString() }.toSet())?.apply()
+            recovered = spent
+        }
+        _streak.value = next
+    }
 
     fun count() = viewModelScope.launch(Dispatchers.IO) {
         // the songs folder holds the saved audio and its covers, nothing else
@@ -63,5 +99,11 @@ class SettingsViewModel(
 
     fun clearSearches() = recentSearches.clear()
 
-    fun clearHistory() = viewModelScope.launch { history.clear(); plays.clear(); listens.clear() }
+    fun clearHistory() = viewModelScope.launch {
+        history.clear(); plays.clear(); listens.clear()
+        recovered = emptySet()
+        streakPrefs?.edit()?.remove("streak_recovered_dates")?.apply()
+        listenRows = emptyList()
+        refreshStreak()
+    }
 }

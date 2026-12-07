@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert';
+import { createContext, runInContext } from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const root = new URL('../web/', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
@@ -34,4 +36,102 @@ assert.match(lib, /\/player\.js/);
 assert.match(player, /youtube\.com\/iframe_api/);
 assert.match(player, /UtakoPlayList/);
 assert.doesNotMatch(player, /service_role|api_key=|proxy/);
-console.log('web ok');
+// Google is the only sign-in option; callbacks use a one-time PKCE verifier.
+assert.match(lib, /id="googleSignIn"/);
+assert.doesNotMatch(lib, /authForm|id="(?:email|password|switch)"/);
+assert.doesNotMatch(js, /grant_type=password|authCall\('signup'/);
+
+async function accountPage({ href = 'https://music.example/library', pending, blocked = false, tokenStatus = 200 } = {}) {
+  const values = new Map(pending === undefined ? [] : [['utako.oauth', pending]]);
+  const nodes = new Map();
+  const requests = [];
+  const location = new URL(href);
+  let assigned;
+  location.assign = (url) => { assigned = url; };
+  const context = createContext({
+    URL, URLSearchParams, TextEncoder, Uint8Array, crypto: webcrypto, btoa,
+    window: { UTAKO_SUPABASE: { url: 'https://auth.example', key: 'public-key' }, addEventListener() {} },
+    document: {
+      querySelector(selector) {
+        if (!nodes.has(selector)) nodes.set(selector, { addEventListener(type, listener) { this[type] = listener; } });
+        return nodes.get(selector);
+      },
+      addEventListener() {},
+    },
+    location,
+    history: { replaceState(_state, _title, path) { location.href = new URL(path, location).href; } },
+    sessionStorage: {
+      getItem(key) { if (blocked) throw new Error('Storage blocked'); return values.get(key) ?? null; },
+      setItem(key, value) { if (blocked) throw new Error('Storage blocked'); values.set(key, value); },
+      removeItem(key) { if (blocked) throw new Error('Storage blocked'); values.delete(key); },
+    },
+    async fetch(url, options) {
+      requests.push({ url, ...options });
+      if (url.includes('/auth/v1/token')) return {
+        ok: tokenStatus === 200,
+        status: tokenStatus,
+        text: async () => JSON.stringify(tokenStatus === 200
+          ? { access_token: 'access', refresh_token: 'refresh', expires_in: 3600, user: { id: 'user', email: 'test@example.com' } }
+          : { msg: 'Kode ditolak' }),
+      };
+      return { ok: true, json: async () => [] };
+    },
+  });
+  await runInContext(`(async () => { ${js}\n })()`, context);
+  return { values, nodes, requests, location, get assigned() { return assigned; } };
+}
+
+const start = await accountPage();
+await start.nodes.get('#googleSignIn').click();
+const authorize = new URL(start.assigned);
+assert.equal(authorize.origin, 'https://auth.example');
+assert.equal(authorize.searchParams.get('provider'), 'google');
+assert.equal(authorize.searchParams.get('code_challenge_method'), 's256');
+const pending = start.values.get('utako.oauth');
+const attempt = JSON.parse(pending);
+const challenge = Buffer.from(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(attempt.verifier))).toString('base64url');
+assert.equal(authorize.searchParams.get('code_challenge'), challenge);
+const redirect = new URL(authorize.searchParams.get('redirect_to'));
+assert.equal(redirect.pathname, '/library');
+assert.equal(redirect.searchParams.get('oauth_state'), attempt.state);
+redirect.searchParams.set('code', 'auth-code');
+const signedIn = await accountPage({ href: redirect.href, pending });
+assert.equal(signedIn.location.search, '');
+assert.equal(signedIn.values.has('utako.oauth'), false);
+assert.equal(JSON.parse(signedIn.values.get('utako.session')).access_token, 'access');
+assert.deepEqual(JSON.parse(signedIn.requests[0].body), { auth_code: 'auth-code', code_verifier: attempt.verifier });
+assert.match(signedIn.requests[0].url, /grant_type=pkce$/);
+await signedIn.nodes.get('#signOut').click();
+assert.equal(signedIn.values.has('utako.session'), false);
+assert.equal(signedIn.nodes.get('#library').hidden, true);
+assert.equal(signedIn.nodes.get('#auth').hidden, false);
+
+for (const invalid of [undefined, '{bad json', JSON.stringify({ ...attempt, state: 'wrong' }),
+  JSON.stringify({ ...attempt, startedAt: Date.now() - 700_000 })]) {
+  const page = await accountPage({ href: redirect.href, pending: invalid });
+  assert.equal(page.requests.length, 0, 'invalid callbacks never exchange tokens');
+  assert.equal(page.values.has('utako.session'), false);
+  assert.equal(page.values.has('utako.oauth'), false);
+  assert.equal(page.location.search, '');
+  assert.ok(page.nodes.get('#status').textContent);
+}
+const denied = new URL(redirect);
+denied.searchParams.delete('code');
+denied.hash = 'error=access_denied&error_description=Cancelled';
+const cancelled = await accountPage({ href: denied.href, pending });
+assert.equal(cancelled.nodes.get('#status').textContent, 'Cancelled');
+assert.equal(cancelled.location.hash, '');
+assert.equal(cancelled.requests.length, 0);
+const implicit = await accountPage({ href: 'https://music.example/library#access_token=untrusted' });
+assert.equal(implicit.location.hash, '');
+assert.equal(implicit.requests.length, 0);
+assert.equal(implicit.values.has('utako.session'), false);
+const refused = await accountPage({ href: redirect.href, pending, tokenStatus: 400 });
+assert.equal(refused.nodes.get('#status').textContent, 'Kode ditolak');
+assert.equal(refused.values.has('utako.session'), false);
+const blocked = await accountPage({ blocked: true });
+await blocked.nodes.get('#googleSignIn').click();
+assert.equal(blocked.assigned, undefined);
+assert.equal(blocked.nodes.get('#googleSignIn').disabled, false);
+assert.equal(blocked.nodes.get('#status').textContent, 'Storage blocked');
+console.log('web ok (Google PKCE, callback validation, cancellation, storage failure)');
