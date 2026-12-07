@@ -474,7 +474,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                                 c.supabase, c.account, c.youtube, c.deviceId, { nav.popBackStack() }, inset,
                                 onImport = { name, songs ->
                                     plVm.createWith(name, songs) { id, _ ->
-                                        snackbar.showSnackbar("$name is in your playlists")
+                                        // the callback is not a coroutine: the snackbar needs one of its own
+                                        scope.launch { snackbar.showSnackbar("$name is in your playlists") }
                                         nav.navigate(Routes.playlist(id))
                                     }
                                 },
