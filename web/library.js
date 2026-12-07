@@ -61,19 +61,45 @@ function esc(s) {
 }
 const songHref = (id) => `/${encodeURIComponent(id)}`;
 
+/** A song row that plays in the bar instead of leaving the page. */
+function songButton(s, extra = '') {
+  return `<button class="song" type="button" data-id="${esc(s.id)}" data-title="${esc(s.title || s.id)}" data-artist="${esc(s.artist || '')}">${extra}<span>${esc(s.title || s.id)} — ${esc(s.artist || '')}</span></button>`;
+}
+
+/** One delegated listener: any button.song plays itself, any [data-play-list] plays that playlist from the top. */
+document.addEventListener('click', (ev) => {
+  const one = ev.target.closest?.('button.song');
+  if (one && window.UtakoPlay) {
+    window.UtakoPlay({ id: one.dataset.id, title: one.dataset.title, artist: one.dataset.artist });
+    return;
+  }
+  const all = ev.target.closest?.('[data-play-list]');
+  if (all && window.UtakoPlayList) {
+    const id = all.dataset.playList;
+    const songs = (window.utakoSongs?.[id] || []);
+    if (songs.length) window.UtakoPlayList(songs, 0);
+  }
+});
+
 async function showLibrary() {
   auth.hidden = true; lib.hidden = false;
   $('#playlists').textContent = 'Memuat…';
   try {
     // songs ride along through playlist_songs' own foreign key: a top-level embed would need one that doesn't exist
     const playlists = await rest('playlists?select=id,name,playlist_songs(song_id,position,songs(id,title,artist,thumbnail_url))&order=created_at');
+    window.utakoSongs = {};
     $('#playlists').innerHTML = playlists.length ? playlists.map((p) => {
-      const songs = (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position);
-      const rows = songs.map((r) => {
-        const s = r.songs || {};
-        return `<a class="song" href="${songHref(r.song_id)}"><img alt="" loading="lazy" src="${esc(s.thumbnail_url || `https://i.ytimg.com/vi/${r.song_id}/default.jpg`)}"><span>${esc(s.title || r.song_id)} — ${esc(s.artist || '')}</span></a>`;
-      }).join('');
-      return `<div class="playlist"><h3>${esc(p.name)}</h3><p class="muted">${songs.length} lagu</p><details><summary class="muted">Lihat lagu</summary>${rows}</details></div>`;
+      const songs = (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position).map((r) => ({
+        id: r.song_id,
+        title: r.songs?.title || r.song_id,
+        artist: r.songs?.artist || '',
+        thumb: r.songs?.thumbnail_url || `https://i.ytimg.com/vi/${r.song_id}/default.jpg`,
+      }));
+      window.utakoSongs[p.id] = songs.map(({ id, title, artist }) => ({ id, title, artist }));
+      const rows = songs.map((s) => songButton(s, `<img alt="" loading="lazy" src="${esc(s.thumb)}">`)).join('');
+      return `<div class="playlist"><h3>${esc(p.name)}</h3><p class="muted">${songs.length} lagu</p>`
+        + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">Putar semua</button></div>`
+        + `<details><summary class="muted">Lihat lagu</summary>${rows}</details></div>`;
     }).join('') : '<p class="muted">Belum ada playlist. Buat di aplikasi, lalu sinkronkan.</p>';
 
     // listens.song_id has no foreign key to songs, so the names are fetched in a second call
@@ -84,8 +110,8 @@ async function showLibrary() {
       : [];
     const byId = new Map(named.map((s) => [s.id, s]));
     $('#listens').innerHTML = listens.length ? listens.map((l) => {
-      const s = byId.get(l.song_id) || {};
-      return `<a class="song" href="${songHref(l.song_id)}"><span>${esc(s.title || l.song_id)} — ${esc(s.artist || '')}</span></a>`;
+      const s = byId.get(l.song_id) || { id: l.song_id };
+      return songButton(s);
     }).join('') : 'Belum ada.';
   } catch (e) {
     $('#playlists').innerHTML = `<p class="error">${esc(e.message)}</p>`;

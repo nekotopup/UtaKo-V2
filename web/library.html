@@ -24,13 +24,15 @@ button.secondary { background: #33363e; color: #f5f3ef; }
 .playlist { padding: 14px 0; border-top: 1px solid #2c2f36; }
 .playlist:first-of-type { border-top: 0; }
 .playlist h3 { margin: 0 0 4px; font-size: 1rem; }
-.song { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: #d8dae0; text-decoration: none; }
+.song { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 6px 0; border: 0; border-radius: 8px; background: none; color: #d8dae0; font: inherit; font-size: .95rem; text-align: left; cursor: pointer; }
+.song:hover { background: #25282f; }
 .song img { width: 40px; height: 40px; border-radius: 8px; background: #282a30; }
 .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { color: #aaaeb8; font-size: .9rem; }
 #status { min-height: 24px; margin-top: 10px; color: #aaaeb8; }
 .error { color: #ff9b9b; }
 </style>
+<link rel="stylesheet" href="/player.css">
 <script src="/config.js"></script>
 </head>
 <body>
@@ -64,5 +66,6 @@ button.secondary { background: #33363e; color: #f5f3ef; }
   </section>
 </main>
 <script type="module" src="/library.js"></script>
+<script src="/player.js"></script>
 </body>
 </html>

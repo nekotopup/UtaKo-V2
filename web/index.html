@@ -16,16 +16,18 @@ a, button { display: inline-flex; align-items: center; justify-content: center; 
 a.secondary { background: #33363e; color: #f5f3ef; }
 #notice { min-height: 24px; }
 </style>
+<link rel="stylesheet" href="/player.css">
 <script src="/config.js"></script>
 </head>
 <body>
 <main>
 <img id="cover" alt="Song cover">
 <h1 id="title">Song Utako</h1>
-<p id="artist">Buka lagu dari YouTube, atau teruskan ke aplikasi Utako.</p>
-<div><a id="youtube" class="secondary" target="_blank" rel="noopener">Putar di YouTube</a><a id="app" href="#">Buka Utako</a></div>
+<p id="artist">Putar di sini, atau buka di aplikasi Utako.</p>
+<div><button id="play" type="button">Putar di sini</button><a id="youtube" class="secondary" target="_blank" rel="noopener">YouTube</a><a id="app" class="secondary" href="#">Buka Utako</a></div>
 <p id="notice" role="status"></p>
 </main>
+<script src="/player.js"></script>
 <script>
 (() => {
   const id = decodeURIComponent(location.pathname.slice(1).split('/')[0] || '');
@@ -35,10 +37,13 @@ a.secondary { background: #33363e; color: #f5f3ef; }
   const cover = document.querySelector('#cover');
   const youtube = document.querySelector('#youtube');
   const app = document.querySelector('#app');
+  const play = document.querySelector('#play');
+  const song = { id, title: 'Lagu Utako', artist: 'YouTube' };
+  play.addEventListener('click', () => window.UtakoPlay?.(song));
   if (!valid) {
     title.textContent = 'Link lagu tidak valid';
     artist.textContent = 'Pakai link lagu Utako yang benar.';
-    youtube.hidden = app.hidden = true;
+    youtube.hidden = app.hidden = play.hidden = true;
     return;
   }
   youtube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
@@ -55,6 +60,8 @@ a.secondary { background: #33363e; color: #f5f3ef; }
     if (!rows.length) { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; return; }
     title.textContent = rows[0].title || 'Lagu Utako';
     artist.textContent = rows[0].artist || 'YouTube';
+    song.title = title.textContent;
+    song.artist = artist.textContent;
     if (rows[0].thumbnail_url) cover.src = rows[0].thumbnail_url;
     document.title = `${title.textContent} · Utako`;
   }).catch(() => { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; });

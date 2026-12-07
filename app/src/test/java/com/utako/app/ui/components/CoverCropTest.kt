@@ -15,7 +15,7 @@ class CoverCropTest {
     @Test fun wideYouTubeFallbackCropsEqualSidesAroundItsCenter() {
         val source = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
         for (y in 0 until source.height) for (x in 0 until source.width) {
-            source.setPixel(x, y, when (x) { 0 -> AndroidColor.RED; 1, 6 -> AndroidColor.GREEN; 2, 3, 4, 5 -> AndroidColor.BLUE; 7 -> AndroidColor.YELLOW })
+            source.setPixel(x, y, when (x) { 0 -> AndroidColor.RED; 1, 6 -> AndroidColor.GREEN; 2, 3, 4, 5 -> AndroidColor.BLUE; else -> AndroidColor.YELLOW })
         }
         val square = centerSquare(source)
         assertEquals(4, square.width); assertEquals(4, square.height)
