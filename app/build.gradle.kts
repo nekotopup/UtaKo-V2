@@ -82,6 +82,10 @@ android {
         it.systemProperty("live", project.findProperty("live")?.toString() ?: "")
         // the tests expect English numbers and dates ("1,536 kbps"); without this they fail on a computer set to another language
         it.systemProperty("user.language", "en"); it.systemProperty("user.country", "US")
+        // Robolectric's native graphics plus 1080 x 1920 share pictures need more than the 512 MB a test worker gets by
+        // default; a fresh worker every few classes stops one class's leaked objects from weighing on the next.
+        it.maxHeapSize = "2g"
+        it.forkEvery = 20
     } } }
     // lint errors that were already there when CI started checking are listed in lint-baseline.xml; only new ones fail
     lint { baseline = file("lint-baseline.xml") }

@@ -60,7 +60,8 @@ class DesktopDbTest {
         BundledSQLiteDriver().open(file.path).use { c ->
             c.prepare("ALTER TABLE playlists DROP COLUMN remoteId").use { it.step() }
             c.prepare("PRAGMA user_version = 9").use { it.step() }
-        }        open().apply {
+        }
+        open().apply {
             assertEquals(null, playlists().byId(id)!!.remoteId)
             playlists().setRemoteId(id, "3f0c2f9e-0000-4000-8000-000000000000")
             assertEquals("3f0c2f9e-0000-4000-8000-000000000000", playlists().byRemote("3f0c2f9e-0000-4000-8000-000000000000")!!.remoteId)

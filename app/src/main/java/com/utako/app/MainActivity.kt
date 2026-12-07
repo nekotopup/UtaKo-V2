@@ -194,6 +194,8 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         val container = (application as MusicApp).container
+        // the account sync runs while the app is open; starting it here rather than in MusicApp keeps it out of tests
+        container.account
         setContent {
             val theme by container.settings.theme.collectAsStateWithLifecycle()
             val accent by container.settings.accent.collectAsStateWithLifecycle()

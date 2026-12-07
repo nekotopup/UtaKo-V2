@@ -25,7 +25,7 @@ class MusicApp : Application(), androidx.work.Configuration.Provider {
         }
         NewPipe.init(OkHttpDownloader(container.client), Localization("en", "US"))
         com.utako.app.data.spotifried.enqueueYearLookup(this)
-        // the account loop starts once; signed out it does nothing until the listener signs in
-        container.account
+        // The account sync is started by the app's own screen, not here: this runs for every test too, and a sync
+        // loop per test would pile up until the test machine runs out of memory.
     }
 }
