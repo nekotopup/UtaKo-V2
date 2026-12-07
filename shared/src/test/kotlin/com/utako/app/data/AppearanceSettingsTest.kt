@@ -20,6 +20,7 @@ class AppearanceSettingsTest {
         assertEquals(AppFont.DEFAULT, unknown.appFont.value)
         assertEquals(IconStyle.IOS, unknown.iconStyle.value)
         assertEquals(EffectLevel.SOFT, unknown.glassBlur.value)
+        assertTrue(unknown.ambient.value)
     }
 
     @Test fun lockLyricsOptionsPersistAndClampUnsafeSizes() {
@@ -67,12 +68,14 @@ class AppearanceSettingsTest {
         settings.setAppFont(AppFont.SYSTEM)
         settings.setFontWeight(500)
         settings.setGlassBlur(EffectLevel.STRONG)
+        settings.setAmbient(false)
         settings.setIconStyle(IconStyle.ROUND)
         val again = Settings(prefs)
         assertTrue(again.lockScreenLyrics.value)
         assertEquals(AppFont.SYSTEM, again.appFont.value)
         assertEquals(200, again.fontWeight.value)
         assertEquals(EffectLevel.STRONG, again.glassBlur.value)
+        assertFalse(again.ambient.value)
         assertEquals(IconStyle.ROUND, again.iconStyle.value)
         settings.setLockScreenLyrics(false)
         assertFalse(Settings(prefs).lockScreenLyrics.value)

@@ -40,6 +40,20 @@ abstract class PlaylistDao {
     @Query("UPDATE playlists SET cover = :cover WHERE id = :id") abstract suspend fun setCover(id: Long, cover: String?)
     @Query("SELECT cover FROM playlists WHERE id = :id") abstract suspend fun coverOf(id: Long): String?
     @Query("SELECT * FROM playlists WHERE id = :id") abstract suspend fun byId(id: Long): PlaylistEntity?
+    @Query("SELECT * FROM playlists ORDER BY id") abstract suspend fun all(): List<PlaylistEntity>
+    @Query("SELECT * FROM playlists WHERE remoteId = :remote LIMIT 1") abstract suspend fun byRemote(remote: String): PlaylistEntity?
+    @Query("UPDATE playlists SET remoteId = :remote WHERE id = :id") abstract suspend fun setRemoteId(id: Long, remote: String)
+    /** A playlist already in the listener's account: kept here under the account's own id. */
+    suspend fun createFromAccount(remote: String, name: String, createdAt: Long): Long =
+        byRemote(remote)?.id ?: insert(PlaylistEntity(name = name, createdAt = createdAt, remoteId = remote))
+    @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position") abstract suspend fun rows(playlistId: Long): List<PlaylistSongEntity>
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId") abstract suspend fun clearSongs(playlistId: Long)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertRowOrIgnore(row: PlaylistSongEntity)
+    /** Puts the account's songs in their order, replacing what this phone had. */
+    @Transaction open suspend fun setSongs(playlistId: Long, songs: List<Pair<String, Long>>) {
+        clearSongs(playlistId)
+        songs.forEachIndexed { i, (id, addedAt) -> insertRowOrIgnore(PlaylistSongEntity(playlistId, id, i, addedAt)) }
+    }
     /** Picking a style makes the text show; a stored logo stays for switching back. */
     @Query("UPDATE playlists SET nameStyle = :style, nameShow = 'text' WHERE id = :id") abstract suspend fun setNameStyle(id: Long, style: String)
     /** A logo shows once picked; none (removed) goes back to the text. */

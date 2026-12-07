@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Utako song link">
+<title>Utako Song</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101114; color: #f5f3ef; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+main { width: min(100%, 480px); text-align: center; padding: 28px; border: 1px solid #34363c; border-radius: 24px; background: #1b1d22; box-sizing: border-box; }
+img { width: min(100%, 300px); aspect-ratio: 1; border-radius: 18px; background: #282a30; object-fit: cover; }
+h1 { font-size: 1.55rem; margin: 20px 0 4px; }
+p { color: #aaaeb8; line-height: 1.55; }
+a, button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 8px 4px 0; padding: 0 18px; border: 0; border-radius: 999px; background: #ff8a3d; color: #22150e; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+a.secondary { background: #33363e; color: #f5f3ef; }
+#notice { min-height: 24px; }
+</style>
+<script src="/config.js"></script>
+</head>
+<body>
+<main>
+<img id="cover" alt="Song cover">
+<h1 id="title">Song Utako</h1>
+<p id="artist">Buka lagu dari YouTube, atau teruskan ke aplikasi Utako.</p>
+<div><a id="youtube" class="secondary" target="_blank" rel="noopener">Putar di YouTube</a><a id="app" href="#">Buka Utako</a></div>
+<p id="notice" role="status"></p>
+</main>
+<script>
+(() => {
+  const id = decodeURIComponent(location.pathname.slice(1).split('/')[0] || '');
+  const valid = /^[A-Za-z0-9_-]{11}$/.test(id);
+  const title = document.querySelector('#title');
+  const artist = document.querySelector('#artist');
+  const cover = document.querySelector('#cover');
+  const youtube = document.querySelector('#youtube');
+  const app = document.querySelector('#app');
+  if (!valid) {
+    title.textContent = 'Link lagu tidak valid';
+    artist.textContent = 'Pakai link lagu Utako yang benar.';
+    youtube.hidden = app.hidden = true;
+    return;
+  }
+  youtube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+  app.href = `utako://song/${encodeURIComponent(id)}`;
+  cover.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+  const cfg = window.UTAKO_SUPABASE;
+  const notice = document.querySelector('#notice');
+  if (!cfg?.url || !cfg?.key) { notice.textContent = 'Metadata needs Supabase setup.'; return; }
+  fetch(`${cfg.url}/rest/v1/songs?id=eq.${encodeURIComponent(id)}&select=title,artist,thumbnail_url`, {
+    headers: { apikey: cfg.key, Accept: 'application/json' },
+  }).then(async r => {
+    if (!r.ok) throw new Error(`Metadata: HTTP ${r.status}`);
+    const rows = await r.json();
+    if (!rows.length) { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; return; }
+    title.textContent = rows[0].title || 'Lagu Utako';
+    artist.textContent = rows[0].artist || 'YouTube';
+    if (rows[0].thumbnail_url) cover.src = rows[0].thumbnail_url;
+    document.title = `${title.textContent} · Utako`;
+  }).catch(() => { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; });
+})();
+</script>
+</body>
+</html>

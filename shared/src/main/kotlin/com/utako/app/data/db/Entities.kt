@@ -35,6 +35,8 @@ data class PlaylistEntity(
     val nameLogo: String? = null,
     @androidx.room.ColumnInfo(defaultValue = "1") val logoTint: Boolean = true,
     val nameShow: String? = null,
+    /** This playlist's id in the account (Supabase); null until it is first synced. */
+    val remoteId: String? = null,
 )
 
 fun PlaylistEntity.look() = com.utako.app.data.NameLook(com.utako.app.data.NameShow.of(nameShow), com.utako.app.data.NameStyle.of(nameStyle), nameLogo, logoTint)

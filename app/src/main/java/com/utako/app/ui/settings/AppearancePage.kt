@@ -95,6 +95,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val lens by settings.glassLens.collectAsStateWithLifecycle()
     val blur by settings.glassBlur.collectAsStateWithLifecycle()
     val glow by settings.themeGlow.collectAsStateWithLifecycle()
+    val ambient by settings.ambient.collectAsStateWithLifecycle()
     val icons by settings.iconStyle.collectAsStateWithLifecycle()
     val font by settings.appFont.collectAsStateWithLifecycle()
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
@@ -157,6 +158,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                         }
                     }
                     AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
+                    AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
                     AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
                     AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass) {
                         settings.setGlassBlur(EffectLevel.entries[it])

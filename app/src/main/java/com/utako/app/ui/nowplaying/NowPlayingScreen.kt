@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -138,6 +139,8 @@ fun NowPlayingContent(
     onMove: (Int, Int) -> Unit = { _, _ -> }, onRemove: (Int) -> Unit = {},
     /** A live radio station is playing: whether it is in Your stations, and the star that adds or removes it. */
     starred: Boolean = false, onStar: () -> Unit = {},
+    /** Lyrics and queue take their background from the cover's colours. Off in Settings → Theme. */
+    ambient: Boolean = false,
 ) {
     val song = state.current ?: return
     val live = song.isRadio
@@ -145,7 +148,7 @@ fun NowPlayingContent(
     LaunchedEffect(song.id) { if (mode == NowPlayingMode.Lyrics) onMode(NowPlayingMode.Cover) }
     val client = LocalImageClient.current
     val files = androidx.compose.ui.platform.LocalContext.current.contentResolver
-    val tint by produceState<Color?>(null, song.id, client) { value = coverTint(client, song.thumbnailUrl, song.localThumbPath, files) }
+    val tint by produceState<Color?>(null, song.id, client, song.localThumbPath, song.thumbnailUrl) { value = coverTint(client, song.thumbnailUrl, song.localThumbPath, files) }
     val cover by animateColorAsState(tint ?: Color(0xFF2A2E35), tween(500), label = "cover colour")
     val dark = com.utako.app.ui.theme.isDark()
     val top = if (dark) cover else pale(cover, .3f, .91f)
@@ -162,6 +165,8 @@ fun NowPlayingContent(
     val trimStart = state.trim?.startMs ?: 0L
     val sung = remember(trimStart, position, lyricsShift) { { position() + trimStart + lyricsShift } }
     val blur by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id, client) { value = com.utako.app.ui.components.coverBlur(client, song.thumbnailUrl, song.localThumbPath, files) }
+    val ambientColors = remember(blur) { blur?.let { image -> ambientPalette(image) } }
+    val ambientVisible = ambient && ambientShownIn(mode)
     // pure black keeps a near-black page; otherwise the veil is the cover colour, deep or pale
     val black = dark && MaterialTheme.colorScheme.background == Color.Black
     val veilTop = if (black) Color(0xFF0B0B0C) else top
@@ -185,7 +190,9 @@ fun NowPlayingContent(
     }) {
         CompositionLocalProvider(LocalContentColor provides ink) {
         androidx.compose.animation.Crossfade(mode, animationSpec = tween(220), label = "now playing mode") { m ->
-            if (m == NowPlayingMode.Cover) BoxWithConstraints(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                if (ambientVisible && ambientColors != null) NowPlayingAmbient(ambientColors, Modifier.fillMaxSize())
+                if (m == NowPlayingMode.Cover) BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
                 var body by remember { mutableStateOf(0.dp) }
                 // the cover fills what the controls leave, at most 40 dp taller than wide (its sides cut); more room goes under the bottom row
@@ -213,8 +220,10 @@ fun NowPlayingContent(
                 }
             } else ModeView(
                 m, state, lyrics, onRetryLyrics, position, speed, lyricsShift, onLyricsShift, onLyricsSource, onSeek, onTrim, onQuality,
-                onToggle, onNext, onPrev, onShuffle, onRepeat, onMore, onMode, output, onOutput, saved, onPick, onSuggestionMore, onMove, onRemove, top,
+                onToggle, onNext, onPrev, onShuffle, onRepeat, onMore, onMode, output, onOutput, saved, onPick, onSuggestionMore, onMove, onRemove,
+                if (ambientVisible && ambientColors != null) ambientInk(ambientColors, top) else top,
             )
+            }
         }
         }
     }
@@ -347,8 +356,57 @@ private fun RoundMore(onMore: () -> Unit) {
     }
 }
 
-/**
- * Lyrics, output, queue on one row at fixed places, with the output's name under its icon, so a long headphone name
+/** A slow wash of the cover's own colours, behind the lyrics and the queue. With animations off in the system settings it holds still. */
+@Composable
+private fun NowPlayingAmbient(colors: List<Color>, modifier: Modifier = Modifier) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val motionOff = remember(view) {
+        android.provider.Settings.Global.getFloat(view.context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val transition = remember(colors, motionOff) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(colors, motionOff) {
+        if (motionOff) transition.snapTo(.5f)
+        else while (true) {
+            transition.animateTo(1f, tween(20_000, easing = androidx.compose.animation.core.LinearEasing))
+            transition.animateTo(0f, tween(20_000, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val phase = transition.value
+        val x = size.width * (.5f + .22f * phase)
+        val y = size.height * (.48f - .14f * phase)
+        drawRect(Brush.verticalGradient(listOf(colors[0].copy(alpha = .32f), colors[1].copy(alpha = .22f), colors[2].copy(alpha = .36f))))
+        drawCircle(Brush.radialGradient(listOf(colors[0].copy(alpha = .32f), Color.Transparent), center = Offset(x, y), radius = size.minDimension * .85f), radius = size.minDimension * .85f, center = Offset(x, y))
+        drawCircle(Brush.radialGradient(listOf(colors[1].copy(alpha = .23f), Color.Transparent), center = Offset(size.width - x * .72f, size.height - y * .55f), radius = size.minDimension * .76f), radius = size.minDimension * .76f, center = Offset(size.width - x * .72f, size.height - y * .55f))
+        drawCircle(Brush.radialGradient(listOf(colors[2].copy(alpha = .18f), Color.Transparent), center = Offset(size.width * .52f, size.height * .82f), radius = size.minDimension * .65f), radius = size.minDimension * .65f, center = Offset(size.width * .52f, size.height * .82f))
+    }
+}
+
+/** The colours of the cover, dimmed into the dark background of the lyrics and queue. */
+internal fun ambientPalette(image: androidx.compose.ui.graphics.ImageBitmap): List<Color> {
+    val pixels = IntArray(image.width * image.height).also { image.readPixels(it) }
+    fun sample(fx: Float, fy: Float): Color {
+        val x = (image.width * fx).toInt().coerceIn(0, image.width - 1)
+        val y = (image.height * fy).toInt().coerceIn(0, image.height - 1)
+        val color = Color(pixels[y * image.width + x])
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+        hsv[1] = (hsv[1] * 1.25f).coerceIn(.20f, .82f)
+        hsv[2] = hsv[2].coerceIn(.24f, .82f)
+        return Color(android.graphics.Color.HSVToColor(hsv))
+    }
+    return listOf(sample(.22f, .25f), sample(.78f, .35f), sample(.5f, .8f))
+}
+
+private fun ambientShownIn(mode: NowPlayingMode) = mode != NowPlayingMode.Cover
+
+/** Light or dark ink over this screen's ambient wash, for readable lyrics and the queue. */
+internal fun ambientInk(colors: List<Color>?, fallback: Color): Color {
+    if (colors == null) return fallback
+    val average = colors.map { it.luminance() }.average()
+    return if (average < .52) Color.White else Color(0xFF15181C)
+}
+
+/** Lyrics, output, queue on one row at fixed places, with the output's name under its icon, so a long headphone name
  * can't push the row around. The mode buttons show a rounded square while their mode is open; a second tap goes back to the cover.
  */
 @Composable

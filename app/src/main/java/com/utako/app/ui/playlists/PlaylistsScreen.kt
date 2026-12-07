@@ -56,13 +56,21 @@ import com.utako.app.ui.components.Pill
 import com.utako.app.ui.components.SongRow
 
 @Composable
-fun PlaylistsScreen(vm: PlaylistsViewModel, importVm: ImportViewModel, onOpen: (Long) -> Unit, onSearch: (String) -> Unit, bottomInset: Dp, modifier: Modifier = Modifier, onShared: (com.utako.app.data.ShareText.Shared) -> Unit = {}) {
+fun PlaylistsScreen(
+    vm: PlaylistsViewModel, importVm: ImportViewModel, onOpen: (Long) -> Unit, onSearch: (String) -> Unit, bottomInset: Dp,
+    modifier: Modifier = Modifier, onShared: (com.utako.app.data.ShareText.Shared) -> Unit = {},
+    /** The account is signed out: offer to sign in, since playlists then stay on this phone only. Null hides the offer. */
+    onSignIn: (() -> Unit)? = null,
+) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
     val covers by vm.covers.collectAsStateWithLifecycle()
     val importing by importVm.state.collectAsStateWithLifecycle()
     val left by importVm.leftover.collectAsStateWithLifecycle()
-    PlaylistsContent(playlists, onOpen, { creating = true }, modifier, bottomInset, covers, onImport = importVm::open, notFound = left?.missing?.size ?: 0, onReview = importVm::review)
+    PlaylistsContent(
+        playlists, onOpen, { creating = true }, modifier, bottomInset, covers, onImport = importVm::open,
+        notFound = left?.missing?.size ?: 0, onReview = importVm::review, onSignIn = onSignIn,
+    )
     ImportSheet(
         importing, (importing as? ImportState.Done)?.let { covers[it.playlistId] }.orEmpty(), importVm::start,
         onOpen = { importVm.close(); onOpen(it) }, onSearch = { importVm.searchFor(it); onSearch("${it.title} ${it.artist}") },
@@ -73,7 +81,7 @@ fun PlaylistsScreen(vm: PlaylistsViewModel, importVm: ImportViewModel, onOpen: (
 }
 
 @Composable
-fun PlaylistsContent(playlists: List<PlaylistWithCounts>, onOpen: (Long) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, covers: Map<Long, List<SongEntity>> = emptyMap(), onImport: () -> Unit = {}, notFound: Int = 0, onReview: () -> Unit = {}) {
+fun PlaylistsContent(playlists: List<PlaylistWithCounts>, onOpen: (Long) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, covers: Map<Long, List<SongEntity>> = emptyMap(), onImport: () -> Unit = {}, notFound: Int = 0, onReview: () -> Unit = {}, onSignIn: (() -> Unit)? = null) {
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.fillMaxSize(),
@@ -83,6 +91,14 @@ fun PlaylistsContent(playlists: List<PlaylistWithCounts>, onOpen: (Long) -> Unit
             item(span = { GridItemSpan(2) }) {
                 Column {
                     ScreenHeader("Playlists", Modifier.offset(x = (-20).dp), subtitle = if (playlists.isEmpty()) null else "${playlists.size} ${if (playlists.size == 1) "playlist" else "playlists"}")
+                    // a line, not a wall: playlists work signed out, they just stay on this phone
+                    onSignIn?.let {
+                        Text(
+                            "Playlists are on this phone. Sign in to keep them on every device and the web.",
+                            Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Pill(null, "Sign in to sync", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, it, Modifier.padding(top = 8.dp))
+                    }
                     Pill(Icons.Download, "Import a playlist", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, onImport, Modifier.padding(top = 16.dp, bottom = 4.dp))
                     if (notFound > 0) Pill(null, "$notFound not found from the import · search them", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, onReview, Modifier.padding(top = 6.dp, bottom = 4.dp))
                 }

@@ -141,6 +141,7 @@ object Routes {
     const val SETTINGS_HISTORY = "settings/history"
     const val SETTINGS_ABOUT = "settings/about"
     const val SETTINGS_CHANGELOG = "settings/changelog"
+    const val ACCOUNT = "settings/account"
     const val SAVED = "saved"
     const val PLAYLISTS = "playlists"
     const val PLAYLIST = "playlist/{id}"
@@ -164,12 +165,15 @@ private val barTabs = listOf(
 class MainActivity : ComponentActivity() {
     /** Text another app shared with Utako, until the app has read it. */
     private val shared = mutableStateOf<String?>(null)
+    /** A song a link asked for (utako://song/<id>), until it has been found and played. */
+    private val songLink = mutableStateOf<String?>(null)
 
     private fun sharedText(intent: Intent?) = intent?.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         sharedText(intent)?.let { shared.value = it }
+        intent.getStringExtra(EXTRA_SONG_ID)?.let { songLink.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,7 +181,7 @@ class MainActivity : ComponentActivity() {
         setTheme(android.R.style.Theme_DeviceDefault_NoActionBar)
         super.onCreate(savedInstanceState)
         // only on a fresh start: after turning the phone the same message would be read again
-        if (savedInstanceState == null) shared.value = sharedText(intent)
+        if (savedInstanceState == null) { shared.value = sharedText(intent); songLink.value = intent.getStringExtra(EXTRA_SONG_ID) }
         val splash = if (com.utako.app.ui.shouldPlaySplash(savedInstanceState == null, splashPlayed, com.utako.app.ui.components.animationsOff(this))) com.utako.app.ui.SplashStart() else null
         splashPlayed = true
         if (splash != null && Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { view ->
@@ -206,14 +210,15 @@ class MainActivity : ComponentActivity() {
             val font by container.settings.appFont.collectAsStateWithLifecycle()
             val weight by container.settings.fontWeight.collectAsStateWithLifecycle()
             MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight) {
-                AppShell(container, shared.value, splash) { shared.value = null }
+                AppShell(container, shared.value, splash, { shared.value = null }, songLink.value, { songLink.value = null })
             }
         }
     }
 
-    private companion object {
+    companion object {
         /** Once per process: coming back to a living app is not a cold start. */
         var splashPlayed = false
+        const val EXTRA_SONG_ID = "utako.song_id"
     }
 }
 
@@ -221,7 +226,7 @@ class MainActivity : ComponentActivity() {
 private data class MenuTarget(val song: Song, val playlistId: Long? = null, val fromPlayer: Boolean = false, val queueIndex: Int? = null, val forYou: Boolean = false)
 
 @Composable
-fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.ui.SplashStart? = null, onSharedRead: () -> Unit = {}) {
+fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.ui.SplashStart? = null, onSharedRead: () -> Unit = {}, linkedSongId: String? = null, onSongLinkRead: () -> Unit = {}) {
     val nav = rememberNavController()
     val backEntry by nav.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route
@@ -293,6 +298,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
     val glow by c.settings.themeGlow.collectAsStateWithLifecycle()
+    val ambient by c.settings.ambient.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // at most once a day: is a newer Utako out on GitHub?
     LaunchedEffect(Unit) { c.updates.checkDaily() }
@@ -320,6 +326,13 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     }
     LaunchedEffect(Unit) {
         c.events.gone.collect { snackbar.showSnackbar("$it isn't available on YouTube any more.") }
+    }
+    // a link like utako://song/<id> from c21.utako.biz.id: found on YouTube, then played at once
+    LaunchedEffect(linkedSongId) {
+        val id = linkedSongId ?: return@LaunchedEffect
+        val found = com.utako.app.data.source.NewPipeSource().songById(id)
+        if (found == null) snackbar.showSnackbar("That song isn't on YouTube any more.") else c.player.playList(listOf(found), 0, null)
+        onSongLinkRead()
     }
 
     // the first time something plays, ask once for permission to show the lock-screen controls
@@ -456,6 +469,17 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                         composable(Routes.SETTINGS_HISTORY) { com.utako.app.ui.settings.HistorySettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_ABOUT) { com.utako.app.ui.settings.AboutSettings(c.updates, c.errorLog, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_CHANGELOG) { com.utako.app.ui.settings.ChangeLogSettings(c.updates, { nav.popBackStack() }, inset) }
+                        composable(Routes.ACCOUNT) {
+                            com.utako.app.ui.account.AccountScreen(
+                                c.supabase, c.account, c.youtube, c.deviceId, { nav.popBackStack() }, inset,
+                                onImport = { name, songs ->
+                                    plVm.createWith(name, songs) { id, _ ->
+                                        snackbar.showSnackbar("$name is in your playlists")
+                                        nav.navigate(Routes.playlist(id))
+                                    }
+                                },
+                            )
+                        }
                         composable(Routes.EQUALIZER) { com.utako.app.ui.settings.EqualizerScreen(c.settings, c.spectrum, c.autoEq, player.isPlaying, { nav.popBackStack() }, inset) }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
                         composable(Routes.SEARCH) { SearchScreen(home, openMenu, inset, pageActions, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }) }
@@ -483,7 +507,12 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             SavedScreen(savedVm, { goTo(Routes.SEARCH) }, openMenu, inset)
                         }
                         composable(Routes.PLAYLISTS) {
-                            PlaylistsScreen(plVm, importVm, { nav.navigate(Routes.playlist(it)) }, { q -> home.onQueryChanged(q); goTo(Routes.SEARCH) }, inset, onShared = { incoming = it })
+                            val account by c.account.signedIn.collectAsStateWithLifecycle()
+                            PlaylistsScreen(
+                                plVm, importVm, { nav.navigate(Routes.playlist(it)) }, { q -> home.onQueryChanged(q); goTo(Routes.SEARCH) }, inset,
+                                onShared = { incoming = it },
+                                onSignIn = if (account) null else ({ nav.navigate(Routes.ACCOUNT) }),
+                            )
                         }
                         composable(Routes.PLAYLIST, listOf(navArgument("id") { type = NavType.LongType })) { e ->
                             CompositionLocalProvider(com.utako.app.ui.components.LocalInPlaylist provides emptySet()) { PlaylistDetailScreen(plVm, e.arguments!!.getLong("id"), { nav.popBackStack() }, { s, pid -> menu = MenuTarget(s, pid) }, inset, onShare = { name, songs -> sharePlaylist = ShareTarget.of(name, songs) }) }
@@ -515,6 +544,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     onSeek = c.player::seekTo, onShuffle = c.player::cycleShuffle, onRepeat = c.player::cycleRepeat,
                     starred = player.current?.let { s -> radioStars.any { "radio:" + it.uuid == s.id } } == true,
                     onStar = { player.current?.takeIf { it.isRadio }?.let { s -> (radioStars.firstOrNull { "radio:" + it.uuid == s.id } ?: s.toStation()).let(c.radioFavourites::toggle) } },
+                    ambient = ambient,
                     onSave = npVm::onSave, onMore = { player.current?.let { menu = MenuTarget(it, fromPlayer = true, queueIndex = player.currentIndex) } },
                     saved = saved.map { it.id }.toSet(), onPick = c.player::skipTo,
                     lyrics = lyrics, onRetryLyrics = npVm::retryLyrics, mode = npMode, onMode = { npMode = it },

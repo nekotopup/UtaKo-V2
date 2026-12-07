@@ -8,7 +8,7 @@ import androidx.sqlite.execSQL
 
 @Database(
     entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongEntity::class, HistoryEntity::class, PlayCountEntity::class, ListenEntity::class, SongYearEntity::class, SongNoteEntity::class, RelatedEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,7 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** One upgrade as plain SQL. The phone and the desktop each wrap it in the kind of migration their Room needs. */
     class Step(val from: Int, val to: Int, val sql: List<String>)
-
     companion object {
         val ADD_PLAYS = Step(1, 2, listOf("CREATE TABLE IF NOT EXISTS `plays` (`songId` TEXT NOT NULL, `count` INTEGER NOT NULL, `lastPlayedAt` INTEGER NOT NULL, PRIMARY KEY(`songId`))"))
 
@@ -50,7 +49,10 @@ abstract class AppDatabase : RoomDatabase() {
         /** Every upgrade, oldest first. */
         val ADD_NAME_LOOK = Step(8, 9, listOf("nameStyle TEXT", "nameLogo TEXT", "logoTint INTEGER NOT NULL DEFAULT 1", "nameShow TEXT").map { "ALTER TABLE `playlists` ADD COLUMN $it" })
 
-        val STEPS = listOf(ADD_PLAYS, ADD_ADDED_AT, ADD_LISTENS, ADD_SONG_YEARS, ADD_SONG_NOTES, ADD_PLAYLIST_COVER, ADD_RELATED, ADD_NAME_LOOK)
+        /** The playlist's id in the listener's account, once it has been synced there. */
+        val ADD_REMOTE_ID = Step(9, 10, listOf("ALTER TABLE `playlists` ADD COLUMN `remoteId` TEXT"))
+
+        val STEPS = listOf(ADD_PLAYS, ADD_ADDED_AT, ADD_LISTENS, ADD_SONG_YEARS, ADD_SONG_NOTES, ADD_PLAYLIST_COVER, ADD_RELATED, ADD_NAME_LOOK, ADD_REMOTE_ID)
 
         /** The upgrades for a Room that opens the file through a SQLite driver, which is how the desktop app does it. */
         fun driverMigrations(): Array<Migration> = STEPS.map { step ->

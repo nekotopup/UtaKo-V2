@@ -62,6 +62,12 @@ jobs:
         run: ./gradlew :app:lintRelease
 
       - name: Debug APK
+        # The account and the YouTube sign-in are compiled in from the repository secrets. Missing ones are not an
+        # error: the app still builds and plays, those two features are just off in the APK.
+        env:
+          supabaseUrl: ${{ secrets.SUPABASE_URL }}
+          supabaseKey: ${{ secrets.SUPABASE_KEY }}
+          youtubeClientId: ${{ secrets.YOUTUBE_CLIENT_ID }}
         run: ./gradlew :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
@@ -92,6 +98,10 @@ jobs:
 
       - name: Signed release APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          supabaseUrl: ${{ secrets.SUPABASE_URL }}
+          supabaseKey: ${{ secrets.SUPABASE_KEY }}
+          youtubeClientId: ${{ secrets.YOUTUBE_CLIENT_ID }}
         run: ./gradlew :app:assembleRelease -PrequireReleaseSigning=true
 
       - name: Verify release signature

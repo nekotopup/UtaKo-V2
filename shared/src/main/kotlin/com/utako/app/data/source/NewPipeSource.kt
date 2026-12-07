@@ -18,6 +18,13 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /** Looks up songs and audio streams on YouTube through NewPipeExtractor. Needs `NewPipe.init` first. */
 class NewPipeSource : MusicSource {
+    /** A song by its video id alone, for a link like c21.utako.biz.id/<id>; null when YouTube has no such song. */
+    suspend fun songById(id: String): Song? = withContext(Dispatchers.IO) {
+        runCatching {
+            val info = StreamInfo.getInfo(YouTube, "https://www.youtube.com/watch?v=$id")
+            Song(id, info.name, info.uploaderName.orEmpty(), info.duration, info.thumbnails.maxByOrNull { it.height }?.url)
+        }.getOrNull()?.takeIf { it.durationSec in 1..MAX_SECONDS }
+    }
     override suspend fun search(query: String): List<Song> = withContext(Dispatchers.IO) { find(query, SearchType.SONGS).toSongs() }
 
     override suspend fun searchVideos(query: String): List<Song> = withContext(Dispatchers.IO) { find(query, SearchType.VIDEOS).toSongs() }

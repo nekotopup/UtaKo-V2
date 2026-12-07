@@ -275,6 +275,11 @@ class Settings(private val prefs: Prefs) {
     val themeGlow: StateFlow<EffectLevel> = _themeGlow
     fun setThemeGlow(level: EffectLevel) { _themeGlow.value = level; prefs.edit().putString(THEME_GLOW, level.name).apply() }
 
+    private val _ambient = MutableStateFlow(prefs.getBoolean(AMBIENT, true))
+    /** The Now playing lyrics and queue background follows the cover's colours. */
+    val ambient: StateFlow<Boolean> = _ambient
+    fun setAmbient(on: Boolean) { _ambient.value = on; prefs.edit().putBoolean(AMBIENT, on).apply() }
+
     private val _iconStyle = MutableStateFlow(settingChoice(prefs.getString(ICON_STYLE, null), IconStyle.IOS))
     val iconStyle: StateFlow<IconStyle> = _iconStyle
     fun setIconStyle(style: IconStyle) { _iconStyle.value = style; prefs.edit().putString(ICON_STYLE, style.name).apply() }
@@ -483,6 +488,7 @@ class Settings(private val prefs: Prefs) {
         const val GLASS_LENS = "glass_lens"
         const val GLASS_BLUR = "glass_blur"
         const val THEME_GLOW = "theme_glow"
+        const val AMBIENT = "ambient"
         const val ICON_STYLE = "icon_style"
         const val PLAYER_SLIDER_STYLE = "player_slider_style"
         const val LOCK_SCREEN_LYRICS = "lock_screen_lyrics"

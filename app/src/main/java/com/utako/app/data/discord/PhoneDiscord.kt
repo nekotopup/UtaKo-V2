@@ -259,3 +259,35 @@ class DiscordRedirectActivity : Activity() {
         finish()
     }
 }
+
+/**
+ * Takes Google's answer to the YouTube sign-in (com.utako.app:/oauth2redirect?code=…) and closes. The token is
+ * fetched in the background; the account page shows whether it worked.
+ */
+class YouTubeRedirectActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        intent?.data?.takeIf { it.isHierarchical }?.let { data ->
+            val app = application as com.utako.app.MusicApp
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                app.container.youtube.finish(data.toString())
+            }
+        }
+        packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+        finish()
+    }
+}
+
+/** Opens a song Utako was asked to show, through a link: utako://song/<videoId>. */
+class SongLinkActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        intent?.data?.let { data ->
+            val id = data.pathSegments.lastOrNull().orEmpty()
+            if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) startActivity(
+                Intent(this, com.utako.app.MainActivity::class.java).putExtra(com.utako.app.MainActivity.EXTRA_SONG_ID, id),
+            )
+        }
+        finish()
+    }
+}

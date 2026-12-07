@@ -207,7 +207,10 @@ suspend fun sharePictures(context: Context, count: Int, draw: suspend (Int) -> B
     context.startActivity(Intent.createChooser(send, null))
 }
 
-/** Deletes the pictures a past Share left in the cache. */
+/**
+ * Deletes the pictures past Shares left in the cache. Not run at startup: a chat app still reading one would find it
+ * gone. Only an explicit clean-up calls this.
+ */
 fun clearSharedPictures(cacheDir: File) { File(cacheDir, "shares").listFiles()?.forEach { it.delete() } }
 
 /** Hands [text] to Android's share list. */

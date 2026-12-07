@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Utako: playlists and listening on the web">
+<title>Utako: akun dan playlist</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101114; color: #f5f3ef; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { max-width: 900px; margin: auto; padding: 28px 20px 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 1.7rem; margin: 0; }
+main { max-width: 900px; margin: auto; padding: 0 20px 48px; }
+section { margin-top: 28px; padding: 20px; border: 1px solid #34363c; border-radius: 20px; background: #1b1d22; }
+h2 { font-size: 1.05rem; margin: 0 0 12px; }
+label { display: block; margin: 12px 0 4px; color: #aaaeb8; font-size: .9rem; }
+input, select, button, a.button { font: inherit; min-height: 44px; border-radius: 12px; }
+input, select { width: 100%; padding: 0 12px; border: 1px solid #3a3d45; background: #15171b; color: inherit; }
+button, a.button { display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 0; background: #ff8a3d; color: #22150e; font-weight: 700; cursor: pointer; text-decoration: none; }
+button.secondary { background: #33363e; color: #f5f3ef; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.row > a.button, .row > button { flex: 0 0 auto; }
+.playlist { padding: 14px 0; border-top: 1px solid #2c2f36; }
+.playlist:first-of-type { border-top: 0; }
+.playlist h3 { margin: 0 0 4px; font-size: 1rem; }
+.song { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: #d8dae0; text-decoration: none; }
+.song img { width: 40px; height: 40px; border-radius: 8px; background: #282a30; }
+.song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.muted { color: #aaaeb8; font-size: .9rem; }
+#status { min-height: 24px; margin-top: 10px; color: #aaaeb8; }
+.error { color: #ff9b9b; }
+</style>
+<script src="/config.js"></script>
+</head>
+<body>
+<header><h1>Utako</h1><a class="button secondary" href="/">Link lagu</a></header>
+<main>
+  <section id="auth">
+    <h2 id="authTitle">Masuk</h2>
+    <form id="authForm">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="6">
+      <div class="row">
+        <button id="submit" type="submit">Masuk</button>
+        <button id="switch" class="secondary" type="button">Buat akun</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="library" hidden>
+    <div class="row" style="margin-top:0">
+      <button id="sync" class="secondary" type="button">Muat ulang</button>
+      <button id="signOut" class="secondary" type="button">Keluar</button>
+      <a id="openApp" class="button" href="utako://library">Buka di Utako</a>
+    </div>
+    <h2 style="margin-top:20px">Playlist</h2>
+    <div id="playlists"></div>
+    <h2 style="margin-top:28px">Terakhir didengar</h2>
+    <div id="listens" class="muted">Belum ada.</div>
+  </section>
+</main>
+<script type="module" src="/library.js"></script>
+</body>
+</html>

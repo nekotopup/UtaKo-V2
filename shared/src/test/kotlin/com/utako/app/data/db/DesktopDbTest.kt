@@ -52,13 +52,44 @@ class DesktopDbTest {
         db.related().replace("s", listOf(RelatedEntity("s", "y", 1, 2), RelatedEntity("s", "x", 0, 2)))
         assertEquals(listOf("x", "y"), db.related().forSeed("s").map { it.songId })
     }
+    @Test fun aFileAtVersionNineGetsTheAccountId() = runBlocking {
+        val file = java.io.File.createTempFile("music", ".db").also { it.deleteOnExit() }
+        fun open() = Room.databaseBuilder<AppDatabase>(file.path, factory = { AppDatabase_Impl() })
+            .setDriver(BundledSQLiteDriver()).addMigrations(*AppDatabase.driverMigrations()).setQueryCoroutineContext(Dispatchers.IO).build()
+        val id = open().run { playlists().create("Road trip").also { close() } }
+        BundledSQLiteDriver().open(file.path).use { c ->
+            c.prepare("ALTER TABLE playlists DROP COLUMN remoteId").use { it.step() }
+            c.prepare("PRAGMA user_version = 9").use { it.step() }
+        }        open().apply {
+            assertEquals(null, playlists().byId(id)!!.remoteId)
+            playlists().setRemoteId(id, "3f0c2f9e-0000-4000-8000-000000000000")
+            assertEquals("3f0c2f9e-0000-4000-8000-000000000000", playlists().byRemote("3f0c2f9e-0000-4000-8000-000000000000")!!.remoteId)
+            close()
+        }
+        Unit
+    }
+
+    @Test fun theAccountsSongsReplaceTheOnesHere() = runBlocking {
+        db.songs().upsert(Song("a", "A", "X", 1, null).toEntity()); db.songs().upsert(Song("b", "B", "X", 1, null).toEntity())
+        val id = db.playlists().create("Mine")
+        db.playlists().addSong(id, "a")
+        db.playlists().setSongs(id, listOf("b" to 5L, "a" to 6L))
+        assertEquals(listOf("b", "a"), db.playlists().rows(id).map { it.songId })
+    }
+
+    @Test fun aPlaylistBroughtFromTheAccountKeepsItsId() = runBlocking {
+        val first = db.playlists().createFromAccount("remote-1", "From web", 10L)
+        val again = db.playlists().createFromAccount("remote-1", "From web", 10L)
+        assertEquals(first, again)
+        assertEquals("From web", db.playlists().byId(first)!!.name)
+    }
 }
 
 /** An older desktop file is upgraded by the steps, the way the phone's older files are. */
 class DesktopUpgradeTest {
-    /** The playlist name columns came with version 9. */
+    /** The playlist name columns came with version 9, the account id with version 10. */
     private fun dropNameColumns(c: androidx.sqlite.SQLiteConnection) =
-        listOf("nameStyle", "nameLogo", "logoTint", "nameShow").forEach { col -> c.prepare("ALTER TABLE playlists DROP COLUMN $col").use { it.step() } }
+        ("nameStyle nameLogo logoTint nameShow remoteId").split(' ').forEach { col -> c.prepare("ALTER TABLE playlists DROP COLUMN $col").use { it.step() } }
 
     @Test fun aFileAtVersionEightGetsTheNameColumns() = runBlocking {
         val file = java.io.File.createTempFile("music", ".db").also { it.deleteOnExit() }

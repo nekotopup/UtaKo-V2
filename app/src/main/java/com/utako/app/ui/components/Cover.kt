@@ -1,6 +1,7 @@
 package com.utako.app.ui.components
 
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -76,7 +77,7 @@ fun CoverArt(seed: String, thumbnailUrl: String?, localPath: String?, modifier: 
         // grey stays under a cover that is fading in, so nothing flashes empty in between
         val grey = shelf && !instant && thumbnailUrl != null && client != null && !isFileArt(thumbnailUrl) && (img != null || !failed)
         if (grey) LoadingBox(Modifier.matchParentSize().then(if (img == null) Modifier.testTag("cover_grey") else Modifier), RoundedCornerShape(0.dp))
-        if (img != null) Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().fadeIn(grey))
+        if (img != null) Image(img, contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.Center, modifier = Modifier.matchParentSize().fadeIn(grey))
         else if (isFileArt(thumbnailUrl)) NoCover(Modifier.matchParentSize())
         // a station with no logo (or one that won't load) says so, instead of looking like a cover still loading
         else if (com.utako.app.data.source.isRadioId(seed) && (thumbnailUrl == null || failed)) NoLogo(label, Modifier.matchParentSize())
@@ -188,7 +189,17 @@ private fun fetch(client: OkHttpClient, url: String, large: Boolean): android.gr
 private fun decode(bytes: ByteArray, large: Boolean): android.graphics.Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, large) })
+    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, large) }) ?: return null
+    return centerSquare(decoded)
+}
+
+/** Square artwork stays unchanged; wide video frames crop equal strips from left/right, tall frames from top/bottom. */
+internal fun centerSquare(bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
+    if (bitmap.width == bitmap.height) return bitmap
+    val side = minOf(bitmap.width, bitmap.height)
+    val square = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
+    if (square !== bitmap) bitmap.recycle()
+    return square
 }
 
 /**

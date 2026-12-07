@@ -13,8 +13,8 @@ class ShareTextTest {
     @Test fun playlistRoundTrip() {
         val text = ShareText.playlist("Road trip", listOf(a, file, b))
         assertEquals(
-            "Road trip · 3 songs, shared from Utako\n\n1. Paper Lanterns – Mira Vale\nyoutu.be/dQ7xk2LmPa0\n" +
-                "2. beach-mix-final – Unknown artist\n(a file on my phone, no link)\n3. Rock – Live – The Pines\nyoutu.be/Hk2p9QvLm3s",
+            "Road trip · 3 songs, shared from Utako\n\n1. Paper Lanterns – Mira Vale\nc21.utako.biz.id/dQ7xk2LmPa0\n" +
+                "2. beach-mix-final – Unknown artist\n(a file on my phone, no link)\n3. Rock – Live – The Pines\nc21.utako.biz.id/Hk2p9QvLm3s",
             text,
         )
         val got = ShareText.read(text)!!
@@ -22,6 +22,15 @@ class ShareTextTest {
         assertEquals(1, got.phoneFiles)
         assertEquals(listOf("dQ7xk2LmPa0" to "Paper Lanterns", "Hk2p9QvLm3s" to "Rock – Live"), got.songs.map { it.id to it.title })
         assertEquals(listOf("Mira Vale", "The Pines"), got.songs.map { it.artist })
+    }
+
+    @Test fun ourOwnLinksAreReadAndOldYoutubeOnesToo() {
+        val got = ShareText.read("Paper Lanterns – Mira Vale\nhttps://c21.utako.biz.id/dQ7xk2LmPa0")!!
+        assertEquals("Paper Lanterns", got.title)
+        assertEquals(listOf("dQ7xk2LmPa0"), got.songs.map { it.id })
+        // a bare link with no name above it is still skipped
+        assertNull(ShareText.read("https://c21.utako.biz.id/dQ7xk2LmPa0"))
+        assertEquals("https://c21.utako.biz.id/Hk2p9QvLm3s", ShareText.link(b))
     }
 
     @Test fun olderNumberedListsStillRead() {

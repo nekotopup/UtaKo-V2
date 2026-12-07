@@ -25,6 +25,7 @@ class MusicApp : Application(), androidx.work.Configuration.Provider {
         }
         NewPipe.init(OkHttpDownloader(container.client), Localization("en", "US"))
         com.utako.app.data.spotifried.enqueueYearLookup(this)
-        Thread { runCatching { com.utako.app.ui.share.clearSharedPictures(cacheDir) } }.start()
+        // the account loop starts once; signed out it does nothing until the listener signs in
+        container.account
     }
 }

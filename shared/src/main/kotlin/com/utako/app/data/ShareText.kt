@@ -8,14 +8,17 @@ object ShareText {
     private const val NO_LINK = "(a file on my phone, no link)"
     private val header = Regex("^(.+) · \\d+ songs?, shared from Utako$")
     private val idIn = Regex("(?:youtu\\.be/|[?&]v=|/shorts/)([A-Za-z0-9_-]{11})")
+    /** Our own song page: c21.utako.biz.id/<id>. Old messages still hold YouTube links, so both are read. */
+    private val ourLink = Regex("c21\\.utako\\.biz\\.id/([A-Za-z0-9_-]{11})")
 
-    fun link(song: Song) = "https://youtu.be/${song.id}"
+    /** The song's page on the web, which opens it here when Utako is installed. */
+    fun link(song: Song) = "https://c21.utako.biz.id/${song.id}"
 
     fun song(song: Song) = "${line(song)}\n${link(song)}"
 
     fun playlist(name: String, songs: List<Song>) = buildString {
         append("$name · ${songs.size} ${if (songs.size == 1) "song" else "songs"}, shared from Utako\n")
-        // numbered, so a message WhatsApp cuts short shows how far it got; no "https://" to fit more (youtu.be/… stays tappable)
+        // numbered, so a message WhatsApp cuts short shows how far it got; no "https://" to fit more (c21.utako.biz.id/… stays tappable)
         songs.forEachIndexed { i, s -> append("\n${i + 1}. ${line(s)}\n${if (s.isLocal) NO_LINK else link(s).removePrefix("https://")}") }
     }
 
@@ -29,7 +32,7 @@ object ShareText {
 
     /**
      * Reads a message made by [song] or [playlist]: each link with the song name on the line above it.
-     * Links with no name above them (a bare YouTube link) are skipped; null when nothing was found.
+     * Links with no name above them (a bare link) are skipped; null when nothing was found.
      */
     fun read(text: String): Shared? {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -37,9 +40,9 @@ object ShareText {
         val songs = mutableListOf<Song>()
         var files = 0
         lines.forEachIndexed { i, l ->
-            val above = lines.getOrNull(i - 1)?.takeIf { i > 0 && idIn.find(it) == null && it != NO_LINK && header.find(it) == null }
+            val above = lines.getOrNull(i - 1)?.takeIf { i > 0 && idIn.find(it) == null && ourLink.find(it) == null && it != NO_LINK && header.find(it) == null }
             if (l == NO_LINK) { if (above != null) files++; return@forEachIndexed }
-            val id = idIn.find(l)?.groupValues?.get(1) ?: return@forEachIndexed
+            val id = (ourLink.find(l) ?: idIn.find(l))?.groupValues?.get(1) ?: return@forEachIndexed
             if (above == null || songs.any { it.id == id }) return@forEachIndexed
             val named = above.replace(Regex("^\\d+\\.\\s*"), "")
             val cut = named.lastIndexOf(" – ")

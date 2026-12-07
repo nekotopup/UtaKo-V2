@@ -143,6 +143,30 @@ class AppContainer(private val context: Context) {
         }
     }
     val updates = com.utako.app.data.Updates(context.applicationContext, client, prefs, BuildConfig.VERSION_NAME)
+    /** The listener's account: sign-in, playlists, listening log and last position, on Supabase. Signed out = unused. */
+    val supabase by lazy {
+        com.utako.app.data.supabase.Supabase(
+            client, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY,
+            com.utako.app.data.supabase.FileSessionStore(java.io.File(context.noBackupFilesDir, "account.json")),
+            log = { com.utako.app.data.Log.w("account", it) },
+        )
+    }
+    /** A name for this install in the listening log, so two phones' lines never claim the same key. */
+    val deviceId: String get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() }
+    val account by lazy {
+        com.utako.app.data.supabase.AccountSync(
+            supabase, db.playlists(), db.songs(), db.listens(), deviceId,
+            lastQueue = { runCatching { java.io.File(context.filesDir, "last_queue.json").readText() }.getOrNull() },
+        ).also { it.start() }
+    }
+    /** The listener's own YouTube playlists, after the separate Google sign-in; off until a client id is set. */
+    val youtube by lazy {
+        com.utako.app.data.youtube.YouTubeAccount(
+            client, BuildConfig.YOUTUBE_CLIENT_ID, BuildConfig.YOUTUBE_REDIRECT,
+            com.utako.app.data.supabase.FileSessionStore(java.io.File(context.noBackupFilesDir, "youtube.json")),
+            log = { com.utako.app.data.Log.w("youtube", it) },
+        )
+    }
     val localMusic = com.utako.app.data.LocalMusic(context.applicationContext, settings.hideNonMusic)
     val downloads = DownloadRepository(context.filesDir, client, resolver, db.songs(), lowQuality = { settings.saveLow.value })
     private val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)

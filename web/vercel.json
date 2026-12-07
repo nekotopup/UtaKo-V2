@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/library", "destination": "/library.html" },
+    { "source": "/:id([A-Za-z0-9_-]{11})", "destination": "/index.html" }
+  ]
+}

@@ -14,6 +14,19 @@ val keyProps = Properties().apply {
         .map { file(System.getProperty("user.home") + "/keys/$it") }
         .firstOrNull { it.isFile }?.reader()?.use { load(it) }
 }
+// The account and YouTube settings live in local.properties too (it is in .gitignore), so none of them is committed.
+// Missing ones only turn those features off; the app still builds and plays.
+val localProps = Properties().apply {
+    file("$rootDir/local.properties").takeIf { it.isFile }?.reader()?.use { load(it) }
+}
+// Precedence: the machine's local.properties, then a build property (-P, which CI passes from its secrets), then the
+// environment. On CI the local file does not exist, so the secrets win; locally the file wins, so a stale CI value
+// can never override what is on this machine.
+fun setting(name: String): String =
+    (localProps.getProperty(name) ?: providers.gradleProperty(name).orNull ?: providers.environmentVariable(name).orNull ?: "").trim()
+// Google's installed-app redirect is the client id's number, reversed: com.googleusercontent.apps.<number>:/oauth2redirect
+val youtubeClientId = setting("youtubeClientId")
+val youtubeScheme = if (youtubeClientId.isBlank()) "com.utako.app" else "com.googleusercontent.apps.${youtubeClientId.substringBefore("-")}"
 if (providers.gradleProperty("requireReleaseSigning").orNull == "true") {
     require(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !keyProps.getProperty(it).isNullOrBlank() }) {
         "Release signing credentials are required; refusing to use the debug key."
@@ -34,6 +47,12 @@ android {
         buildConfigField("String", "NEWPIPE_VERSION", "\"${libs.versions.newpipe.get()}\"")
         // fanart.tv's key for this app (public on purpose: it only reads public logos); empty = listeners bring their own
         buildConfigField("String", "FANART_PROJECT_KEY", "\"${providers.gradleProperty("fanartProjectKey").getOrElse("")}\"")
+        // the account (Supabase: project URL and publishable key) and the YouTube sign-in (an installed-app OAuth client)
+        buildConfigField("String", "SUPABASE_URL", "\"${setting("supabaseUrl")}\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"${setting("supabaseKey")}\"")
+        buildConfigField("String", "YOUTUBE_CLIENT_ID", "\"$youtubeClientId\"")
+        buildConfigField("String", "YOUTUBE_REDIRECT", "\"$youtubeScheme:/oauth2redirect\"")
+        manifestPlaceholders["youtubeScheme"] = youtubeScheme
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

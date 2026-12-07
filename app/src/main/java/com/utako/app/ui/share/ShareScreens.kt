@@ -107,7 +107,7 @@ fun ShareSongSheet(song: Song, onPicture: () -> Unit, onDismiss: () -> Unit) {
         }
         if (song.isLocal) Option(Icons.Link, "Send a link", "This song is a file on your phone, so there's no link", enabled = false) {}
         else {
-            Option(Icons.Link, "Send a link", "The song's name and its YouTube link. Anyone can open it, with or without Utako.") { sendText(context, ShareText.song(song)); onDismiss() }
+            Option(Icons.Link, "Send a link", "The song's name and its c21.utako.biz.id page. Anyone can open it; with Utako it plays there.") { sendText(context, ShareText.song(song)); onDismiss() }
             Message(ShareText.song(song))
         }
         Option(Icons.Picture, "Make a picture", "Cover, name and one line of the lyrics, for a story or a chat.", Modifier.padding(top = 6.dp)) { onPicture(); onDismiss() }
@@ -122,7 +122,7 @@ fun SharePlaylistSheet(target: ShareTarget, onPicture: () -> Unit, onDismiss: ()
     ShareSheet(onDismiss) {
         Text("Share \"${target.title}\"", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(target.subtitle, Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Option(Icons.List, "Send the song list", "Each song with its YouTube link. A friend with Utako can turn it back into this playlist.") { sendText(context, text); onDismiss() }
+        Option(Icons.List, "Send the song list", "Each song with its c21.utako.biz.id page. A friend with Utako can turn it back into this playlist.") { sendText(context, text); onDismiss() }
         Message(text, maxLines = 8)
         Option(Icons.Picture, "Send a picture", "The covers and the name, for a story. Shows the playlist, doesn't carry the songs.", Modifier.padding(top = 6.dp)) { onPicture(); onDismiss() }
     }
@@ -201,7 +201,12 @@ fun MakePicturePage(target: ShareTarget, lyricsSource: LyricsSource, isPlaying: 
     }
     val card by produceState<Bitmap?>(null, art, story, bg, line, accent) {
         val (covers, tint) = art ?: return@produceState
-        value = withContext(Dispatchers.Default) { drawCard(context, target.title, target.subtitle, line, covers, target.playlist, story, bg, tint, accent) }
+        if (value != null) value = null
+        value = withContext(Dispatchers.Default) {
+            runCatching { drawCard(context, target.title, target.subtitle, line, covers, target.playlist, story, bg, tint, accent) }
+                .onFailure { com.utako.app.data.Log.w("share", "picture: ${it.stackTraceToString().take(1_500)}") }
+                .getOrNull()
+        }
     }
 
     if (picking) {
@@ -250,7 +255,8 @@ fun MakePicturePage(target: ShareTarget, lyricsSource: LyricsSource, isPlaying: 
             }
             Pill(
                 Icons.Share, "Share picture", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary,
-                { card?.let { scope.launch { sharePicture(context, it) } } }, Modifier.fillMaxWidth().padding(top = 14.dp),
+                { card?.let { bmp -> scope.launch { runCatching { sharePicture(context, bmp) }.onFailure { com.utako.app.data.Log.w("share", "send: ${it.message}") } } } },
+                Modifier.fillMaxWidth().padding(top = 14.dp),
             )
         }
     }

@@ -113,6 +113,24 @@
                 <data android:scheme="discord-1574847327527637113"/>
             </intent-filter>
         </activity>
+        <!-- OAuth callback for read-only YouTube playlists; never a webpage with an app secret. -->
+        <activity android:name=".data.discord.YouTubeRedirectActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="${youtubeScheme}" android:host="oauth2redirect"/>
+            </intent-filter>
+        </activity>
+        <!-- c21 song page opens this scheme after the listener taps Open Utako. -->
+        <activity android:name=".data.discord.SongLinkActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="utako" android:host="song"/>
+            </intent-filter>
+        </activity>
         <service
             android:name=".player.PlaybackService"
             android:exported="true"
