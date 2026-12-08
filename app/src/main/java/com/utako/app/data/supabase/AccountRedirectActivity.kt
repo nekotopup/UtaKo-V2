@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Account callback only. YouTube's separate redirect and credentials stay untouched. */
+/** Shared Google account and YouTube consent callback; Supabase exchanges the PKCE code. */
 class AccountRedirectActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

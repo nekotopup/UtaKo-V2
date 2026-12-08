@@ -93,7 +93,7 @@ internal fun ProfileCard(vm: SettingsViewModel, onOpen: (String) -> Unit) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT))))
                 }.onFailure { message = "Couldn't start sign-in. Check account configuration and your browser." }
             }, Modifier.fillMaxWidth())
-            Text("Sign in with your Google account to sync playlists.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Text("Sign in with Google to sync playlists and allow read-only access to your YouTube playlists.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Manage account") }

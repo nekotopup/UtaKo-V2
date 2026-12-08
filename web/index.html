@@ -48,6 +48,11 @@ a.secondary { background: #33363e; color: #f5f3ef; }
   }
   youtube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   app.href = `utako://song/${encodeURIComponent(id)}`;
+  // Try APK first when browser permits custom schemes; keep page usable when it does not.
+  app.addEventListener('click', () => {
+    const fallback = setTimeout(() => { if (!document.hidden) notice.textContent = 'Utako belum terpasang. Putar lagu di browser atau YouTube.'; }, 900);
+    window.addEventListener('pagehide', () => clearTimeout(fallback), { once: true });
+  });
   cover.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
   const cfg = window.UTAKO_SUPABASE;
   const notice = document.querySelector('#notice');

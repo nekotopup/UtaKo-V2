@@ -26,15 +26,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.youtube.YouTubeAccount
-import com.utako.app.ui.Icons
 import com.utako.app.ui.components.Pill
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.supabase.SyncState
 import kotlinx.coroutines.launch
 
 /**
- * Settings → Account: sign in, see what the sync is doing, connect YouTube. Kept apart from the Discord row because
- * the account is Utako's own: playlists, the listening log and the last position, not a status card.
+ * Settings → Account: sync and read YouTube playlists using the shared Google sign-in.
  */
 @Composable
 fun AccountScreen(
@@ -53,8 +51,8 @@ fun AccountScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
     var message by remember { mutableStateOf<String?>(null) }
-    var youtubeConnected by remember { mutableStateOf(youtube.connected) }
-    var playlists by remember { mutableStateOf<List<YouTubeAccount.Playlist>?>(null) }
+    var playlists by remember(signedIn, email) { mutableStateOf<List<YouTubeAccount.Playlist>?>(null) }
+    var loading by remember { mutableStateOf(false) }
 
     fun say(what: String?) { message = what }
 
@@ -95,22 +93,29 @@ fun AccountScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("YouTube", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                if (!youtube.configured) {
-                    Text("Off: no YouTube client id is set for this build. The public playlist import in Playlists still works.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                } else if (!signedIn) {
-                    Text("Sign in to Utako first; then your own YouTube playlists can be brought in.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                } else if (!youtubeConnected) {
-                    Text("Read-only: Utako sees the playlists you made and their songs. It never sees your watch history and never changes anything.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    Pill(Icons.Link, "Connect YouTube", scheme.primary, scheme.onPrimary, {
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(youtube.signInUrl()))) }
-                    }, Modifier.fillMaxWidth())
+                if (!signedIn) {
+                    Text("Sign in with Google from Settings to sync and read your YouTube playlists.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 } else {
-                    if (playlists == null) Pill(null, "Load my YouTube playlists", scheme.primary, scheme.onPrimary, {
+                    Text("Uses your Google sign-in. Read-only: your playlists and songs; nothing is changed.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (loading) CircularProgressIndicator(Modifier.size(24.dp))
+                    else Pill(null, "Load my YouTube playlists", scheme.primary, scheme.onPrimary, {
                         message = null
-                        scope.launch { playlists = youtube.playlists(); if (playlists.isNullOrEmpty()) message = "No playlists in this account." }
+                        loading = true
+                        scope.launch {
+                            try {
+                                playlists = youtube.playlists()
+                                if (playlists.isNullOrEmpty()) message = "No playlists in this account."
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { message = e.message ?: "Couldn't load YouTube playlists. Try again." }
+                            finally { loading = false }
+                        }
                     }, Modifier.fillMaxWidth())
                     playlists?.forEach { p -> YouTubeRow(p, youtube) { name, songs -> message = null; onImport(name, songs) } }
-                    TextButton({ youtube.disconnect(); youtubeConnected = false; playlists = null }) { Text("Disconnect YouTube") }
+                    TextButton({
+                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(supabase.oauthUrl("google", com.utako.app.data.supabase.AccountRedirectActivity.REDIRECT)))) }
+                            .onFailure { say("Couldn't open Google sign-in. Check your browser and try again.") }
+                    }) { Text("Sign in with Google again") }
                 }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.primary) }
             }
@@ -133,9 +138,12 @@ private fun YouTubeRow(p: YouTubeAccount.Playlist, youtube: YouTubeAccount, onIm
         else TextButton({
             busy = true; message = null
             scope.launch {
-                val songs = youtube.songs(p.id)
-                busy = false
-                if (songs.isEmpty()) message = "nothing to import" else onImport(p.name, songs)
+                try {
+                    val songs = youtube.songs(p.id)
+                    if (songs.isEmpty()) message = "nothing to import" else onImport(p.name, songs)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { message = e.message ?: "Couldn't import this playlist. Try again." }
+                finally { busy = false }
             }
         }) { Text("Bring in") }
     }

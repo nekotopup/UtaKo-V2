@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.utako.app",
+      "sha256_cert_fingerprints": ["9A:E5:8F:55:47:2B:F7:6F:31:DF:5F:11:45:0E:5C:16:96:96:A0:FD:B4:9F:4E:E7:E9:BC:DF:C9:22:C2:0D:02"]
+    }
+  }
+]

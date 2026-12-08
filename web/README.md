@@ -12,6 +12,8 @@ No build step, bundler, package install, or server function required.
 
 `vercel.json` routes `/library` to the account page and valid 11-character YouTube IDs (`/<video_id>`) to the song page. Root `/` is the song-link landing page; account page is `/library`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`.
 
+The song page plays through YouTube's visible IFrame player, so browser playback needs no server audio proxy. `Buka Utako` opens the custom APK scheme; Android App Links can open the HTTPS link directly only after the release certificate is published in `/.well-known/assetlinks.json`.
+
 ## Domain
 
 Add `c21.utako.biz.id` under Vercel → Project → Settings → Domains. Set DNS to the target Vercel gives for that domain. Keep the existing apex domain (`utako.biz.id`) on GitHub Pages.

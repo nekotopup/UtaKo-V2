@@ -113,22 +113,13 @@
                 <data android:scheme="discord-1574847327527637113"/>
             </intent-filter>
         </activity>
-        <!-- Google account sign-in through Supabase; separate from YouTube's OAuth callback. -->
+        <!-- Shared Google account and read-only YouTube sign-in through Supabase. -->
         <activity android:name=".data.supabase.AccountRedirectActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="com.utako.app" android:host="account" android:path="/callback"/>
-            </intent-filter>
-        </activity>
-        <!-- OAuth callback for read-only YouTube playlists; never a webpage with an app secret. -->
-        <activity android:name=".data.discord.YouTubeRedirectActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="${youtubeScheme}" android:host="oauth2redirect"/>
             </intent-filter>
         </activity>
         <!-- c21 song page opens this scheme after the listener taps Open Utako. -->
@@ -138,6 +129,13 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="utako" android:host="song"/>
+            </intent-filter>
+            <!-- Shared HTTPS song links can open directly in Utako; browser remains fallback. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="c21.utako.biz.id" android:pathPrefix="/"/>
             </intent-filter>
         </activity>
         <service

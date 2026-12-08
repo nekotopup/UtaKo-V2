@@ -159,13 +159,9 @@ class AppContainer(private val context: Context) {
             lastQueue = { runCatching { java.io.File(context.filesDir, "last_queue.json").readText() }.getOrNull() },
         ).also { it.start() }
     }
-    /** The listener's own YouTube playlists, after the separate Google sign-in; off until a client id is set. */
+    /** YouTube uses Google's provider token from the same account sign-in; never Supabase's access token. */
     val youtube by lazy {
-        com.utako.app.data.youtube.YouTubeAccount(
-            client, BuildConfig.YOUTUBE_CLIENT_ID, BuildConfig.YOUTUBE_REDIRECT,
-            com.utako.app.data.supabase.FileSessionStore(java.io.File(context.noBackupFilesDir, "youtube.json")),
-            log = { com.utako.app.data.Log.w("youtube", it) },
-        )
+        com.utako.app.data.youtube.YouTubeAccount(client) { supabase.providerToken }
     }
     val localMusic = com.utako.app.data.LocalMusic(context.applicationContext, settings.hideNonMusic)
     val downloads = DownloadRepository(context.filesDir, client, resolver, db.songs(), lowQuality = { settings.saveLow.value })

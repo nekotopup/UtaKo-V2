@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://sdk.scdn.co; style-src 'self'; img-src 'self' https://i.scdn.co https://*.scdn.co; connect-src 'self' https://accounts.spotify.com https://*.spotify.com https://*.scdn.co wss://*.spotify.com; frame-src https://*.spotify.com https://*.scdn.co; media-src blob: https://*.scdn.co https://*.spotify.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Utako Spotify Player</title>
+  <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="player.css">
+  <script type="module" src="player.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Lewati navigasi</a>
+  <header>
+    <a class="brand" href="../"><img src="../img/logo.svg" alt="" width="30" height="30"> Utako <span>web player</span></a>
+    <span class="tag">Audio dari Spotify</span>
+  </header>
+  <main id="content">
+    <div class="intro">
+      <p class="eyebrow">BROWSER ANDROID &amp; DESKTOP</p>
+      <h1>Lagu sama.<br>Sumber aslinya.</h1>
+      <p>Putar konten Spotify langsung di browser ini. Tanpa mencocokkan ulang ke YouTube. Terpisah dari player native Utako.</p>
+    </div>
+    <section class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">1. Hubungkan akun</h2>
+      <p>Perlu <strong>Spotify Premium</strong>, aplikasi di <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify Developer Dashboard</a>, dan akun yang masuk allowlist aplikasi. Login hanya dilakukan di situs Spotify.</p>
+      <p>Daftarkan URL callback ini persis di Dashboard:</p>
+      <code id="callback">Memeriksa alamat…</code>
+      <form id="login-form">
+        <label for="client-id">Client ID publik <small>Jangan masukkan Client Secret atau kata sandi.</small></label>
+        <div class="input-row">
+          <input id="client-id" name="client-id" pattern="[a-fA-F0-9]{32}" maxlength="32" autocomplete="off" spellcheck="false" required placeholder="32 karakter dari Dashboard">
+          <button id="login" type="submit">Login lewat Spotify</button>
+          <button id="logout" type="button" class="secondary" hidden>Keluar</button>
+        </div>
+      </form>
+      <p id="connection" role="status">Belum terhubung.</p>
+      <button id="reconnect" type="button" class="secondary" hidden>Sambungkan ulang player</button>
+    </section>
+
+    <section class="panel" aria-labelledby="import-title">
+      <h2 id="import-title">2. Buka lagu, album, atau playlist</h2>
+      <form id="import-form">
+        <label for="spotify-link">Link atau URI Spotify</label>
+        <div class="input-row">
+          <input id="spotify-link" name="spotify-link" type="text" autocomplete="off" spellcheck="false" required placeholder="https://open.spotify.com/playlist/…">
+          <button id="import" type="submit" disabled>Buka daftar</button>
+        </div>
+      </form>
+      <p class="muted">Development Mode Spotify hanya memberi isi playlist milik sendiri atau kolaborasi. Urutan dan lagu berulang dipertahankan. Daftar tidak disimpan ke aplikasi native.</p>
+      <p id="message" role="status" aria-live="polite"></p>
+      <div id="collection" hidden>
+        <div class="collection-head"><h3 id="collection-title"></h3><a id="collection-link" target="_blank" rel="noopener noreferrer">Buka di Spotify</a></div>
+        <p id="count" class="muted"></p>
+        <ol id="tracks" class="tracks"></ol>
+      </div>
+    </section>
+
+    <section class="panel player" aria-labelledby="now-title">
+      <div class="now">
+        <img id="cover" width="80" height="80" alt="" hidden>
+        <div><p class="eyebrow">SEDANG DIPUTAR · SPOTIFY</p><h2 id="now-title">Belum ada lagu</h2><p id="now-artist" class="muted">Pilih lagu setelah player siap.</p><a id="now-link" target="_blank" rel="noopener noreferrer" hidden>Buka di Spotify</a></div>
+      </div>
+      <div class="controls">
+        <button id="previous" type="button" class="secondary" disabled>Sebelumnya</button>
+        <button id="toggle" type="button" disabled>Putar</button>
+        <button id="next" type="button" class="secondary" disabled>Berikutnya</button>
+      </div>
+      <label for="seek">Posisi <output id="time" for="seek">0:00 / 0:00</output></label>
+      <input id="seek" type="range" min="0" max="1" value="0" step="1000" disabled>
+      <label for="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" disabled>
+    </section>
+    <aside class="limits">
+      <h2>Batas player web</h2>
+      <p>Browser harus mendukung DRM/Encrypted Media. Izin autoplay mungkin memerlukan ketukan tombol Putar. Pemutaran saat layar mati tergantung browser dan OS.</p>
+      <p>Tidak ada unduhan, offline, EQ, crossfade native, atau fallback sumber lain. Ketersediaan dan rekaman mengikuti katalog/wilayah Spotify; kualitas lossless atau audio identik per byte tidak dijanjikan.</p>
+      <p>Client ID dan refresh token hanya disimpan selama sesi tab. Keluar menghapus sesi lokal, bukan mencabut izin akun. Izin dapat dicabut di <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">pengaturan aplikasi Spotify</a>.</p>
+    </aside>
+  </main>
+  <footer>Tidak berafiliasi dengan Spotify. Musik dan metadata disediakan Spotify; hak cipta milik pemegangnya. <a href="https://www.spotify.com" target="_blank" rel="noopener noreferrer">Spotify</a></footer>
+  <noscript>Aktifkan JavaScript untuk login dan pemutaran Spotify.</noscript>
+</body>
+</html>

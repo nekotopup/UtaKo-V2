@@ -97,7 +97,7 @@ class Supabase(
     }
 
     /** Supabase owns Google's OAuth state. Our state travels in redirect_to, bound to this device's PKCE verifier. */
-    @Synchronized fun oauthUrl(provider: String, redirect: String, scopes: String? = null): String {
+    @Synchronized fun oauthUrl(provider: String, redirect: String, scopes: String? = "openid email profile ${com.utako.app.data.youtube.YouTubeAccount.SCOPE}"): String {
         check(configured) { "Account sign-in isn't configured for this build" }
         require(provider == "google") { "Only Google sign-in is supported" }
         val target = URI(redirect)
@@ -116,6 +116,7 @@ class Supabase(
             append("$url/auth/v1/authorize?provider=google&redirect_to=").append(enc("$redirect?state=$state"))
             append("&code_challenge=").append(enc(challenge)).append("&code_challenge_method=s256")
             if (!scopes.isNullOrBlank()) append("&scopes=").append(enc(scopes))
+            if (scopes?.split(' ')?.contains(com.utako.app.data.youtube.YouTubeAccount.SCOPE) == true) append("&prompt=consent")
         }
     }
 
@@ -261,19 +262,4 @@ class Supabase(
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
-}
-
-/** The `k=v&k=v` after the `#` (or `?`) of an OAuth redirect, read without android.net.Uri so the desktop can use it too. */
-internal object UriQuery {
-    fun of(answer: String): Map<String, String> {
-        val body = when {
-            '#' in answer -> answer.substringAfter('#')
-            '?' in answer -> answer.substringAfter('?')
-            else -> answer
-        }
-        return body.split('&').mapNotNull { p ->
-            val i = p.indexOf('=')
-            if (i <= 0) null else URLDecoder.decode(p.substring(0, i), "UTF-8") to URLDecoder.decode(p.substring(i + 1), "UTF-8")
-        }.toMap()
-    }
 }
