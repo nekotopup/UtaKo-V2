@@ -1,6 +1,7 @@
 package com.utako.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,11 @@ fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
 fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val liquid = LocalLiquidGlass.current &&
         (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)
-    val frame = modifier.height(48.dp).clip(CircleShape).clickable(onClick = onClick)
+    val paper = com.utako.app.ui.theme.LocalPaperStyle.current
+    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else CircleShape
+    val frame = modifier.height(48.dp).clip(shape)
+        .then(if (paper) Modifier.border(1.dp, ink, shape) else Modifier)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
     val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
         Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 20.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,

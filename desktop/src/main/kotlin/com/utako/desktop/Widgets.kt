@@ -67,9 +67,9 @@ fun Pill(text: String, icon: ImageVector? = null, primary: Boolean = false, acce
     val fill = when { accent -> Palette.accent; primary -> Palette.ink; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
     val ink = when { accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
     Row(
-        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
-            .then(if (primary || accent) Modifier.background(fill).liquidSheen(RoundedCornerShape(22.dp))
-                else Modifier.liquidSurface(fill, RoundedCornerShape(22.dp), Palette.ink.copy(alpha = 0.2f)))
+        Modifier.height(44.dp).clip(uiShape(22.dp))
+            .then(if (primary || accent) Modifier.background(fill).liquidSheen(uiShape(22.dp))
+                else Modifier.liquidSurface(fill, uiShape(22.dp), Palette.ink.copy(alpha = 0.2f)))
             .clickable(onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -107,7 +107,7 @@ fun Modifier.edgeLine() = drawBehind { drawLine(Palette.ink.copy(alpha = 0.1f), 
 @Composable
 fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).liquidSurface(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high, RoundedCornerShape(17.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.height(34.dp).clip(uiShape(17.dp)).liquidSurface(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high, uiShape(17.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Palette.accent else Palette.ink2) }
 }

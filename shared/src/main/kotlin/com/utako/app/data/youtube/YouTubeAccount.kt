@@ -27,6 +27,22 @@ class YouTubeAccount(
         }
     }
 
+    data class Profile(val id: String, val name: String, val avatarUrl: String?)
+
+    /** Channel identity returned for this OAuth account, not Google's profile picture. */
+    suspend fun profile(): Profile? {
+        val channel = api("channels?part=snippet&mine=true&maxResults=1")
+            .optJSONArray("items")?.optJSONObject(0) ?: return null
+        val snippet = channel.optJSONObject("snippet") ?: return null
+        val thumbnails = snippet.optJSONObject("thumbnails")
+        val avatar = listOf("high", "medium", "default").firstNotNullOfOrNull { size ->
+            thumbnails?.optJSONObject(size)?.optString("url")?.takeIf { value ->
+                runCatching { java.net.URI(value).let { it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null } }.getOrDefault(false)
+            }
+        }
+        return Profile(channel.getString("id"), snippet.optString("title"), avatar)
+    }
+
     data class Playlist(val id: String, val name: String, val songs: Int, val cover: String?)
 
     /** The account's own playlists, in the order YouTube returns them. */

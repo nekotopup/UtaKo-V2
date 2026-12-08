@@ -258,6 +258,11 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putString(ACCENT, choice).putInt(ACCENT_COLOR, color).apply()
     }
 
+    private val _paperStyle = MutableStateFlow(prefs.getBoolean(PAPER_STYLE, false))
+    /** Paper preset overrides appearance without replacing the saved choices. */
+    val paperStyle: StateFlow<Boolean> = _paperStyle
+    fun setPaperStyle(on: Boolean) { _paperStyle.value = on; prefs.edit().putBoolean(PAPER_STYLE, on).apply() }
+
     private val _liquidGlass = MutableStateFlow(prefs.getBoolean(LIQUID_GLASS, false))
     /** Optional glass materials; independent of light/dark mode and accent. */
     val liquidGlass: StateFlow<Boolean> = _liquidGlass
@@ -484,6 +489,7 @@ class Settings(private val prefs: Prefs) {
         )
         val SET_PREFIX = mapOf(HEADPHONES to "set_headphones_", SPEAKER to "set_speaker_")
         const val ACCENT = "accent"
+        const val PAPER_STYLE = "paper_style"
         const val LIQUID_GLASS = "liquid_glass"
         const val GLASS_LENS = "glass_lens"
         const val GLASS_BLUR = "glass_blur"

@@ -65,15 +65,16 @@ class LiquidGlassUiTest {
         }
     }
 
-    @Test fun iconStyleChoicesPersist() {
+    @Test fun appIconPickerReplacesIconStyleAndPaperSwitchPersists() {
         val prefs = MemoryPrefs()
         val settings = Settings(prefs)
         compose.setContent {
             MusicTheme(mode = ThemeMode.DARK) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNodeWithText("iOS").performScrollTo().performClick()
-        compose.onNodeWithText("Bulat").performClick()
-        compose.runOnIdle { assertEquals(com.utako.app.data.IconStyle.ROUND, Settings(prefs).iconStyle.value) }
+        compose.onNodeWithContentDescription("Paper style").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, Settings(prefs).paperStyle.value) }
+        compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Icon style").assertDoesNotExist()
     }
 
     @Test

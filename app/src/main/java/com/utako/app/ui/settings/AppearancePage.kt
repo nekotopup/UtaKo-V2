@@ -1,6 +1,7 @@
 package com.utako.app.ui.settings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +33,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.AppFont
 import com.utako.app.data.EffectLevel
-import com.utako.app.data.IconStyle
+import androidx.compose.ui.res.painterResource
 import com.utako.app.data.PlayerSliderStyle
 import com.utako.app.data.Settings
 import com.utako.app.data.ThemeMode
@@ -64,7 +64,6 @@ import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.AccentChoice
 import com.utako.app.ui.theme.GlassSurface
-import com.utako.app.ui.theme.LocalIconStyle
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.accentFor
 import com.utako.app.ui.theme.appTypography
@@ -94,10 +93,12 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val blur by settings.glassBlur.collectAsStateWithLifecycle()
     val glow by settings.themeGlow.collectAsStateWithLifecycle()
     val ambient by settings.ambient.collectAsStateWithLifecycle()
-    val icons by settings.iconStyle.collectAsStateWithLifecycle()
     val font by settings.appFont.collectAsStateWithLifecycle()
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
     val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
+    val paper by settings.paperStyle.collectAsStateWithLifecycle()
+    var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
+    var launcherError by remember { mutableStateOf(false) }
     var pickAccent by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -107,6 +108,11 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { ThemePreview() }
+            item {
+                AppearanceCard("Style") {
+                    AppearanceSwitch("Paper style", "Cream paper, dark ink, green accents and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
+                }
+            }
             item {
                 AppearanceCard("Colours") {
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
@@ -160,15 +166,13 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                         settings.setGlassBlur(EffectLevel.entries[it])
                     }
                     Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    AppearanceDropdown("Icon style", IconStyle.entries.map { it.label }, icons.ordinal, preview = { i ->
-                        CompositionLocalProvider(LocalIconStyle provides IconStyle.entries[i]) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Home, null, Modifier.size(19.dp), tint = scheme.onSurface)
-                                Icon(Icons.Search, null, Modifier.size(19.dp), tint = scheme.onSurface)
-                                Icon(Icons.Play, null, Modifier.size(19.dp), tint = scheme.onSurface)
-                            }
-                        }
-                    }) { settings.setIconStyle(IconStyle.entries[it]) }
+                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
+                        Image(painterResource(LauncherIcon.entries[i].preview), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
+                    }) { i ->
+                        launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
+                        launcher = currentLauncherIcon(context)
+                    }
+                    Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
             item {
@@ -231,7 +235,10 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
 private fun AppearanceCard(title: String, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(CardShape).background(scheme.surface).padding(16.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else CardShape)
+            .background(scheme.surface)
+            .then(if (com.utako.app.ui.theme.LocalPaperStyle.current) Modifier.border(1.dp, scheme.outline) else Modifier)
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)

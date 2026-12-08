@@ -38,6 +38,7 @@ enum class AccentChoice(val label: String, val dark: Color, val light: Color) {
  * Dark is the phone's dark theme; light is its light theme.
  */
 object Palette {
+    var paperStyle by mutableStateOf(false)
     var dark by mutableStateOf(true)
     var liquidGlass by mutableStateOf(false)
     var appFont by mutableStateOf(AppFont.DEFAULT)
@@ -48,15 +49,15 @@ object Palette {
     /** The colour the window glows with: the playing cover's, or the accent when there is none. Set by the window. */
     var glow by mutableStateOf<Color?>(null)
 
-    val bg get() = if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
-    val surface get() = if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
-    val high get() = if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
-    val line get() = if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
-    val ink get() = if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
-    val ink2 get() = if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
-    val accent get() = custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark) it.first else it.second } ?: if (dark) accentChoice.dark else accentChoice.light
-    val onAccent get() = if (dark) Color(0xFF2A1205) else Color.White
-    val danger get() = if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
+    val bg get() = if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
+    val surface get() = if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
+    val high get() = if (paperStyle) Color(0xFFE6E2D6) else if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
+    val line get() = if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
+    val ink get() = if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
+    val ink2 get() = if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
+    val accent get() = if (paperStyle) Color(0xFF216248) else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark) it.first else it.second } ?: if (dark) accentChoice.dark else accentChoice.light
+    val onAccent get() = if (paperStyle) bg else if (dark) Color(0xFF2A1205) else Color.White
+    val danger get() = if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
 }
 
 /**
@@ -73,10 +74,10 @@ private val DefaultManrope = FontFamily(Font(resource = "font/manrope-700.ttf", 
 private val DefaultHeading = FontFamily(Font(resource = "font/manrope-800.ttf"))
 
 // Resolve existing explicit font aliases as well as Material typography, without replacing Compose's sealed resolver.
-private val bodyFont = derivedStateOf { appearanceFamily(DefaultAlbert) }
-private val displayFont = derivedStateOf { appearanceFamily(DefaultDisplay) }
-private val titleFont = derivedStateOf { appearanceFamily(DefaultManrope) }
-private val headingFont = derivedStateOf { appearanceFamily(DefaultHeading) }
+private val bodyFont = derivedStateOf { if (Palette.paperStyle) FontFamily.Monospace else appearanceFamily(DefaultAlbert) }
+private val displayFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultDisplay) }
+private val titleFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultManrope) }
+private val headingFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultHeading) }
 val Albert get() = bodyFont.value
 val Display get() = displayFont.value
 val Manrope get() = titleFont.value
@@ -130,6 +131,19 @@ private fun Typography.with(f: FontFamily) = copy(
     labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
 )
 
+internal fun uiShape(radius: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.RoundedCornerShape(if (Palette.paperStyle) androidx.compose.ui.unit.Dp(0f) else radius)
+
+internal fun desktopTypography(): Typography {
+    val base = Typography().with(Albert)
+    if (!Palette.paperStyle) return base
+    fun androidx.compose.ui.text.TextStyle.title() = copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
+    return base.copy(
+        displayLarge = base.displayLarge.title(), displayMedium = base.displayMedium.title(), displaySmall = base.displaySmall.title(),
+        headlineLarge = base.headlineLarge.title(), headlineMedium = base.headlineMedium.title(), headlineSmall = base.headlineSmall.title(),
+        titleLarge = base.titleLarge.title(), titleMedium = base.titleMedium.title(), titleSmall = base.titleSmall.title(),
+    )
+}
+
 @Composable
 fun UtakoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -138,7 +152,8 @@ fun UtakoTheme(content: @Composable () -> Unit) {
             outline = Palette.line, outlineVariant = Palette.line, onBackground = Palette.ink, onSurface = Palette.ink,
             onSurfaceVariant = Palette.ink2, primary = Palette.accent, onPrimary = Palette.onAccent,
         ),
-        typography = Typography().with(Albert),
+        typography = desktopTypography(),
+        shapes = if (Palette.paperStyle) androidx.compose.foundation.shape.RoundedCornerShape(0).let { androidx.compose.material3.Shapes(it, it, it, it, it) } else androidx.compose.material3.Shapes(),
     ) { CompositionLocalProvider(LocalContentColor provides Palette.ink, content = content) }
 }
 

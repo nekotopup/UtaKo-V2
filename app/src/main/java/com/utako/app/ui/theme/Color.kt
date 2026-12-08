@@ -48,6 +48,33 @@ val lightColors = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
+/** Opaque paper surfaces and high-contrast ink; independent of the saved accent. */
+internal val Paper = Color(0xFFF4F1E7)
+internal val PaperInk = Color(0xFF171812)
+internal val PaperGreen = Color(0xFF216248)
+internal val PaperAccent = Accent(Color(0xFF9CD5B3), PaperGreen)
+internal val PaperColors = lightColorScheme(
+    primary = PaperGreen, onPrimary = Paper,
+    primaryContainer = Color(0xFFD8E8D8), onPrimaryContainer = PaperInk,
+    secondary = PaperGreen, onSecondary = Paper,
+    secondaryContainer = Color(0xFFE1E6D8), onSecondaryContainer = PaperInk,
+    tertiary = Color(0xFF70512D), onTertiary = Paper,
+    tertiaryContainer = Color(0xFFF0DFC3), onTertiaryContainer = PaperInk,
+    background = Paper, onBackground = PaperInk,
+    surface = Paper, onSurface = PaperInk,
+    surfaceVariant = Color(0xFFE8E4D8), onSurfaceVariant = Color(0xFF4B4E40),
+    surfaceTint = Color.Transparent,
+    surfaceDim = Color(0xFFDDD9CD), surfaceBright = Paper,
+    surfaceContainerLowest = Color(0xFFFCFAF3), surfaceContainerLow = Color(0xFFF0EDE2),
+    surfaceContainer = Color(0xFFECE8DC), surfaceContainerHigh = Color(0xFFE6E2D6),
+    surfaceContainerHighest = Color(0xFFDFDBCE),
+    outline = Color(0xFF737565), outlineVariant = Color(0xFF737565),
+    inverseSurface = PaperInk, inverseOnSurface = Paper, inversePrimary = PaperAccent.dark,
+    error = Color(0xFF9C3027), onError = Paper,
+    errorContainer = Color(0xFFF8DDD5), onErrorContainer = Color(0xFF5D1710),
+    scrim = PaperInk,
+)
+
 /** The colour schemes with [a] as the accent; [black] swaps the dark greys for true black, cards a step above it. */
 fun darkColors(a: Accent, black: Boolean = false) = darkColors.copy(primary = a.dark, onPrimary = onAccent(a.dark)).let {
     if (!black) it else it.copy(

@@ -54,6 +54,17 @@ internal fun ProfileCard(vm: SettingsViewModel, onOpen: (String) -> Unit) {
     val authMessage by c.supabase.authMessage.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
     var message by remember { mutableStateOf<String?>(null) }
+    var channel by remember(profile) { mutableStateOf<com.utako.app.data.youtube.YouTubeAccount.Profile?>(null) }
+    var channelError by remember(profile) { mutableStateOf<String?>(null) }
+    LaunchedEffect(profile, c.supabase.providerToken) {
+        channel = null
+        channelError = null
+        if (profile != null) {
+            try { channel = c.youtube.profile() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { channelError = "Couldn't load your YouTube profile. Check YouTube access in Manage account." }
+        }
+    }
     val scheme = MaterialTheme.colorScheme
     val tier = streakMilestoneIndex(streak.count)
     val dark = isDark()
@@ -69,20 +80,22 @@ internal fun ProfileCard(vm: SettingsViewModel, onOpen: (String) -> Unit) {
         // Refresh on opening and across midnight even when listening history hasn't emitted.
         while (isActive) { vm.refreshStreak(); delay(30_000) }
     }
+    val frame = if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, RoundedCornerShape(24.dp)).padding(20.dp),
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(frame)
+            .background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, frame).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val p = profile
             Box(Modifier.size(72.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)
-                .semantics { contentDescription = if (p == null) "Empty profile" else "Google profile photo" }, Alignment.Center) {
-                if (p?.avatarUrl != null) Cover(p.email, p.avatarUrl, null, 72.dp, shape = CircleShape)
+                .semantics { contentDescription = if (channel?.avatarUrl == null) "Empty profile" else "YouTube channel profile photo" }, Alignment.Center) {
+                val youtubeProfile = channel
+                if (youtubeProfile?.avatarUrl != null) Cover(youtubeProfile.id, youtubeProfile.avatarUrl, null, 72.dp, shape = CircleShape)
                 else Icon(Icons.Profile, null, Modifier.size(36.dp), tint = scheme.onSurfaceVariant)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(p?.name ?: if (p != null) "Google account" else "Your profile", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
+                Text(channel?.name?.takeIf { it.isNotBlank() } ?: if (p != null) "YouTube account" else "Your profile", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
                 Text(p?.email ?: "Not signed in", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
@@ -103,7 +116,7 @@ internal fun ProfileCard(vm: SettingsViewModel, onOpen: (String) -> Unit) {
                 }) { Text("Sign out") }
             }
         }
-        (message ?: authMessage)?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
+        (message ?: authMessage ?: channelError)?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = .15f)), Alignment.Center) {
                 Icon(Icons.Flame, null, Modifier.size(32.dp), tint = color)

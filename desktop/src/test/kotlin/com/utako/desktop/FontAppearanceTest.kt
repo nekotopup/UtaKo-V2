@@ -6,6 +6,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FontAppearanceTest {
+    @Test fun paperStyleOverridesPaletteAndFontsWithoutReplacingSavedChoices() {
+        val before = Palette.paperStyle
+        try {
+            val oldColor = Palette.bg
+            val oldFont = Albert
+            Palette.paperStyle = true
+            assertEquals(androidx.compose.ui.graphics.Color(0xFFF4F1E7), Palette.bg)
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF171812), Palette.ink)
+            assertEquals(androidx.compose.ui.graphics.Color(0xFF216248), Palette.accent)
+            assertEquals(androidx.compose.ui.text.font.FontFamily.Monospace, Albert)
+            assertEquals(androidx.compose.ui.text.font.FontFamily.SansSerif, Heading)
+            assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, desktopTypography().titleLarge.fontWeight)
+            assertEquals(0f, uiShape(androidx.compose.ui.unit.Dp(12f)).topStart.toPx(
+                androidx.compose.ui.geometry.Size(100f, 100f), androidx.compose.ui.unit.Density(1f)))
+            Palette.paperStyle = false
+            assertEquals(oldColor, Palette.bg)
+            assertEquals(oldFont, Albert)
+        } finally { Palette.paperStyle = before }
+    }
+
     private var previousFont = AppFont.DEFAULT
     private var previousWeight = 0
 

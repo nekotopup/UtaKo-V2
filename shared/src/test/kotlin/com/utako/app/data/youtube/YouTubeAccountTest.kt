@@ -13,6 +13,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class YouTubeAccountTest {
+    @Test fun profileUsesChannelThumbnailAndRejectsUnsafeImageUrls() = runBlocking {
+        for (url in listOf("https://images.example/channel.jpg", "http://images.example/channel.jpg", "file:///private/photo", "https://user:pass@images.example/photo")) {
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                assertEquals("/youtube/v3/channels", chain.request().url.encodedPath)
+                assertEquals("true", chain.request().url.queryParameter("mine"))
+                assertEquals("Bearer google-token", chain.request().header("Authorization"))
+                val body = org.json.JSONObject().put("items", org.json.JSONArray().put(org.json.JSONObject()
+                    .put("id", "UC-channel").put("snippet", org.json.JSONObject().put("title", "Channel name")
+                        .put("thumbnails", org.json.JSONObject().put("high", org.json.JSONObject().put("url", url))))))
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(body.toString().toResponseBody()).build()
+            }.build()
+            val profile = YouTubeAccount(client) { "google-token" }.profile()!!
+            assertEquals("UC-channel", profile.id)
+            assertEquals("Channel name", profile.name)
+            assertEquals(if (url == "https://images.example/channel.jpg") url else null, profile.avatarUrl)
+        }
+    }
+
+    @Test fun accountWithoutChannelHasNoInventedProfile() = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"items":[]}""".toResponseBody()).build()
+        }.build()
+        assertNull(YouTubeAccount(client) { "google-token" }.profile())
+    }
+
     @Test fun singleSignInUsesGoogleTokenAcrossRestartAndSupabaseRefreshButNotSignOut() = runBlocking {
         var youtubeRequests = 0
         val client = OkHttpClient.Builder().addInterceptor { chain ->

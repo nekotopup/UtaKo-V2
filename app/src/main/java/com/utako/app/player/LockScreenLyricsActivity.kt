@@ -262,13 +262,17 @@ private fun LockClock(date: Boolean, modifier: Modifier) {
             gravity = android.view.Gravity.CENTER
             setTextColor(android.graphics.Color.WHITE)
             includeFontPadding = false
-            // Albert Sans matches the reference lock screen clock. The weight axis applies on API 28+.
+            // Keep the date in Albert Sans; use the supplied P9 font only for the clock.
             val albert = ResourcesCompat.getFont(context, R.font.albertsans)
             val bold = android.graphics.Typeface.BOLD
-            typeface = if (albert == null) android.graphics.Typeface.create("sans-serif", bold)
-                else if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(albert, if (date) 500 else 700, false)
-                else android.graphics.Typeface.create(albert, if (date) android.graphics.Typeface.NORMAL else bold)
+            typeface = if (!date) ResourcesCompat.getFont(context, R.font.p9) ?: android.graphics.Typeface.create("sans-serif", bold)
+                else if (albert == null) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                else if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(albert, 500, false)
+                else android.graphics.Typeface.create(albert, android.graphics.Typeface.NORMAL)
             textSize = if (date) 18f else 88f
+            if (!date) androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 24, 88, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+            )
             if (date) {
                 val pattern = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEE d MMMM")
                 format12Hour = pattern

@@ -2,6 +2,8 @@ package com.utako.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +19,7 @@ import com.utako.app.data.EffectLevel
 import com.utako.app.data.IconStyle
 import com.utako.app.data.ThemeMode
 
+val LocalPaperStyle = staticCompositionLocalOf { false }
 val LocalLiquidGlass = staticCompositionLocalOf { false }
 internal val LocalGlassLens = staticCompositionLocalOf { true }
 internal val LocalGlassBlur = staticCompositionLocalOf { EffectLevel.SOFT }
@@ -29,14 +32,17 @@ val LocalAccent = staticCompositionLocalOf { AccentChoice.EMBER.accent!! }
 @Composable
 fun isDark(): Boolean = LocalDark.current
 
+internal val PaperShapes = RoundedCornerShape(0).let { Shapes(it, it, it, it, it) }
+
 @Composable
 fun MusicTheme(
     mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false,
     liquidGlass: Boolean = false, glassLens: Boolean = true, glassBlur: EffectLevel = EffectLevel.SOFT,
     iconStyle: IconStyle = IconStyle.IOS, font: AppFont = AppFont.DEFAULT, fontWeight: Int = 0,
+    paperStyle: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+    val dark = !paperStyle && when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
     // the status and gesture bar icons follow the app's theme, not the phone's, when Settings forces one
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
@@ -44,12 +50,17 @@ fun MusicTheme(
             WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
     }
-    val typography = remember(font, fontWeight) { appTypography(font, fontWeight) }
+    val typography = remember(font, fontWeight, paperStyle) { if (paperStyle) PaperTypography else appTypography(font, fontWeight) }
     CompositionLocalProvider(
-        LocalDark provides dark, LocalAccent provides accent, LocalLiquidGlass provides liquidGlass,
-        LocalGlassLens provides glassLens, LocalGlassBlur provides glassBlur, LocalIconStyle provides iconStyle,
+        LocalDark provides dark, LocalPaperStyle provides paperStyle, LocalAccent provides if (paperStyle) PaperAccent else accent,
+        LocalLiquidGlass provides (liquidGlass && !paperStyle),
+        LocalGlassLens provides (glassLens && !paperStyle),
+        LocalGlassBlur provides if (paperStyle) EffectLevel.OFF else glassBlur, LocalIconStyle provides iconStyle,
     ) {
-        MaterialTheme(colorScheme = if (dark) darkColors(accent, black) else lightColors(accent), typography = typography, content = content)
+        MaterialTheme(
+            colorScheme = if (paperStyle) PaperColors else if (dark) darkColors(accent, black) else lightColors(accent),
+            typography = typography, shapes = if (paperStyle) PaperShapes else MaterialTheme.shapes, content = content,
+        )
     }
 }
 

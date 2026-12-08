@@ -32,6 +32,18 @@ val MusicTypography = Typography(
     labelLarge = text(15, 20, FontWeight.SemiBold), labelMedium = text(12, 16, FontWeight.Medium), labelSmall = text(11, 16, FontWeight.Medium),
 )
 
+internal val PaperTypography = MusicTypography.let { base ->
+    fun TextStyle.title() = copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
+    fun TextStyle.mono() = copy(fontFamily = FontFamily.Monospace)
+    base.copy(
+        displayLarge = base.displayLarge.title(), displayMedium = base.displayMedium.title(), displaySmall = base.displaySmall.title(),
+        headlineLarge = base.headlineLarge.title(), headlineMedium = base.headlineMedium.title(), headlineSmall = base.headlineSmall.title(),
+        titleLarge = base.titleLarge.title(), titleMedium = base.titleMedium.title(), titleSmall = base.titleSmall.title(),
+        bodyLarge = base.bodyLarge.mono(), bodyMedium = base.bodyMedium.mono(), bodySmall = base.bodySmall.mono(),
+        labelLarge = base.labelLarge.mono(), labelMedium = base.labelMedium.mono(), labelSmall = base.labelSmall.mono(),
+    )
+}
+
 private val RoundedFont = FontFamily(Font(R.font.tiltneon))
 
 internal fun appTypography(font: AppFont, weight: Int): Typography {

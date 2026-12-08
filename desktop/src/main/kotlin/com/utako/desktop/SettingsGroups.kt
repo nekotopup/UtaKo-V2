@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 22.dp)) {
         if (title != null) Kicker(title, Modifier.padding(start = 4.dp, bottom = 10.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).liquidSurface(Palette.surface, RoundedCornerShape(14.dp), Palette.line), content = content)
+        Column(Modifier.fillMaxWidth().clip(uiShape(14.dp)).liquidSurface(Palette.surface, uiShape(14.dp), Palette.line), content = content)
     }
 }
 
@@ -77,10 +77,10 @@ private fun Action(text: String, danger: Boolean = false) = Text(text, color = i
 
 @Composable
 private fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Palette.ink.copy(alpha = 0.08f)).padding(3.dp)) {
+    Row(Modifier.clip(uiShape(18.dp)).background(Palette.ink.copy(alpha = 0.08f)).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             Box(
-                Modifier.height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (i == selected) Palette.accent.copy(alpha = 0.2f) else Color.Transparent).clickable { onSelect(i) }.padding(horizontal = 14.dp),
+                Modifier.height(30.dp).clip(uiShape(15.dp)).background(if (i == selected) Palette.accent.copy(alpha = 0.2f) else Color.Transparent).clickable { onSelect(i) }.padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(o, fontSize = 13.sp, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.SemiBold, color = if (i == selected) Palette.accent else Palette.ink2, maxLines = 1) }
         }
@@ -206,6 +206,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val lib = services.library
     val settings = lib.settings
     val name by settings.name.collectAsState()
+    val paper by settings.paperStyle.collectAsState()
     val theme by settings.theme.collectAsState()
     val liquidGlass by settings.liquidGlass.collectAsState()
     val accent by settings.accent.collectAsState()
@@ -223,6 +224,9 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
                 Action(if (own != null) "Change" else "Choose")
             }
         }
+    }
+    Section("Style") {
+        Toggle("Paper style", "Cream paper, dark ink, green accents and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
     }
     Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }

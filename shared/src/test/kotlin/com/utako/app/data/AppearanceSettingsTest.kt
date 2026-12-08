@@ -6,6 +6,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppearanceSettingsTest {
+    @Test fun paperStyleDefaultsOffAndPersistsWithoutReplacingAppearance() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(prefs)
+        assertFalse(settings.paperStyle.value)
+        settings.setTheme(ThemeMode.DARK)
+        settings.setLiquidGlass(true)
+        settings.setAppFont(AppFont.ROUNDED)
+        settings.setPaperStyle(true)
+        assertTrue(settings.paperStyle.value)
+        assertEquals(true, prefs.all[Settings.PAPER_STYLE])
+        assertEquals("boolean", SETTING_TYPES[Settings.PAPER_STYLE])
+        val restored = Settings(prefs)
+        assertTrue(restored.paperStyle.value)
+        assertEquals(ThemeMode.DARK, restored.theme.value)
+        assertTrue(restored.liquidGlass.value)
+        assertEquals(AppFont.ROUNDED, restored.appFont.value)
+        restored.setPaperStyle(false)
+        assertFalse(restored.paperStyle.value)
+        assertFalse(Settings(prefs).paperStyle.value)
+    }
+
     @Test fun defaultsAndUnknownChoicesStaySafe() {
         val prefs = MemoryPrefs()
         val defaults = Settings(prefs)

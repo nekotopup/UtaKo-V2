@@ -211,7 +211,8 @@ class MainActivity : ComponentActivity() {
             val icons by container.settings.iconStyle.collectAsStateWithLifecycle()
             val font by container.settings.appFont.collectAsStateWithLifecycle()
             val weight by container.settings.fontWeight.collectAsStateWithLifecycle()
-            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight) {
+            val paperStyle by container.settings.paperStyle.collectAsStateWithLifecycle()
+            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle) {
                 AppShell(container, shared.value, splash, { shared.value = null }, songLink.value, { songLink.value = null })
             }
         }
