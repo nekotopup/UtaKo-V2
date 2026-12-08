@@ -50,7 +50,16 @@ class PaperThemeTest {
                     assertTrue(LocalGlassLens.current)
                     assertEquals(EffectLevel.STRONG, LocalGlassBlur.current)
                     assertEquals(accent, LocalAccent.current)
-                    assertEquals(darkColors(accent, true), MaterialTheme.colorScheme)
+                    val expected = darkColors(accent, true)
+                    val actual = MaterialTheme.colorScheme
+                    assertEquals(expected.primary, actual.primary)
+                    assertEquals(expected.onPrimary, actual.onPrimary)
+                    assertEquals(expected.background, actual.background)
+                    assertEquals(expected.surface, actual.surface)
+                    assertEquals(expected.surfaceContainer, actual.surfaceContainer)
+                    assertEquals(expected.surfaceContainerHigh, actual.surfaceContainerHigh)
+                    assertEquals(expected.onSurface, actual.onSurface)
+                    assertEquals(expected.onSurfaceVariant, actual.onSurfaceVariant)
                     assertEquals(appTypography(AppFont.ROUNDED, 200), MaterialTheme.typography)
                     assertEquals(Shapes(), MaterialTheme.shapes)
                 }

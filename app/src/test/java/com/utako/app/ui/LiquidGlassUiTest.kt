@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,7 +52,9 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.LIGHT) { AppearancePage(settings, {}, 0.dp) }
         }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithContentDescription("Liquid Glass").performScrollTo().performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithContentDescription("Glass lens effect").performScrollTo().performClick()
         compose.onNodeWithText("Soft").performScrollTo().performClick()
         compose.onNodeWithText("Strong").performClick()
@@ -73,6 +77,7 @@ class LiquidGlassUiTest {
         }
         compose.onNodeWithContentDescription("Paper style").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(true, Settings(prefs).paperStyle.value) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Icon style").assertDoesNotExist()
     }
