@@ -134,17 +134,18 @@ class LockScreenLyricsActivity : ComponentActivity() {
         super.onDestroy()
     }
     @get:androidx.annotation.RequiresApi(26)
-    internal val unlockCallback by lazy { object : KeyguardManager.KeyguardDismissCallback() {
-        override fun onDismissSucceeded() = finish()
-        override fun onDismissCancelled() {
-            leaving = false
-            if (!canShow()) finish()
+    internal val unlockCallback: KeyguardManager.KeyguardDismissCallback
+        get() = object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() = finish()
+            override fun onDismissCancelled() {
+                leaving = false
+                if (!canShow()) finish()
+            }
+            override fun onDismissError() {
+                leaving = false
+                if (!canShow()) finish()
+            }
         }
-        override fun onDismissError() {
-            leaving = false
-            if (!canShow()) finish()
-        }
-    } }
     /** Keep this activity under Android's credential UI so cancelling it reveals the lyrics again. */
     private fun leave() {
         if (leaving || isFinishing) return
