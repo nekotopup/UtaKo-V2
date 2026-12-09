@@ -25,7 +25,7 @@ internal fun LockScreenLyricLines(
         state = PlayerUiState(isPlaying = snapshot.playing, trim = Trim(startMs = snapshot.trimStartMs)),
         position = { latest.positionMs }, lyrics = lyrics,
         onSeek = onSeek, modifier = modifier, speed = snapshot.speed, shift = snapshot.shiftMs,
-        textSize = (36f * (textSize / 24f).coerceIn(.75f, 1.35f)).roundToInt(),
+        textSize = (24f * (textSize / 24f).coerceIn(.75f, 1.35f)).roundToInt(),
         lineSpacing = spacing, centered = centered, motion = motion, blur = blur, seekEnabled = snapshot.canSeek,
     )
 }
