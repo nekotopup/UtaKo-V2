@@ -76,6 +76,8 @@ interface MusicPlayer : SongPlayer {
     fun toggle()
     /** Unlike [toggle], this also stops a song that is still loading. */
     fun pause()
+    /** The mini player pulled down: stops the sound and empties the queue. */
+    fun close() { pause() }
     fun next()
     fun previous()
     fun seekTo(ms: Long)

@@ -69,6 +69,18 @@ class LiquidGlassUiTest {
         }
     }
 
+    @Test fun appearanceChooserShowsSelectedOptionWithoutCloseButton() {
+        val settings = Settings(MemoryPrefs()).apply { setLiquidGlass(true) }
+        compose.setContent { MusicTheme { AppearancePage(settings, {}, 0.dp) } }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        compose.onNodeWithText("Soft").performScrollTo().performClick()
+        compose.onNodeWithText("Gentle blur behind glass surfaces.").assertIsDisplayed()
+        compose.onNodeWithText("Soft").assertIsSelected()
+        compose.onNodeWithText("Close").assertDoesNotExist()
+        compose.onNodeWithText("Strong").performClick()
+        compose.runOnIdle { assertEquals(EffectLevel.STRONG, settings.glassBlur.value) }
+    }
+
     @Test fun appIconPickerReplacesIconStyleAndPaperSwitchPersists() {
         val prefs = MemoryPrefs()
         val settings = Settings(prefs)

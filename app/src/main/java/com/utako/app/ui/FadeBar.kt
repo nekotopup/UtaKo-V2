@@ -27,6 +27,7 @@ import com.utako.app.ui.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -55,9 +56,39 @@ import com.utako.app.ui.components.rememberStill
 import com.utako.app.ui.theme.LocalLiquidGlass
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class BarTab(val route: String, val label: String, val icon: ImageVector)
+
+/** How far the tabs' pages have scrolled, 0 (whole bar) to 1 (shrunk to the Home button). */
+val LocalBarScrollProgress = staticCompositionLocalOf { 0f }
+
+/**
+ * Follows a page's scroll for [LocalBarScrollProgress]: the bar shrinks on the way down and comes back on the way
+ * up, instead of waiting for the end of the list the way Settings does. Back at the very top it is always whole.
+ */
+private suspend fun followBarScroll(points: kotlinx.coroutines.flow.Flow<Pair<Int, Int>>, onProgress: (Float) -> Unit) {
+    var last = 0 to 0
+    var shown = 0f
+    points.collect { now ->
+        val down = now.first > last.first || (now.first == last.first && now.second > last.second)
+        val up = now.first < last.first || (now.first == last.first && now.second < last.second)
+        when {
+            now.first == 0 && now.second == 0 -> shown = 0f
+            down -> shown = 1f
+            up -> shown = 0f
+        }
+        last = now
+        onProgress(shown)
+    }
+}
+
+suspend fun androidx.compose.foundation.lazy.LazyListState.reportBarScroll(onProgress: (Float) -> Unit) =
+    followBarScroll(androidx.compose.runtime.snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }, onProgress)
+
+suspend fun androidx.compose.foundation.lazy.grid.LazyGridState.reportBarScroll(onProgress: (Float) -> Unit) =
+    followBarScroll(androidx.compose.runtime.snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }, onProgress)
 
 /**
  * The bottom bar's measurements (design/look-refresh-2.html, direction 4, without the labels). Measured up from the screen's bottom:
@@ -151,6 +182,17 @@ fun FadeBar(
     val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
     val still = rememberStill()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Settings switches at the list's end; the tabs' own pages follow the scroll itself.
+    val scrollable = route == Routes.LISTEN || route == Routes.SEARCH || route == Routes.SAVED || route == Routes.PLAYLISTS
+    val target = when {
+        route == Routes.SETTINGS -> if (compact) 1f else 0f
+        scrollable -> LocalBarScrollProgress.current
+        else -> 0f
+    }
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        target, if (still) androidx.compose.animation.core.tween(0) else androidx.compose.animation.core.tween(220), label = "bar shrink",
+    )
+    val collapsed = progress >= .5f
     Column(
         modifier.fillMaxWidth()
             .drawBehind {
@@ -166,7 +208,7 @@ fun FadeBar(
         // an empty pointerInput: it is in the touch path, so the page under this part hears nothing, but it consumes nothing itself.
         // (Consuming every event here cancelled any tap whose finger moved a pixel between down and up.)
         Column(Modifier.fillMaxWidth().pointerInput(Unit) {}) barContent@{
-            if (compact) {
+            if (collapsed) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     val home = tabs.first { it.route == Routes.LISTEN }
                     val homeContent: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {

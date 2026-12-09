@@ -55,8 +55,11 @@ object Palette {
     val line get() = if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
     val ink get() = if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
     val ink2 get() = if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
-    val accent get() = if (paperStyle) Color(0xFF216248) else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark) it.first else it.second } ?: if (dark) accentChoice.dark else accentChoice.light
-    val onAccent get() = if (paperStyle) bg else if (dark) Color(0xFF2A1205) else Color.White
+    // paper is a light page: it takes the picked accent's light shade
+    val accent get() = custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
+        ?: if (paperStyle) accentChoice.light else if (dark) accentChoice.dark else accentChoice.light
+    // text on the accent: the deeper light-theme shade takes white, the bright dark-theme one takes dark ink
+    val onAccent get() = if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
     val danger get() = if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
 }
 

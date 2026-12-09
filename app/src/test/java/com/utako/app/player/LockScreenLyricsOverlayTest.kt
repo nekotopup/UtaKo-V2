@@ -290,11 +290,11 @@ class LockScreenLyricsOverlayTest {
         broadcast(Intent.ACTION_SCREEN_OFF)
         assertNull(launched())
         broadcast(Intent.ACTION_SCREEN_ON)
+        // A wake from a locked screen shows at once, without waiting for KeyguardManager to catch up.
         assertTrue(LockScreenLyricsHost.state.value.active)
         assertEquals(LockScreenLyricsActivity::class.java.name, launched())
-        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
-        scheduler.advanceTimeBy(200)
-        scheduler.runCurrent()
+        // The phone is unlocked: USER_PRESENT is what closes it, not a keyguard check that lags behind the wake.
+        broadcast(Intent.ACTION_USER_PRESENT)
         assertFalse(LockScreenLyricsHost.state.value.active)
     }
 
@@ -401,6 +401,17 @@ class LockScreenLyricsOverlayTest {
         scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertEquals(null, LockScreenLyricsHost.state.value.lyrics)
+    }
+
+    @Test fun wakeUsesCachedLyricsWithoutWaitingForAnotherLookup() {
+        start()
+        launched()
+        val before = lookups
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        broadcast(Intent.ACTION_SCREEN_ON)
+        assertEquals(LockScreenLyricsActivity::class.java.name, launched())
+        assertEquals(timed, LockScreenLyricsHost.state.value.lyrics)
+        assertEquals(before, lookups)
     }
 
     @Test fun screenOnRechecksKeyguardAfterItsStateSettles() {

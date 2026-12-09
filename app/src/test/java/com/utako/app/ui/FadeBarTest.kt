@@ -151,6 +151,24 @@ class FadeBarTest {
         compose.onNodeWithText("capsule").assertExists()
     }
 
+    @Test fun scrollingPagesCollapseAndRestoreTheirTabs() {
+        animations(0f)
+        var progress by mutableStateOf(0f)
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.runtime.CompositionLocalProvider(LocalBarScrollProgress provides progress) {
+                    FadeBar(tabs, Routes.SEARCH, {}, playing = true) { Text("capsule") }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Saved").assertExists()
+        compose.runOnIdle { progress = 1f }
+        compose.onNodeWithContentDescription("Saved").assertDoesNotExist()
+        compose.onNodeWithText("capsule").assertExists()
+        compose.runOnIdle { progress = 0f }
+        compose.onNodeWithContentDescription("Saved").assertExists()
+    }
+
     @Test fun solidPartSwallowsTouches_theFadeLetsThemThrough() {
         var under = 0
         compose.setContent {

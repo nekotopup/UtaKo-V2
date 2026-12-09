@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.utako.app.R
 import kotlinx.coroutines.withTimeoutOrNull
 
-// ponytail: the new bitmap fades intact; use vector animation only if new artwork needs it.
+// ponytail: animate the bundled U mark's scale and opacity; use path animation if artwork becomes a vector.
 enum class SplashPage { HOME, WELCOME }
 
 class SplashStart {
@@ -51,9 +51,10 @@ fun Modifier.splashTarget(key: String?): Modifier = if (key == null) this else o
 }
 
 internal object SplashTime {
+    const val REVEAL = 320
     const val HOLD = 200L
     const val FADE = 300
-    const val END = HOLD + FADE
+    const val END = REVEAL + HOLD + FADE
     const val CAP_MS = 2500L
 }
 
@@ -74,11 +75,14 @@ fun SplashHost(start: SplashStart?, page: () -> SplashPage?, content: @Composabl
 @Composable
 private fun SplashOverlay(start: SplashStart, onDone: () -> Unit) {
     val alpha = remember { Animatable(1f) }
-    val image = ImageBitmap.imageResource(R.drawable.utako_logo)
+    val rise = remember { Animatable(.62f) }
+    val image = ImageBitmap.imageResource(R.drawable.utako_mark)
     remember { SplashTargets.start() }
     LaunchedEffect(Unit) {
         try {
             withTimeoutOrNull(SplashTime.CAP_MS) {
+                // the U settles in from small, breathes while the first screen is built, then fades
+                rise.animateTo(1f, tween(SplashTime.REVEAL, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 alpha.animateTo(1f, tween(SplashTime.HOLD.toInt()))
                 alpha.animateTo(0f, tween(SplashTime.FADE))
             }
@@ -90,8 +94,12 @@ private fun SplashOverlay(start: SplashStart, onDone: () -> Unit) {
     // Decorative only: touches and screen readers reach the screen underneath.
     Canvas(Modifier.fillMaxSize()) {
         val c = start.icon.value ?: center
-        val side = 160.dp.roundToPx()
+        // the mark's own 265:327 shape, so the U is never stretched
+        val side = 112.dp.roundToPx()
+        val scale = rise.value
+        val w = (side * scale).toInt()
+        val h = (w * 327f / 265f).toInt()
         drawRect(Color(0xFF0C0D10), alpha = alpha.value)
-        drawImage(image, dstOffset = IntOffset((c.x - side / 2f).toInt(), (c.y - side / 2f).toInt()), dstSize = IntSize(side, side), alpha = alpha.value)
+        drawImage(image, dstOffset = IntOffset((c.x - w / 2f).toInt(), (c.y - h / 2f).toInt()), dstSize = IntSize(w, h), alpha = alpha.value)
     }
 }

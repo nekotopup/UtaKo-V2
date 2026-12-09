@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -110,7 +109,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
             item { ThemePreview() }
             item {
                 AppearanceCard("Style") {
-                    AppearanceSwitch("Paper style", "Cream paper, dark ink, green accents and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
+                    AppearanceSwitch("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
                 }
             }
             item {
@@ -162,7 +161,8 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
                     AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
                     AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
-                    AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass) {
+                    AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass,
+                        descriptions = listOf("Tinted surfaces without blur.", "Gentle blur behind glass surfaces.", "Stronger blur behind glass surfaces.")) {
                         settings.setGlassBlur(EffectLevel.entries[it])
                     }
                     Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -198,7 +198,8 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     val previewTypography = appTypography(font, weight)
                     Text("Utako", style = previewTypography.headlineMedium)
                     Text("Your favourite music, your way.\nAa Bb Cc 0123456789", style = previewTypography.bodyLarge)
-                    AppearanceDropdown("App font", AppFont.entries.map { it.label }, font.ordinal) {
+                    AppearanceDropdown("App font", AppFont.entries.map { it.label }, font.ordinal,
+                        descriptions = listOf("Bundled Albert Sans.", "Your device's sans-serif font.", "Rounded lettering with Tilt Neon.")) {
                         settings.setAppFont(AppFont.entries[it])
                     }
                     Text(when (font) {
@@ -264,27 +265,41 @@ private fun Modifier.choiceBorder(selected: Boolean, shape: androidx.compose.ui.
 @Composable
 private fun AppearanceDropdown(
     title: String, labels: List<String>, selected: Int, enabled: Boolean = true,
-    preview: (@Composable (Int) -> Unit)? = null, onSelect: (Int) -> Unit,
+    preview: (@Composable (Int) -> Unit)? = null, descriptions: List<String?>? = null, onSelect: (Int) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.bodyMedium)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    preview?.invoke(selected)
-                    Text(labels[selected], Modifier.weight(1f), textAlign = TextAlign.Start)
-                }
-                Icon(Icons.Down, null, Modifier.size(20.dp))
+        OutlinedButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                preview?.invoke(selected)
+                Text(labels[selected], Modifier.weight(1f), textAlign = TextAlign.Start)
             }
-            DropdownMenu(expanded && enabled, { expanded = false }) {
-                labels.forEachIndexed { i, label ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        leadingIcon = preview?.let { { it(i) } },
-                        trailingIcon = { if (i == selected) Icon(Icons.Check, "Selected", Modifier.size(20.dp)) },
-                        onClick = { expanded = false; onSelect(i) },
-                    )
+            Icon(Icons.Down, null, Modifier.size(20.dp))
+        }
+    }
+    if (expanded && enabled) androidx.compose.ui.window.Dialog(onDismissRequest = { expanded = false }) {
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Text(title, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp),
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).selectableGroup()) {
+                    labels.forEachIndexed { i, label ->
+                        if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                                .selectable(i == selected, role = Role.RadioButton) { expanded = false; onSelect(i) }
+                                .padding(vertical = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            preview?.invoke(i)
+                            Column(Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.titleMedium)
+                                descriptions?.getOrNull(i)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                            if (i == selected) Icon(Icons.Check, null, Modifier.size(24.dp))
+                        }
+                    }
                 }
             }
         }

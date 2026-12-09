@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import com.utako.app.ui.Icons
+import com.utako.app.ui.reportBarScroll
 import com.utako.app.ui.components.ErrorRow
 import com.utako.app.ui.components.LoadingRow
 import com.utako.app.ui.components.LoadingShapes
@@ -63,18 +65,20 @@ import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.ui.components.SongRow
 
 @Composable
-fun SearchScreen(vm: HomeViewModel, onMore: (Song) -> Unit, bottomInset: Dp, actions: PageActions, modifier: Modifier = Modifier, onMood: (Mood) -> Unit = {}) {
+fun SearchScreen(vm: HomeViewModel, onMore: (Song) -> Unit, bottomInset: Dp, actions: PageActions, modifier: Modifier = Modifier, onMood: (Mood) -> Unit = {}, onScrollProgress: (Float) -> Unit = {}) {
     val search by vm.search.collectAsStateWithLifecycle()
     val text by vm.queryText.collectAsStateWithLifecycle()
     val saved by vm.savedIds.collectAsStateWithLifecycle()
     val history by vm.recentSearches.list.collectAsStateWithLifecycle()
     val local by vm.localResults.collectAsStateWithLifecycle()
     val type by vm.type.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) { listState.reportBarScroll(onScrollProgress) }
     SearchContent(
         text, vm::onQueryChanged, search, saved, history, local = local,
         onPlay = vm::playFromSearch, onRetry = vm::retry, onSubmit = vm::submit, onMore = onMore,
         onRemove = vm.recentSearches::remove, onClearHistory = vm.recentSearches::clear,
-        modifier = modifier, bottomInset = bottomInset, type = type, onType = { vm.type.value = it }, actions = actions, onMood = onMood,
+        modifier = modifier, bottomInset = bottomInset, type = type, onType = { vm.type.value = it }, actions = actions, onMood = onMood, listState = listState,
     )
 }
 
@@ -86,11 +90,12 @@ fun SearchContent(
     /** Music files on the phone that match, listed first. */
     local: List<Song> = emptyList(),
     type: SearchType = SearchType.SONGS, onType: (SearchType) -> Unit = {}, actions: PageActions = PageActions(), onMood: (Mood) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val scheme = MaterialTheme.colorScheme
     // the search itself waits for a pause in typing; what the box holds is what counts here
     val results = text.isNotEmpty() && search !is SearchState.Idle
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
         item {
             ScreenHeader("Search")
             SearchField(text, onText, onSubmit, Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp))

@@ -211,6 +211,34 @@ suspend fun coverTint(client: OkHttpClient?, url: String?, localPath: String?, f
     return withContext(Dispatchers.Default) { tintOf(img.asAndroidBitmap()) }
 }
 
+/** The brighter dominant cover colour for app-wide shading; null for grey artwork. */
+suspend fun coverGlow(client: OkHttpClient?, url: String?, localPath: String?, files: ContentResolver? = null): Color? {
+    val img = loadRetrying(client, url, localPath, files = files) ?: return null
+    val bitmap = img.asAndroidBitmap()
+    val pixels = IntArray(32 * 32)
+    val small = android.graphics.Bitmap.createScaledBitmap(bitmap, 32, 32, true)
+    small.getPixels(pixels, 0, 32, 0, 0, 32, 32)
+    if (small !== bitmap) small.recycle()
+    val groups = Array(12) { LongArray(4) }
+    pixels.forEach { pixel ->
+        val r = android.graphics.Color.red(pixel) / 255f
+        val g = android.graphics.Color.green(pixel) / 255f
+        val b = android.graphics.Color.blue(pixel) / 255f
+        val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min
+        if (max < .15f || min > .9f || d / max < .25f) return@forEach
+        val hue = (when (max) { r -> ((g - b) / d) % 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 } * 60 + 360) % 360
+        val slot = groups[(hue / 30).toInt().coerceIn(0, 11)]
+        slot[0] += android.graphics.Color.red(pixel).toLong()
+        slot[1] += android.graphics.Color.green(pixel).toLong()
+        slot[2] += android.graphics.Color.blue(pixel).toLong()
+        slot[3]++
+    }
+    val best = groups.maxByOrNull { it[3] } ?: return null
+    return if (best[3] == 0L) null else Color(
+        (best[0] / best[3]).toInt(), (best[1] / best[3]).toInt(), (best[2] / best[3]).toInt(),
+    )
+}
+
 /** The [coverTint] colour of a cover already loaded. */
 fun tintOf(cover: android.graphics.Bitmap): Color {
     val one = android.graphics.Bitmap.createScaledBitmap(cover, 1, 1, true)

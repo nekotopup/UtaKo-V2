@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.source.Song
 import com.utako.app.ui.Icons
+import com.utako.app.ui.reportBarScroll
 import com.utako.app.ui.components.EmptyState
 import com.utako.app.ui.components.PlayButtons
 import com.utako.app.ui.components.ScreenHeader
@@ -60,7 +63,7 @@ import com.utako.app.ui.components.SongRow
 import com.utako.app.ui.settings.Chip
 
 @Composable
-fun SavedScreen(vm: SavedViewModel, onFindSong: () -> Unit, onMore: (Song) -> Unit, bottomInset: Dp, modifier: Modifier = Modifier) {
+fun SavedScreen(vm: SavedViewModel, onFindSong: () -> Unit, onMore: (Song) -> Unit, bottomInset: Dp, modifier: Modifier = Modifier, onScrollProgress: (Float) -> Unit = {}) {
     val view by vm.view.collectAsStateWithLifecycle()
     var allowed by remember { mutableStateOf(vm.allowed()) }
     // Android asks its own question; a no leaves the card in place
@@ -75,6 +78,8 @@ fun SavedScreen(vm: SavedViewModel, onFindSong: () -> Unit, onMore: (Song) -> Un
     val context = androidx.compose.ui.platform.LocalContext.current
     val savedNow by vm.saved.collectAsStateWithLifecycle()
     val copies by com.utako.app.data.exportTick.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) { listState.reportBarScroll(onScrollProgress) }
     // null until looked at: the Not copied list shows nothing rather than a wrong "Everything is copied"
     var uncopied by remember { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(savedNow, copies) {
@@ -83,7 +88,7 @@ fun SavedScreen(vm: SavedViewModel, onFindSong: () -> Unit, onMore: (Song) -> Un
         }
     }
     SavedContent(
-        view, vm::pick, onFindSong, vm::play, onMore, modifier, bottomInset, onShuffle = vm::shuffle, uncopied = uncopied,
+        view, vm::pick, onFindSong, vm::play, onMore, modifier, bottomInset, onShuffle = vm::shuffle, uncopied = uncopied, listState = listState,
         phoneAllowed = allowed, onAllow = { ask.launch(AUDIO_PERMISSION) },
         restoreCard = if (queue == null || left == 0) null else ({
             val status by queue.status.collectAsStateWithLifecycle()
@@ -133,6 +138,7 @@ fun SavedContent(
     onShuffle: (List<Song>) -> Unit = {}, phoneAllowed: Boolean = true, onAllow: () -> Unit = {},
     restoreCard: (@Composable () -> Unit)? = null,
     uncopied: Set<String>? = emptySet(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val rows = if (view.filter != SavedFilter.NotCopied) view.rows else uncopied?.let { u -> view.rows.filter { it.song.id in u } }.orEmpty()
     val looking = view.filter == SavedFilter.NotCopied && uncopied == null
@@ -144,7 +150,7 @@ fun SavedContent(
         else -> count
     }
     val rowPad = Modifier.padding(start = 20.dp, end = 8.dp)
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp)) {
         item { ScreenHeader("Saved", subtitle = subtitle) }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {

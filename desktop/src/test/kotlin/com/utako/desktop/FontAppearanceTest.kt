@@ -14,7 +14,8 @@ class FontAppearanceTest {
             Palette.paperStyle = true
             assertEquals(androidx.compose.ui.graphics.Color(0xFFF4F1E7), Palette.bg)
             assertEquals(androidx.compose.ui.graphics.Color(0xFF171812), Palette.ink)
-            assertEquals(androidx.compose.ui.graphics.Color(0xFF216248), Palette.accent)
+            // paper keeps the accent picked in Colours
+            assertEquals(Palette.accentChoice.light, Palette.accent)
             assertEquals(androidx.compose.ui.text.font.FontFamily.Monospace, Albert)
             assertEquals(androidx.compose.ui.text.font.FontFamily.SansSerif, Heading)
             assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, desktopTypography().titleLarge.fontWeight)

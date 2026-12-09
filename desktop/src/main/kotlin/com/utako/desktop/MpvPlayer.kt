@@ -362,6 +362,8 @@ class MpvPlayer(
 
     override fun pause() = synchronized(lock) { wants = false; pauseAll(true); publish() }
 
+    override fun close() = synchronized(lock) { loading?.cancel(); loading = null; stopAll() }
+
     override fun next() = synchronized(lock) {
         nextIndex(automatic = false)?.let { wants = true; load(it) }
         Unit

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -74,6 +75,7 @@ import com.utako.app.data.db.toEntity
 import com.utako.app.data.source.Song
 import com.utako.app.player.PlayerUiState
 import com.utako.app.ui.Icons
+import com.utako.app.ui.reportBarScroll
 import com.utako.app.ui.components.CoverArt
 import com.utako.app.ui.components.CoverMosaic
 import com.utako.app.ui.components.ErrorRow
@@ -106,25 +108,32 @@ fun HomeScreen(
     onOpenPlaylist: (Long) -> Unit = {}, onPlayPlaylist: (PlaylistWithCounts) -> Unit = {},
     onSearch: () -> Unit = {}, onImport: () -> Unit = {}, onMood: (Mood) -> Unit = {},
     onForYouMore: (Song) -> Unit = onMore,
+    streak: com.utako.app.data.ListeningStreak? = null,
+    onRecoverStreak: () -> Unit = {},
+    onScrollProgress: (Float) -> Unit = {},
+    onRefreshStreak: () -> Unit = {},
 ) {
     val recent by vm.recentOrNull.collectAsStateWithLifecycle()
     val forYou by vm.forYou.collectAsStateWithLifecycle()
     // Home is on screen: For you may rebuild, and holds a new list back once its row has been touched
     DisposableEffect(vm) { vm.homeVisible(true); onDispose { vm.homeVisible(false) } }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.homeVisible(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.homeVisible(true); onRefreshStreak() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.homeVisible(false) }
     val saved by vm.savedIds.collectAsStateWithLifecycle()
     val savedRead by vm.savedRead.collectAsStateWithLifecycle()
     val most by vm.mostPlayed.collectAsStateWithLifecycle()
     val mixes by vm.timeMixes.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) { listState.reportBarScroll(onScrollProgress) }
+    LaunchedEffect(Unit) { onRefreshStreak() }
     HomeContent(
-        recent = recent.orEmpty(), loading = recent == null || !savedRead || !libraryRead, savedIds = saved, mostPlayed = most.orEmpty(), mostRead = most != null, timeMixes = pickTimeMixes(mixes, LocalTime.now().hour),
+        recent = recent.orEmpty(), loading = recent == null || !savedRead || !libraryRead, savedIds = saved, mostPlayed = most.orEmpty(), mostRead = most != null, timeMixes = pickTimeMixes(mixes, LocalTime.now().hour), listState = listState,
         onPlay = vm::play, onMore = onMore, modifier = modifier, bottomInset = bottomInset,
         onOpenSettings = onOpenSettings, listening = listening, top = top,
         artists = artists, onOpenArtist = onOpenArtist, onPickArtists = onPickArtists,
         player = player, onToggle = onToggle, onPause = onPause, onOpenPlayer = onOpenPlayer, playlists = playlists, covers = covers,
         onOpenPlaylist = onOpenPlaylist, onPlayPlaylist = onPlayPlaylist, onSearch = onSearch, onImport = onImport, onMood = onMood,
-        forYou = forYou, onForYouMore = onForYouMore, onForYouTouched = vm::forYouTouched,
+        forYou = forYou, onForYouMore = onForYouMore, onForYouTouched = vm::forYouTouched, streak = streak, onRecoverStreak = onRecoverStreak,
     )
 }
 
@@ -150,6 +159,9 @@ fun HomeContent(
     timeMixes: List<TimeMix> = emptyList(),
     /** For you: null while it's read for the first time, empty when there is none. */
     forYou: List<Song>? = emptyList(), onForYouMore: (Song) -> Unit = onMore, onForYouTouched: () -> Unit = {},
+    streak: com.utako.app.data.ListeningStreak? = null,
+    onRecoverStreak: () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val songs = recent.map { it.toSong() }
     // a song that has run to its end is back to being the last one played
@@ -165,7 +177,7 @@ fun HomeContent(
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(shapes) { if (shapes) hadShapes = true else { delay(FADE_MS + 100L); settled = true } }
     val fade = hadShapes && !settled
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Greeting(Modifier.weight(1f).splashTarget("greeting"))
@@ -175,6 +187,7 @@ fun HomeContent(
                 ) { Icon(Icons.Settings, "Settings", Modifier.size(22.dp)) }
             }
         }
+        streak?.let { item { HomeStreak(it, onRecoverStreak) } }
         item { top() }
         when {
             heroSong != null -> item {
@@ -307,6 +320,24 @@ private const val MOODS_UNTIL_PLAYED = 5
 fun greetingText(hour: Int, accent: Color) = buildAnnotatedString {
     val part = hourKind(hour).lowercase()
     append("Good $part"); withStyle(SpanStyle(color = accent)) { append(".") }
+}
+
+@Composable
+private fun HomeStreak(streak: com.utako.app.data.ListeningStreak, onRecover: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val fire = Color(0xFFE53935)
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp).clip(RoundedCornerShape(50))
+            .background(fire.copy(alpha = .10f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Flame, null, Modifier.size(18.dp), tint = fire)
+        Text("${streak.count} day streak", style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
+        if (streak.canRecover) {
+            Text("· ${streak.recoverableDates.size} missed", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text("Recover", Modifier.clickable(onClick = onRecover), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+        }
+    }
 }
 
 @Composable

@@ -56,7 +56,8 @@ private val LosslessMark: ImageVector = ImageVector.Builder("lossless", 38.14.dp
 
 object Icons {
     val Profile = icon("profile", "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21v-2a8 6 0 0 1 16 0v2z")
-    val Flame = icon("flame", "M13 2c1 5-4 6-4 10 0 1 .5 2 1 2-1-4 4-4 4-7 4 4 6 7 6 10a8 8 0 0 1-16 0c0-4 3-7 4-8-1 5 1 5 1 5-1-6 5-7 4-12z")
+    // a layered flame: the outer shape and the lit inner one, so it reads as fire rather than a drop
+    val Flame = icon("flame", "M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z")
     val YouTube = ImageVector.Builder("youtube", 24.dp, 24.dp, 24f, 24f).addPath(
         pathData = addPathNodes("M22 7s-.2-1.4-.8-2c-.8-.8-1.7-.8-2.1-.9C16.2 4 12 4 12 4s-4.2 0-7.1.1c-.4.1-1.3.1-2.1.9C2.2 5.6 2 7 2 7s-.2 1.6-.2 3.2v1.6C1.8 13.4 2 15 2 15s.2 1.4.8 2c.8.8 1.9.8 2.4.9C7 18 12 18 12 18s4.2 0 7.1-.1c.4-.1 1.3-.1 2.1-.9.6-.6.8-2 .8-2s.2-1.6.2-3.2v-1.6C22.2 8.6 22 7 22 7zM10 8l6 3-6 3z"),
         fill = SolidColor(Color.Black), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,

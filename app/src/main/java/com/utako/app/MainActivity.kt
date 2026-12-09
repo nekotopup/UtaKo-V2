@@ -234,6 +234,9 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val backEntry by nav.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route
     var settingsAtBottom by remember { mutableStateOf(false) }
+    var barScrollProgress by remember { mutableStateOf(0f) }
+    // each tab starts with its bar whole; only that page's own scroll shrinks it
+    LaunchedEffect(route) { barScrollProgress = 0f }
     // an artist's photo and a playlist's cover run up under the status bar, so those pages get no top padding and no orange glow
     val artistPage = route == Routes.PLAYLIST || (route == Routes.PAGE && backEntry?.arguments?.getString("type") == SearchType.ARTISTS.name)
 
@@ -263,6 +266,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val positionState = c.player.position.collectAsStateWithLifecycle()
     val position = remember { { positionState.value } }
     val saved by savedVm.saved.collectAsStateWithLifecycle()
+    val homeStreak by settingsVm.streak.collectAsStateWithLifecycle()
     val playlists by plVm.playlists.collectAsStateWithLifecycle()
     val save by npVm.save.collectAsStateWithLifecycle()
     val keepScreenOn by c.settings.keepScreenOn.collectAsStateWithLifecycle()
@@ -342,6 +346,17 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(player.current != null) { if (player.current != null && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
     LaunchedEffect(player.current == null) { if (player.current == null) showPlayer = false }
+    val cover = player.current?.let { it.thumbnailUrl ?: it.localThumbPath }
+    val coverResolver = LocalContext.current.contentResolver
+    val coverShade by produceState<androidx.compose.ui.graphics.Color?>(null, cover, c.imageClient) {
+        value = com.utako.app.ui.components.coverGlow(c.imageClient, player.current?.thumbnailUrl, player.current?.localThumbPath, coverResolver)
+    }
+    val shading by c.settings.themeGlow.collectAsStateWithLifecycle()
+    val shadingDark = com.utako.app.ui.theme.isDark()
+    val shadedBase by androidx.compose.animation.animateColorAsState(
+        com.utako.app.ui.theme.themeBase(MaterialTheme.colorScheme.background, coverShade ?: com.utako.app.ui.theme.LocalAccent.current.forTheme(shadingDark), if (com.utako.app.ui.theme.LocalPaperStyle.current) com.utako.app.data.EffectLevel.OFF else shading, shadingDark),
+        androidx.compose.animation.core.tween(600), label = "shading base",
+    )
 
     // the bar fades over the page, so every list keeps this much clear at its end (164 dp playing, 104 dp not, on a 16 dp gesture area)
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -397,15 +412,17 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
             // under the first-launch screens the app is not drawn, so touches and screen readers can't reach it
             if (!covered) Scaffold(
                 // the Spotifried story is dark on either theme, up under the status bar too
-                containerColor = if (route == Routes.SPOTIFRIED) com.utako.app.ui.theme.StoryBlack else MaterialTheme.colorScheme.background,
+                containerColor = if (route == Routes.SPOTIFRIED) com.utako.app.ui.theme.StoryBlack else shadedBase,
                 snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = FadeBarSpec.solid(mini, navInset))) },
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             ) { pad ->
                 com.utako.app.ui.theme.GlassBackdrop(Modifier.fillMaxSize(), background = {
                     if (route != Routes.SPOTIFRIED) {
-                        if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(
-                            if (artistPage) com.utako.app.data.EffectLevel.OFF else glow,
-                        ) else if (!artistPage) TopGlow(glow)
+                        // an artist's photo and a playlist's cover carry their own colour, under them the page stays plain
+                        val effect = if (artistPage || com.utako.app.ui.theme.LocalPaperStyle.current) com.utako.app.data.EffectLevel.OFF else glow
+                        val tint = coverShade ?: com.utako.app.ui.theme.LocalAccent.current.forTheme(shadingDark)
+                        if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(effect, shade = tint)
+                        else TopGlow(effect, tint)
                     }
                 }) {
                 Box(Modifier.padding(if (artistPage) { val dir = androidx.compose.ui.platform.LocalLayoutDirection.current; androidx.compose.foundation.layout.PaddingValues(start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir), bottom = pad.calculateBottomPadding()) } else pad).consumeWindowInsets(pad).fillMaxSize()) {
@@ -426,7 +443,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                                 // not restored: a playlist left open on that tab would hide the sheet, which lives on the tab's first page
                                 importVm.open()
                                 nav.navigate(Routes.PLAYLISTS) { popUpTo(Routes.LISTEN) { saveState = true }; launchSingleTop = true }
-                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, listening = {
+                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, streak = homeStreak, onRecoverStreak = { settingsVm.refreshStreak(recover = true) }, onRefreshStreak = { settingsVm.refreshStreak() }, onScrollProgress = { barScrollProgress = it }, listening = {
                                 // both entrances in one card split by a wave; with nothing heard yet Your rotation isn't there and Radio is alone
                                 val heard by listeningRow.any.collectAsStateWithLifecycle()
                                 val stationOn = player.current?.takeIf { it.isRadio && player.isPlaying }?.title
@@ -486,7 +503,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                         }
                         composable(Routes.EQUALIZER) { com.utako.app.ui.settings.EqualizerScreen(c.settings, c.spectrum, c.autoEq, player.isPlaying, { nav.popBackStack() }, inset) }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
-                        composable(Routes.SEARCH) { SearchScreen(home, openMenu, inset, pageActions, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }) }
+                        composable(Routes.SEARCH) { SearchScreen(home, openMenu, inset, pageActions, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, onScrollProgress = { barScrollProgress = it }) }
                         composable(Routes.MOOD, listOf(navArgument("name") { type = NavType.StringType; defaultValue = "" })) { e ->
                             // a name no tile has (saved state after a rename): nothing to show, back to Search
                             val mood = MOODS.firstOrNull { it.name == e.arguments!!.getString("name") }
@@ -508,13 +525,13 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             )
                         }
                         composable(Routes.SAVED) {
-                            SavedScreen(savedVm, { goTo(Routes.SEARCH) }, openMenu, inset)
+                            SavedScreen(savedVm, { goTo(Routes.SEARCH) }, openMenu, inset, onScrollProgress = { barScrollProgress = it })
                         }
                         composable(Routes.PLAYLISTS) {
                             val account by c.account.signedIn.collectAsStateWithLifecycle()
                             PlaylistsScreen(
                                 plVm, importVm, { nav.navigate(Routes.playlist(it)) }, { q -> home.onQueryChanged(q); goTo(Routes.SEARCH) }, inset,
-                                onShared = { incoming = it },
+                                onScrollProgress = { barScrollProgress = it }, onShared = { incoming = it },
                                 onSignIn = if (account) null else ({ nav.navigate(Routes.SETTINGS) }),
                             )
                         }
@@ -524,8 +541,10 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     }
                     }
                     val bar = @Composable {
+                        CompositionLocalProvider(com.utako.app.ui.LocalBarScrollProgress provides barScrollProgress) {
                         FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), compact = settingsAtBottom && route == Routes.SETTINGS) {
-                            MiniPlayer(player, position, c.player::toggle, c.player::next, { showPlayer = true }, onPrev = c.player::previous)
+                            MiniPlayer(player, position, c.player::toggle, c.player::next, { showPlayer = true }, onPrev = c.player::previous, onClose = c.player::close)
+                        }
                         }
                     }
                     // under the story the bar fades into its black, not into a light page on the light theme
@@ -750,14 +769,14 @@ private fun Modifier.fadeTop() = graphicsLayer { compositingStrategy = androidx.
     }
 
 @Composable
-private fun TopGlow(level: com.utako.app.data.EffectLevel) {
-    if (level == com.utako.app.data.EffectLevel.OFF) return
-    val glow = com.utako.app.ui.theme.LocalAccent.current.dark.copy(alpha = com.utako.app.ui.theme.themeGlowAlpha(level, com.utako.app.ui.theme.isDark()))
+private fun TopGlow(level: com.utako.app.data.EffectLevel, tint: androidx.compose.ui.graphics.Color) {
+    val dark = com.utako.app.ui.theme.isDark()
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().drawBehind {
-            drawRect(
+            val amount = com.utako.app.ui.theme.themeGlowAmount(level, dark)
+            if (amount > 0f) drawRect(
                 androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(glow, androidx.compose.ui.graphics.Color.Transparent),
+                    listOf(tint.copy(alpha = amount), androidx.compose.ui.graphics.Color.Transparent),
                     center = androidx.compose.ui.geometry.Offset(size.width * .85f, 0f), radius = size.width * .9f,
                 ),
             )

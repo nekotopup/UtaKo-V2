@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +49,7 @@ import com.utako.app.data.db.PlaylistWithCounts
 import com.utako.app.data.db.SongEntity
 import com.utako.app.data.source.Song
 import com.utako.app.ui.Icons
+import com.utako.app.ui.reportBarScroll
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.ui.components.EmptyState
 import com.utako.app.ui.components.countsLabel
@@ -60,16 +63,18 @@ fun PlaylistsScreen(
     vm: PlaylistsViewModel, importVm: ImportViewModel, onOpen: (Long) -> Unit, onSearch: (String) -> Unit, bottomInset: Dp,
     modifier: Modifier = Modifier, onShared: (com.utako.app.data.ShareText.Shared) -> Unit = {},
     /** The account is signed out: offer to sign in, since playlists then stay on this phone only. Null hides the offer. */
-    onSignIn: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null, onScrollProgress: (Float) -> Unit = {},
 ) {
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
     val covers by vm.covers.collectAsStateWithLifecycle()
     val importing by importVm.state.collectAsStateWithLifecycle()
     val left by importVm.leftover.collectAsStateWithLifecycle()
+    val gridState = rememberLazyGridState()
+    androidx.compose.runtime.LaunchedEffect(gridState) { gridState.reportBarScroll(onScrollProgress) }
     PlaylistsContent(
         playlists, onOpen, { creating = true }, modifier, bottomInset, covers, onImport = importVm::open,
-        notFound = left?.missing?.size ?: 0, onReview = importVm::review, onSignIn = onSignIn,
+        notFound = left?.missing?.size ?: 0, onReview = importVm::review, onSignIn = onSignIn, gridState = gridState,
     )
     ImportSheet(
         importing, (importing as? ImportState.Done)?.let { covers[it.playlistId] }.orEmpty(), importVm::start,
@@ -81,10 +86,10 @@ fun PlaylistsScreen(
 }
 
 @Composable
-fun PlaylistsContent(playlists: List<PlaylistWithCounts>, onOpen: (Long) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, covers: Map<Long, List<SongEntity>> = emptyMap(), onImport: () -> Unit = {}, notFound: Int = 0, onReview: () -> Unit = {}, onSignIn: (() -> Unit)? = null) {
+fun PlaylistsContent(playlists: List<PlaylistWithCounts>, onOpen: (Long) -> Unit, onNew: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, covers: Map<Long, List<SongEntity>> = emptyMap(), onImport: () -> Unit = {}, notFound: Int = 0, onReview: () -> Unit = {}, onSignIn: (() -> Unit)? = null, gridState: LazyGridState = rememberLazyGridState()) {
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            GridCells.Fixed(2), Modifier.fillMaxSize(),
+            GridCells.Fixed(2), Modifier.fillMaxSize(), state = gridState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = bottomInset + 72.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {

@@ -61,8 +61,8 @@ internal class LockScreenLyricsOverlay(
                 Intent.ACTION_SCREEN_ON -> {
                     interactive = true
                     LockScreenLyricsHost.allowNextScreen()
-                    // Keyguard can still report unlocked during SCREEN_ON; recheck after it settles.
-                    waking = scope.launch { repeat(20) { delay(50); refresh() } }
+                    // Render immediately below, then check each frame while Android's keyguard settles.
+                    waking = scope.launch { repeat(64) { delay(16); refresh() } }
                 }
                 Intent.ACTION_USER_PRESENT -> unlockedSinceScreenOff = true
             }

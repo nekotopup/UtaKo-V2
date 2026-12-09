@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -58,15 +59,36 @@ internal fun themeGlowAlpha(level: EffectLevel, dark: Boolean) = when (level) {
     EffectLevel.STRONG -> if (dark) .48f else .60f
 }
 
+/** How far the cover's colour reaches; the same steps the desktop window uses. */
+fun themeGlowStrength(level: EffectLevel) = when (level) {
+    EffectLevel.OFF -> 0f
+    EffectLevel.SOFT -> 1f
+    EffectLevel.STRONG -> 1.5f
+}
+
+/** The page under everything, leant towards [tint] (the cover's colour) as on desktop. */
+fun themeBase(background: Color, tint: Color, level: EffectLevel, dark: Boolean): Color {
+    val strength = themeGlowStrength(level)
+    return if (strength == 0f) background
+    else androidx.compose.ui.graphics.lerp(background, tint, (if (dark) .12f else .10f) * strength)
+}
+
+/** The glow's opacity in the corner: desktop's (dark ? .42 : .22) × strength. */
+fun themeGlowAmount(level: EffectLevel, dark: Boolean) = themeGlowStrength(level) * (if (dark) .42f else .22f)
+
 @Composable
-fun LiquidGlassBackdrop(glow: EffectLevel, modifier: Modifier = Modifier) {
+fun LiquidGlassBackdrop(glow: EffectLevel, modifier: Modifier = Modifier, shade: Color? = null) {
     val scheme = MaterialTheme.colorScheme
-    Box(modifier.fillMaxSize().background(scheme.background).background(
-        Brush.linearGradient(listOf(
-            scheme.primary.copy(alpha = themeGlowAlpha(glow, isDark()) * GlassTint.BACKDROP_GLOW),
-            Color.Transparent,
-        )),
-    ))
+    val dark = isDark()
+    val tint = shade ?: scheme.primary
+    val base = androidx.compose.animation.animateColorAsState(themeBase(scheme.background, tint, glow, dark), androidx.compose.animation.core.tween(600), label = "shading base")
+    Box(modifier.fillMaxSize().background(base.value).drawBehind {
+        val amount = themeGlowAmount(glow, dark)
+        if (amount > 0f) drawRect(Brush.radialGradient(
+            listOf(tint.copy(alpha = amount), Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(size.width * .85f, 0f), radius = size.width * .9f,
+        ))
+    })
 }
 
 private val LocalGlassSource = staticCompositionLocalOf<android.view.View?> { null }

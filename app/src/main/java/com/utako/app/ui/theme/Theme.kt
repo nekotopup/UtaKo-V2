@@ -52,13 +52,13 @@ fun MusicTheme(
     }
     val typography = remember(font, fontWeight, paperStyle) { if (paperStyle) PaperTypography else appTypography(font, fontWeight) }
     CompositionLocalProvider(
-        LocalDark provides dark, LocalPaperStyle provides paperStyle, LocalAccent provides if (paperStyle) PaperAccent else accent,
+        LocalDark provides dark, LocalPaperStyle provides paperStyle, LocalAccent provides accent,
         LocalLiquidGlass provides (liquidGlass && !paperStyle),
         LocalGlassLens provides (glassLens && !paperStyle),
         LocalGlassBlur provides if (paperStyle) EffectLevel.OFF else glassBlur, LocalIconStyle provides iconStyle,
     ) {
         MaterialTheme(
-            colorScheme = if (paperStyle) PaperColors else if (dark) darkColors(accent, black) else lightColors(accent),
+            colorScheme = if (paperStyle) paperColors(accent) else if (dark) darkColors(accent, black) else lightColors(accent),
             typography = typography, shapes = if (paperStyle) PaperShapes else MaterialTheme.shapes, content = content,
         )
     }

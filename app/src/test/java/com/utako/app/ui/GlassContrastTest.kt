@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.utako.app.ui.theme.Ember
 import com.utako.app.ui.theme.GlassTint
+import com.utako.app.data.EffectLevel
+import com.utako.app.ui.theme.themeBase
+import com.utako.app.ui.theme.themeGlowAmount
 import com.utako.app.ui.theme.contrastRatio
 import com.utako.app.ui.theme.darkColors
 import com.utako.app.ui.theme.lightColors
@@ -14,6 +17,25 @@ import org.junit.Test
 
 class GlassContrastTest {
     private val backdrops = placeholderTones + Ember + Color.Black + Color.White + Color(0xFF22262E)
+
+    private fun assertColor(expected: Color, actual: Color, message: String) {
+        assertEquals(message, expected.red, actual.red, .001f)
+        assertEquals(message, expected.green, actual.green, .001f)
+        assertEquals(message, expected.blue, actual.blue, .001f)
+    }
+
+    @Test fun shadingLevelsMatchDesktopStrengthAndColour() {
+        val base = Color(0xFF101010)
+        val cover = Color(0xFF80A0C0)
+        assertColor(base, themeBase(base, cover, EffectLevel.OFF, dark = true), "off keeps the page colour")
+        assertColor(androidx.compose.ui.graphics.lerp(base, cover, .12f), themeBase(base, cover, EffectLevel.SOFT, dark = true), "dark soft")
+        assertColor(androidx.compose.ui.graphics.lerp(base, cover, .10f), themeBase(base, cover, EffectLevel.SOFT, dark = false), "light soft")
+        // desktop's own steps: (dark ? .12 : .10) × strength, with Strong at 1.5
+        assertColor(androidx.compose.ui.graphics.lerp(base, cover, .18f), themeBase(base, cover, EffectLevel.STRONG, dark = true), "dark strong")
+        assertEquals(.42f, themeGlowAmount(EffectLevel.SOFT, dark = true), .001f)
+        assertEquals(.63f, themeGlowAmount(EffectLevel.STRONG, dark = true), .001f)
+        assertEquals(0f, themeGlowAmount(EffectLevel.OFF, dark = false), .001f)
+    }
 
     @Test fun contrastRatioMatchesWcagReference() {
         assertEquals(21.0, contrastRatio(Color.Black, Color.White), 0.01)

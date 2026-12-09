@@ -39,8 +39,8 @@ class PaperThemeTest {
                     assertFalse(LocalLiquidGlass.current)
                     assertFalse(LocalGlassLens.current)
                     assertEquals(EffectLevel.OFF, LocalGlassBlur.current)
-                    assertEquals(PaperAccent, LocalAccent.current)
-                    assertEquals(PaperColors, MaterialTheme.colorScheme)
+                    assertEquals(accent, LocalAccent.current)
+                    assertEquals(paperColors(accent), MaterialTheme.colorScheme)
                     assertEquals(PaperTypography, MaterialTheme.typography)
                     assertEquals(PaperShapes, MaterialTheme.shapes)
                 } else {

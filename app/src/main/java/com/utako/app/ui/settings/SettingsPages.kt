@@ -1,10 +1,14 @@
 package com.utako.app.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -100,57 +104,8 @@ fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, on
 
 @Composable
 fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
-    val s = vm.settings
-    val userName by s.name.collectAsStateWithLifecycle()
-    var editName by remember { mutableStateOf<String?>(null) }
-    val fanartKey by s.fanartKey.collectAsStateWithLifecycle()
-    var editKey by remember { mutableStateOf<String?>(null) }
-    AppearancePage(s, onBack, bottomInset) {
-        Group("") { Item("Name", userName.ifEmpty { "Not set" }, onClick = { editName = userName }) { Chevron() } }
-        Group("Artist pages") {
-            Item(
-                "Artist logos",
-                when { BUILT_IN_LOGOS && fanartKey.isNotEmpty() -> "On · with your own fanart.tv key"; BUILT_IN_LOGOS || fanartKey.isNotEmpty() -> "On"; else -> "Add a free fanart.tv key to show official artist logos" },
-                onClick = { editKey = fanartKey },
-            ) { Chevron() }
-        }
-    }
-    editKey?.let { text ->
-        val links = androidx.compose.ui.platform.LocalUriHandler.current
-        AlertDialog(
-            onDismissRequest = { editKey = null },
-            title = { Text("Artist logos") },
-            text = {
-                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (BUILT_IN_LOGOS) "Artist pages show the artist's official logo from fanart.tv when there is one. Your own fanart.tv key is optional: with it, new logos show up sooner."
-                        else "With your own fanart.tv key, artist pages show the artist's official logo when there is one. Leave it empty to turn this off.",
-                    )
-                    androidx.compose.material3.OutlinedTextField(
-                        text, { editKey = it.trim() }, singleLine = true, label = { Text("fanart.tv key") },
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false),
-                    )
-                    TextButton({ links.openUri("https://fanart.tv/get-an-api-key/") }) { Text("Get a free key") }
-                }
-            },
-            confirmButton = { TextButton({ vm.setFanartKey(text); editKey = null }) { Text("Save") } },
-            dismissButton = { TextButton({ editKey = null }) { Text("Cancel") } },
-        )
-    }
-    editName?.let { text ->
-        AlertDialog(
-            onDismissRequest = { editName = null },
-            title = { Text("Your name") },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    text, { editName = com.utako.app.data.cutName(it.replace('\n', ' ')) }, singleLine = true,
-                    placeholder = { Text("Name or nickname") },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words, autoCorrectEnabled = false),
-                )
-            },
-            confirmButton = { TextButton({ s.setName(text); editName = null }) { Text("Save") } },
-            dismissButton = { TextButton({ editName = null }) { Text("Cancel") } },
-        )
+    AppearancePage(vm.settings, onBack, bottomInset) {
+        LockScreenLyricsSettings(vm.settings)
     }
 }
 
@@ -166,7 +121,6 @@ fun PhoneSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
 fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val lyricsOff by vm.settings.lyricsOff.collectAsStateWithLifecycle()
     Page("Lyrics", onBack, bottomInset) {
-        LockScreenLyricsSettings(vm.settings)
         Group("Sources") {
             Lyrics.SOURCES.forEach { name ->
                 val on = name !in lyricsOff
@@ -218,6 +172,18 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
     }
     Page("About", onBack, bottomInset) {
         Group("") {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(20.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), null,
+                    Modifier.size(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                androidx.compose.foundation.layout.Column {
+                    Text("Utako", style = MaterialTheme.typography.headlineLarge)
+                    Text("${BuildConfig.VERSION_NAME} · Android", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Group("") {
             Item(
                 "Utako",
                 "Version ${BuildConfig.VERSION_NAME}" + when (update) {
@@ -239,18 +205,51 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
             )
             Item("Music from YouTube", "Through NewPipe Extractor ${BuildConfig.NEWPIPE_VERSION}.")
             Item("Lyrics", "Each source gets the song's title, artist and length.")
-            if (BUILT_IN_LOGOS) Item("Artist logos", "Official logos from fanart.tv.")
         }
+        DeveloperHero()
         val links = androidx.compose.ui.platform.LocalUriHandler.current
         Group("Community") {
             Item("Discord server", "Questions, bug reports and ideas.", onClick = { runCatching { links.openUri("https://discord.gg/vUT5kWmkgX") } })
         }
+        androidx.compose.material3.Button(
+            onClick = { runCatching { links.openUri("https://tako.id/nekosupply") } },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp).fillMaxWidth().heightIn(min = 56.dp),
+        ) { Text("Traktir kopi") }
         ErrorLogGroup(errorLog)
     }
 }
 
-/** Utako carries its own fanart.tv key, so official logos need nothing from the listener. */
-private val BUILT_IN_LOGOS = BuildConfig.FANART_PROJECT_KEY.isNotEmpty()
+/** The maker card: a photo with the name on it, the way the reference About page has one. */
+@Composable
+private fun DeveloperHero() {
+    val scheme = MaterialTheme.colorScheme
+    val paper = com.utako.app.ui.theme.LocalPaperStyle.current
+    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    androidx.compose.foundation.layout.Box(
+        Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().heightIn(min = 300.dp)
+            .clip(shape).background(scheme.surfaceContainerHigh),
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.name_photo), null,
+            Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = .78f)),
+                    startY = 200f,
+                ),
+            ),
+        )
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), "Utako",
+            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(18.dp)) {
+            Text("Nakooo. (Ako)", style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+            Text("Developer", style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
+        }
+    }
+}
+
 
 /** Copies what went wrong lately, for a bug report. Nothing leaves the phone unless the person pastes it somewhere. */
 @Composable
