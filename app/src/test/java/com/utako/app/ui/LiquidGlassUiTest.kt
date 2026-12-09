@@ -74,8 +74,7 @@ class LiquidGlassUiTest {
         compose.setContent { MusicTheme { AppearancePage(settings, {}, 0.dp) } }
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithText("Soft").performScrollTo().performClick()
-        compose.onNodeWithText("Gentle blur behind glass surfaces.").assertIsDisplayed()
-        compose.onNodeWithText("Soft").assertIsSelected()
+        compose.onNodeWithText("Gentle blur behind glass surfaces.").assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText("Close").assertDoesNotExist()
         compose.onNodeWithText("Strong").performClick()
         compose.runOnIdle { assertEquals(EffectLevel.STRONG, settings.glassBlur.value) }
