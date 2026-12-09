@@ -383,4 +383,4 @@ private fun TimingButton(text: String, label: String, onClick: () -> Unit) {
     ) { Text(text, style = MaterialTheme.typography.titleMedium.copy(fontSize = if (text.length == 1) 20.sp else 14.sp, fontWeight = FontWeight.SemiBold), color = Faint) }
 }
 
-private val BigLine @Composable get() = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+private val BigLine @Composable get() = MaterialTheme.typography.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
