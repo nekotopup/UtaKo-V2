@@ -85,13 +85,13 @@ fun LockScreenLyricsSettings(settings: Settings) {
         Item("Blur effects", "Soft cover background and out-of-focus lines.", onClick = { settings.setLockLyricsBlur(!blur) }, role = Role.Switch) {
             Switch(blur, null, Modifier.semantics { toggleableState = ToggleableState(blur) }, colors = switchColors())
         }
-        Item("Device limitations", "Optional Display over other apps access. The screen appears above the keyguard while music plays; swipe up or Back hands the phone over to Android's PIN, password or home screen. Android or your phone maker may block automatic opening. No accessibility or unlock access is used.")
+        Item("Device limitations", "Optional Display over other apps access. The screen appears above the keyguard while music plays; swipe up or tap the bottom strip for Android's PIN or password. Back from that prompt returns to the lyrics; Back on the lyrics closes them. Android or your phone maker may block automatic opening. No accessibility or unlock access is used.")
         error?.let { Item("Permission", it) }
     }
     if (explain) AlertDialog(
         onDismissRequest = { explain = false },
         title = { Text("Show lyrics on the lock screen?") },
-        text = { Text("Optional: allow Display over other apps in Android settings. While music plays and your screen is locked, Utako shows one full-screen music page with lyrics and playback controls; a swipe up or Back closes it and hands the phone to Android's PIN, password or home screen. Anyone holding your locked phone can read lyrics, pause, skip and seek music. Authentication is unchanged: the screen never unlocks your phone. Android or your phone maker may block automatic opening. Music works without this access; no accessibility or unlock permission is requested.") },
+        text = { Text("Optional: allow Display over other apps in Android settings. While music plays and your screen is locked, Utako shows one full-screen music page with lyrics and playback controls; swipe up or tap the bottom strip to open Android's unlock prompt. Back from that prompt returns to the lyrics; Back on the lyrics closes them. Anyone holding your locked phone can read lyrics, pause, skip and seek music. Authentication is unchanged: the screen never unlocks your phone. Android or your phone maker may block automatic opening. Music works without this access; no accessibility or unlock permission is requested.") },
         confirmButton = {
             TextButton({
                 explain = false

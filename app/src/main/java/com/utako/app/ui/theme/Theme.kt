@@ -59,8 +59,10 @@ fun MusicTheme(
     ) {
         MaterialTheme(
             colorScheme = if (paperStyle) paperColors(accent) else if (dark) darkColors(accent, black) else lightColors(accent),
-            typography = typography, shapes = if (paperStyle) PaperShapes else MaterialTheme.shapes, content = content,
-        )
+            typography = typography, shapes = if (paperStyle) PaperShapes else MaterialTheme.shapes,
+        ) {
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
+        }
     }
 }
 

@@ -6,14 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -25,10 +23,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -48,12 +46,13 @@ import com.utako.app.R
 import com.utako.app.data.PlayerSliderStyle
 import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.Cover
-import com.utako.app.ui.components.CoverArt
 import com.utako.app.ui.components.LocalImageClient
 import com.utako.app.ui.nowplaying.PlayerSlider
 import com.utako.app.ui.nowplaying.formatTime
 import com.utako.app.ui.nowplaying.seekPosition
 import com.utako.app.ui.theme.MusicTheme
+import com.utako.app.ui.theme.GlassBackdrop
+import com.utako.app.ui.theme.GlassSurface
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -64,9 +63,9 @@ class LockScreenLyricsActivity : ComponentActivity() {
     private var leaving = false
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (leaving) return
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT -> finish()
+                Intent.ACTION_USER_PRESENT -> finish()
+                Intent.ACTION_SCREEN_ON -> if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) finish()
             }
         }
     }
@@ -79,15 +78,18 @@ class LockScreenLyricsActivity : ComponentActivity() {
         enableEdgeToEdge()
         LockScreenLyricsHost.show(this)
         ContextCompat.registerReceiver(this, receiver, IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         registered = true
-        lifecycleScope.launch { LockScreenLyricsHost.state.collect { if (!it.active && !leaving) finish() } }
+        lifecycleScope.launch { LockScreenLyricsHost.state.collect { if (!it.active) finish() } }
         val c = (application as MusicApp).container
-        lifecycleScope.launch { c.settings.lockScreenLyrics.collect { if (!it && !leaving) finish() } }
+        lifecycleScope.launch { c.settings.lockScreenLyrics.collect { if (!it) finish() } }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = leave()
+            override fun handleOnBackPressed() {
+                LockScreenLyricsHost.dismiss(this@LockScreenLyricsActivity)
+                finish()
+            }
         })
         setContent {
             val snapshot by LockScreenLyricsHost.state.collectAsStateWithLifecycle()
@@ -106,7 +108,8 @@ class LockScreenLyricsActivity : ComponentActivity() {
                 accent = com.utako.app.ui.theme.accentFor(
                     com.utako.app.ui.theme.AccentChoice.of(accent), accentColor, this,
                 ),
-                black = black, font = font, fontWeight = fontWeight,
+                black = black, font = font, fontWeight = fontWeight, liquidGlass = true, glassLens = true,
+                glassBlur = if (blur) com.utako.app.data.EffectLevel.SOFT else com.utako.app.data.EffectLevel.OFF,
             ) {
                 CompositionLocalProvider(LocalImageClient provides c.imageClient, LocalContentColor provides Color.White) {
                     Screen(snapshot, size, spacing, centered, motion, blur)
@@ -118,38 +121,37 @@ class LockScreenLyricsActivity : ComponentActivity() {
         val settings = (application as MusicApp).container.settings
         return settings.lockScreenLyrics.value &&
             AndroidSettings.canDrawOverlays(this) && getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
-            getSystemService(PowerManager::class.java).isInteractive && LockScreenLyricsHost.state.value.active
+            LockScreenLyricsHost.state.value.active
     }
     override fun onResume() {
         super.onResume()
+        if (leaving && canShow()) leaving = false
         if (!canShow()) finish()
-    }
-    override fun onStop() {
-        super.onStop()
-        if (!isChangingConfigurations) {
-            LockScreenLyricsHost.hide(this)
-            if (!leaving) finish()
-        }
     }
     override fun onDestroy() {
         if (registered) unregisterReceiver(receiver)
         if (!isChangingConfigurations) LockScreenLyricsHost.hide(this)
         super.onDestroy()
     }
-    /** Swipe up, a tap on the bottom strip, or Back: hand over to Android's PIN/password or the home screen. */
+    @get:androidx.annotation.RequiresApi(26)
+    internal val unlockCallback by lazy { object : KeyguardManager.KeyguardDismissCallback() {
+        override fun onDismissSucceeded() = finish()
+        override fun onDismissCancelled() {
+            leaving = false
+            if (!canShow()) finish()
+        }
+        override fun onDismissError() {
+            leaving = false
+            if (!canShow()) finish()
+        }
+    } }
+    /** Keep this activity under Android's credential UI so cancelling it reveals the lyrics again. */
     private fun leave() {
-        // Ignore the host's cleared snapshot while handing the screen to Android's PIN/password UI.
-        leaving = true
-        LockScreenLyricsHost.dismiss(this)
+        if (leaving || isFinishing) return
         val keyguard = getSystemService(KeyguardManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT < 26 || !keyguard.isDeviceSecure) { finish(); return }
-        // The bouncer is a system window, so this screen may go away while the listener types.
-        lifecycleScope.launch { kotlinx.coroutines.delay(1_500); finish() }
-        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() = finish()
-            override fun onDismissCancelled() = finish()
-            override fun onDismissError() = finish()
-        })
+        if (android.os.Build.VERSION.SDK_INT < 26 || !keyguard.isKeyguardLocked) { finish(); return }
+        leaving = true
+        keyguard.requestDismissKeyguard(this, unlockCallback)
     }
     private fun command(songId: String, command: Int, action: (Player) -> Unit) {
         if (!canShow() || isFinishing) return
@@ -165,11 +167,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
     private fun Screen(snapshot: LockLyricsSnapshot, size: Int, spacing: Int, centered: Boolean, motion: Boolean, blur: Boolean) {
         val song = snapshot.song ?: return
         val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
-        Box(Modifier.fillMaxSize().background(Color(0xFF93868D)).clickable(onClick = ::leave)) {
-            if (blur) CoverArt(song.id, song.thumbnailUrl, song.localThumbPath, Modifier.fillMaxSize().blur(72.dp))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                Color(0xFF9D9493).copy(alpha = .8f), Color(0xFFBC9EAD).copy(alpha = .78f), Color(0xFF443C45).copy(alpha = .84f),
-            ))))
+        GlassBackdrop(Modifier.fillMaxSize().clickable(onClick = ::leave), background = { LockLyricsBackground(song, motion, blur) }) {
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
                 // A short display or larger accessibility font scrolls without losing music controls.
                 val contentHeight = maxOf(maxHeight, (680 * LocalDensity.current.fontScale).dp)
@@ -189,10 +187,10 @@ class LockScreenLyricsActivity : ComponentActivity() {
                         else Text(stringResource(R.string.lock_lyrics_empty), color = Color.White.copy(alpha = .7f))
                     }
                     val shape = RoundedCornerShape(42.dp)
+                    GlassSurface(shape, Modifier.padding(horizontal = 22.dp).fillMaxWidth(), alpha = .45f) {
                     Column(
-                        Modifier.padding(horizontal = 22.dp).fillMaxWidth()
-                            .background(Color(0xFF5B424F).copy(alpha = .22f), shape)
-                            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .85f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .6f))), shape)
+                        Modifier.fillMaxWidth()
+                            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .6f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .35f))), shape)
                             .padding(horizontal = 19.dp, vertical = 16.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -240,6 +238,7 @@ class LockScreenLyricsActivity : ComponentActivity() {
                             }
                         }
                     }
+                    }
                     TextButton(onClick = ::leave, modifier = Modifier.fillMaxWidth().height(56.dp).pointerInput(swipeThreshold) {
                         var distance = 0f
                         detectVerticalDragGestures(
@@ -251,6 +250,38 @@ class LockScreenLyricsActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Cover-derived wash; prepared while screen is off, with no full-resolution blur on the UI thread. */
+@Composable
+private fun LockLyricsBackground(song: com.utako.app.data.source.Song, motion: Boolean, blur: Boolean) {
+    val context = LocalContext.current
+    val client = LocalImageClient.current
+    val cover by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id, song.thumbnailUrl, song.localThumbPath, blur) {
+        value = null
+        if (blur) value = com.utako.app.ui.components.coverBlur(client, song.thumbnailUrl, song.localThumbPath, context.contentResolver)
+    }
+    val colors = remember(cover) {
+        cover?.let { com.utako.app.ui.nowplaying.ambientPalette(it) }
+            ?: listOf(Color(0xFF514952), Color(0xFF635362), Color(0xFF302D38))
+    }
+    val reduced = remember(context) { AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val blend = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(motion, reduced) {
+        if (!motion || reduced) blend.snapTo(.5f)
+        else while (true) {
+            blend.animateTo(1f, androidx.compose.animation.core.tween(20_000))
+            blend.animateTo(0f, androidx.compose.animation.core.tween(20_000))
+        }
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val phase = blend.value
+        drawRect(Brush.verticalGradient(listOf(
+            androidx.compose.ui.graphics.lerp(colors[0], colors[1], phase),
+            colors[1], colors[2],
+        )))
+        drawRect(Color.Black.copy(alpha = .55f))
     }
 }
 

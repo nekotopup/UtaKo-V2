@@ -44,6 +44,7 @@ internal class LockScreenLyricsOverlay(
     private var ticking: Job? = null
     private var waking: Job? = null
     private var interactive = power.isInteractive
+    private var preparingScreen = false
     private var unlockedSinceScreenOff = false
     private var closed = false
     private var fullScreenAttempted = false
@@ -57,9 +58,13 @@ internal class LockScreenLyricsOverlay(
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     interactive = false; unlockedSinceScreenOff = false; fullScreenAttempted = false
+                    preparingScreen = true
+                    LockScreenLyricsHost.allowNextScreen()
+                    // Prepare behind keyguard now; waking needs no new activity or lyrics lookup.
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     interactive = true
+                    preparingScreen = false
                     LockScreenLyricsHost.allowNextScreen()
                     // Render immediately below, then check each frame while Android's keyguard settles.
                     waking = scope.launch { repeat(64) { delay(16); refresh() } }
@@ -89,7 +94,7 @@ internal class LockScreenLyricsOverlay(
         if (closed) return
         load()
         render()
-        if (LockScreenLyricsHost.showing && LockScreenLyricsHost.state.value.active) startClock() else stopClock()
+        if (interactive && LockScreenLyricsHost.showing && LockScreenLyricsHost.state.value.active) startClock() else stopClock()
     }
 
     private fun startClock() {
@@ -152,10 +157,14 @@ internal class LockScreenLyricsOverlay(
             settings.setLockScreenLyrics(false)
             loading?.cancel(); request = null; timedLyrics = null; fetching = false
         }
-        // Once open, keep paused controls usable. Unlock and screen-off always close it.
-        val active = settings.lockScreenLyrics.value && permission && interactive && keyguard.isKeyguardLocked &&
+        // Keep paused controls on a lit screen; prepare playing music behind keyguard before wake.
+        val audioMode = context.getSystemService(android.media.AudioManager::class.java).mode
+        val inCall = audioMode == android.media.AudioManager.MODE_RINGTONE ||
+            audioMode == android.media.AudioManager.MODE_IN_CALL || audioMode == android.media.AudioManager.MODE_IN_COMMUNICATION
+        val active = settings.lockScreenLyrics.value && permission && (interactive || preparingScreen) && keyguard.isKeyguardLocked && !inCall &&
             !unlockedSinceScreenOff && !LockScreenLyricsHost.dismissed &&
             player.currentMediaItem?.toSong()?.isRadio == false &&
+            (interactive || player.playWhenReady) &&
             (player.isPlaying || LockScreenLyricsHost.showing || fullScreenAttempted && LockScreenLyricsHost.state.value.active)
         if (active) {
             val item = player.currentMediaItem
@@ -176,7 +185,7 @@ internal class LockScreenLyricsOverlay(
                 fullScreenAttempted = true
                 try {
                     context.startActivity(Intent(context, LockScreenLyricsActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION))
                 } catch (_: android.content.ActivityNotFoundException) {
                     android.util.Log.w("LockLyrics", "Lock screen activity unavailable")
                 } catch (_: SecurityException) {

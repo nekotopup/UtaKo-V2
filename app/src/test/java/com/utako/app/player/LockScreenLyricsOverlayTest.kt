@@ -117,6 +117,38 @@ class LockScreenLyricsOverlayTest {
     /** Full screen always: the one launch per screen cycle is what the overlay shows. */
     private fun launched(): String? = shadowOf(context as Application).nextStartedActivity?.component?.className
 
+    @Test fun screenOffPreparesOneLaunchWithoutWakingOrPolling() {
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        start()
+        assertNull(launched())
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        val intent = shadowOf(context as Application).nextStartedActivity!!
+        assertEquals(LockScreenLyricsActivity::class.java.name, intent.component?.className)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        val screen = Any()
+        LockScreenLyricsHost.show(screen)
+        scheduler.runCurrent()
+        val reads = positionReads
+        scheduler.advanceTimeBy(2_000)
+        scheduler.runCurrent()
+        assertEquals(reads, positionReads)
+        assertFalse(context.getSystemService(PowerManager::class.java).isInteractive)
+        broadcast(Intent.ACTION_SCREEN_ON)
+        assertNull(launched())
+        LockScreenLyricsHost.hide(screen)
+    }
+
+    @Test fun callsDoNotOpenLyricsOverTheCallScreen() {
+        context.getSystemService(android.media.AudioManager::class.java).mode = android.media.AudioManager.MODE_IN_COMMUNICATION
+        start()
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        assertFalse(LockScreenLyricsHost.state.value.active)
+        assertNull(launched())
+    }
+
     @Test fun idlePlaybackIsPreparedBeforeRetry() {
         playing = false
         playbackState = Player.STATE_IDLE
@@ -210,7 +242,7 @@ class LockScreenLyricsOverlayTest {
         assertTrue(LockScreenLyricsHost.state.value.canPlay)
         assertTrue(LockScreenLyricsHost.state.value.canSeek)
         assertFalse(LockScreenLyricsHost.state.value.canNext)
-        // The tap that reaches the PIN/password clears the snapshot and stops the clock.
+        // Back on the lyrics dismisses this screen cycle; cancelling the system PIN does not call dismiss.
         LockScreenLyricsHost.dismiss(screen)
         scheduler.runCurrent()
         assertFalse(LockScreenLyricsHost.state.value.active)
@@ -288,25 +320,25 @@ class LockScreenLyricsOverlayTest {
         scheduler.runCurrent()
         assertNull(launched())
         broadcast(Intent.ACTION_SCREEN_OFF)
-        assertNull(launched())
-        broadcast(Intent.ACTION_SCREEN_ON)
-        // A wake from a locked screen shows at once, without waiting for KeyguardManager to catch up.
-        assertTrue(LockScreenLyricsHost.state.value.active)
         assertEquals(LockScreenLyricsActivity::class.java.name, launched())
+        broadcast(Intent.ACTION_SCREEN_ON)
+        // Already prepared before wake; no second launch.
+        assertTrue(LockScreenLyricsHost.state.value.active)
+        assertNull(launched())
         // The phone is unlocked: USER_PRESENT is what closes it, not a keyguard check that lags behind the wake.
         broadcast(Intent.ACTION_USER_PRESENT)
         assertFalse(LockScreenLyricsHost.state.value.active)
     }
 
-    @Test fun screenOffDisableAndPermissionRevokeAllStopIt() {
+    @Test fun screenOffPreparesWhileDisableAndPermissionRevokeStopIt() {
         start()
         broadcast(Intent.ACTION_SCREEN_OFF)
         event()
-        assertFalse(LockScreenLyricsHost.state.value.active)
+        assertTrue(LockScreenLyricsHost.state.value.active)
         broadcast(Intent.ACTION_SCREEN_ON)
         playing = false
         event()
-        // Pause keeps the opened controls usable; only screen-off, disable, and permission loss close it.
+        // Pause keeps lit controls usable; disable and permission loss still close them.
         assertTrue(LockScreenLyricsHost.state.value.active)
         assertFalse(LockScreenLyricsHost.state.value.playing)
         playing = true

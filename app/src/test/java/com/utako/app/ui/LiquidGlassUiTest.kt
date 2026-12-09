@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,34 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class LiquidGlassUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun appearanceTextFollowsDarkLightBlackAndPaperThemes() {
+        var mode by mutableStateOf(ThemeMode.DARK)
+        var paper by mutableStateOf(false)
+        var black by mutableStateOf(false)
+        var expected = Color.Unspecified
+        val settings = Settings(MemoryPrefs())
+        compose.setContent {
+            MusicTheme(mode = mode, black = black, paperStyle = paper) {
+                expected = androidx.compose.material3.MaterialTheme.colorScheme.onBackground
+                AppearancePage(settings, {}, 0.dp)
+            }
+        }
+        listOf(
+            Triple(ThemeMode.DARK, false, false), Triple(ThemeMode.LIGHT, false, false),
+            Triple(ThemeMode.DARK, true, false), Triple(ThemeMode.DARK, false, true),
+        ).forEach { (theme, pureBlack, paperStyle) ->
+            compose.runOnIdle { mode = theme; black = pureBlack; paper = paperStyle }
+            listOf("Theme & colours" to 0, "Style" to 1, "Paper style" to 1, "Theme mode" to 2).forEach { (label, index) ->
+                compose.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
+                    androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult,
+                ) { it(layouts) }
+                compose.runOnIdle { assertEquals("$theme / paper=$paperStyle / $label", expected, layouts.single().layoutInput.style.color) }
+            }
+        }
+    }
 
     @Test fun appearanceControlsPersistGlassAndThemeChoices() {
         val prefs = MemoryPrefs()
