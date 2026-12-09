@@ -543,7 +543,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                     val bar = @Composable {
                         CompositionLocalProvider(com.utako.app.ui.LocalBarScrollProgress provides barScrollProgress) {
                         FadeBar(barTabs, route, goTo, mini, Modifier.align(Alignment.BottomCenter), compact = settingsAtBottom && route == Routes.SETTINGS) {
-                            MiniPlayer(player, position, c.player::toggle, c.player::next, { showPlayer = true }, onPrev = c.player::previous, onClose = c.player::close)
+                            MiniPlayer(player, position, c.player::toggle, c.player::next, { showPlayer = true }, onPrev = c.player::previous, onClose = c.player::dismissQueue)
                         }
                         }
                     }

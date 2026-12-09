@@ -179,7 +179,7 @@ class PlayerController(
     /** Unlike [toggle], this also stops a song that is still loading. */
     override fun pause() = run { it.pause() }
     /** The mini player pulled down: the queue goes with it, so nothing is left paused on the bar. */
-    override fun close() = run { c ->
+    override fun dismissQueue() = run { c ->
         from = null
         c.stop()
         c.clearMediaItems()
