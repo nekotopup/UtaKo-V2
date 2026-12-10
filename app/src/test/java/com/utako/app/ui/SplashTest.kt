@@ -12,6 +12,14 @@ class SplashTest {
         assertFalse(shouldPlaySplash(fresh = true, playedBefore = false, animationsOff = true))
     }
 
+    @Test fun equalizerBarsMoveOutOfPhaseAndStayBounded() {
+        for (bar in 0..4) for (frame in 0..100) {
+            assertTrue(splashBarLevel(frame / 100f, bar) in 0f..1f)
+        }
+        assertTrue(kotlin.math.abs(splashBarLevel(0f, 0) - splashBarLevel(.125f, 0)) > .4f)
+        assertTrue(kotlin.math.abs(splashBarLevel(0f, 0) - splashBarLevel(0f, 1)) > .3f)
+    }
+
     @Test fun theLogoHasTimeToFadeBeforeTheSafetyTimeout() {
         assertTrue(SplashTime.HOLD > 0)
         assertTrue(SplashTime.FADE > 0)
