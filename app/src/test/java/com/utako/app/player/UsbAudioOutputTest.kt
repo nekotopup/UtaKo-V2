@@ -24,6 +24,8 @@ class UsbAudioOutputTest {
     private fun device(type: Int): AudioDeviceInfo = AudioDeviceInfoBuilder.newBuilder().setType(type).build().also {
         // The shadow builder omits capability arrays that Android's AudioPort always supplies.
         val port = org.robolectric.util.ReflectionHelpers.getField<Any>(it, "mPort")
+        // Android supplies a non-null name; API 24 getProductName() calls length() on it.
+        org.robolectric.util.ReflectionHelpers.setField(port, "mName", "Test USB DAC")
         for (field in listOf("mSamplingRates", "mFormats", "mChannelMasks", "mChannelIndexMasks")) {
             org.robolectric.util.ReflectionHelpers.setField(port, field, intArrayOf())
         }
