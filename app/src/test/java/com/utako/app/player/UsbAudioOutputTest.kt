@@ -21,7 +21,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33])
 class UsbAudioOutputTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
-    private fun device(type: Int) = AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+    private fun device(type: Int): AudioDeviceInfo = AudioDeviceInfoBuilder.newBuilder().setType(type).build().also {
+        // The shadow builder omits capability arrays that Android's AudioPort always supplies.
+        val port = org.robolectric.util.ReflectionHelpers.getField<Any>(it, "mPort")
+        for (field in listOf("mSamplingRates", "mFormats", "mChannelMasks", "mChannelIndexMasks")) {
+            org.robolectric.util.ReflectionHelpers.setField(port, field, intArrayOf())
+        }
+    }
 
     @Test fun mediaRouteWinsOverConnectedBluetooth() {
         val audio = context.getSystemService(AudioManager::class.java)
