@@ -17,18 +17,29 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-/** Where the sound goes now: the first of Bluetooth, USB, wired headphones that is connected, else the phone's speaker. [codec] comes from [bluetoothCodec]. */
+/** Android's media route on API 33+, otherwise connected outputs. This is not proof of an active AudioTrack route. */
 fun outputInfo(context: Context, codec: BtCodec? = null): OutputInfo {
-    val devices = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val routed = if (Build.VERSION.SDK_INT >= 33) runCatching {
+        audio.getAudioDevicesForAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+    }.getOrDefault(emptyList()) else emptyList()
+    val devices = routed.ifEmpty { audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() }
     fun named(d: AudioDeviceInfo, fallback: String) = d.productName?.toString()?.takeIf { it.isNotBlank() } ?: fallback
     fun info(d: AudioDeviceInfo, kind: OutputKind, fallback: String) = named(d, fallback).let { name ->
         OutputInfo(kind, name, maxBits(d), d.sampleRates.maxOrNull()?.takeIf { it > 0 }, if (kind == OutputKind.Bluetooth) codec else null,
             outputLook(kind, d.type, if (kind == OutputKind.Bluetooth) bluetoothClass(context, d) else null, name))
     }
     devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER }?.let { return info(it, OutputKind.Bluetooth, "Bluetooth") }
-    devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }?.let { return info(it, OutputKind.Usb, "USB") }
+    devices.firstOrNull { isUsbAudioOutput(it.type) }?.let { return info(it, OutputKind.Usb, "USB DAC") }
     devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }?.let { return info(it, OutputKind.Wired, "Headphones") }
     return OutputInfo(OutputKind.Phone, "Phone speaker", null, null)
+}
+
+/** All USB output types Android can route media to; no proprietary USB engine is needed. */
+internal fun isUsbAudioOutput(type: Int): Boolean = when (type) {
+    AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> true
+    else -> false
 }
 
 /**
