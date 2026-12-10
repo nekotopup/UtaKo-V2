@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lock_lyrics_return">Geser ke atas untuk buka HP</string>
+    <string name="lock_lyrics_return">Geser ke atas untuk membuka Layar Kunci</string>
     <string name="lock_lyrics_empty">Lirik tersinkron belum tersedia untuk lagu ini</string>
     <string name="lock_lyrics_previous">Lagu sebelumnya</string>
     <string name="lock_lyrics_next">Lagu berikutnya</string>
