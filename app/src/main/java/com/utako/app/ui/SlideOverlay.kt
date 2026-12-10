@@ -1,6 +1,8 @@
 package com.utako.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -20,10 +22,12 @@ const val SLIDE_OUT_MS = 200
  * answer the first tap. (Left whole, it caught taps for the whole slide-out and the first tap on the bar was lost.)
  */
 @Composable
-fun SlideOverlay(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    // the slide-out must still travel the page's full height after the page below has been given no size
+fun SlideOverlay(visible: Boolean, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val transition = remember { MutableTransitionState(false) }
+    transition.targetState = visible
+    // The slide-out still needs the page height after its touch area becomes zero.
     val height = remember { intArrayOf(0) }
-    AnimatedVisibility(visible, modifier, enter = slideInVertically { it }, exit = slideOutVertically(tween(SLIDE_OUT_MS)) { height[0] }) {
+    AnimatedVisibility(transition, modifier, enter = slideInVertically { it }, exit = slideOutVertically(tween(SLIDE_OUT_MS)) { height[0] }) {
         Box(
             Modifier.fillMaxSize().layout { measurable, constraints ->
                 val p = measurable.measure(constraints)
@@ -40,5 +44,10 @@ fun SlideOverlay(visible: Boolean, modifier: Modifier = Modifier, content: @Comp
                 if (visible) m.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else m
             },
         ) { content() }
+    }
+    // Registered after page content so its Back handlers cannot exit the activity.
+    // Keep consuming Back until slide-out finishes; repeated Back must not fall through.
+    BackHandler(enabled = onBack != null && (visible || transition.currentState)) {
+        if (visible) onBack?.invoke()
     }
 }

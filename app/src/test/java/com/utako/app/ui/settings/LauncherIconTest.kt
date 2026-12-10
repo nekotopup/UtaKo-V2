@@ -4,16 +4,91 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], application = Application::class)
 class LauncherIconTest {
+    @Test
+    @Config(sdk = [24])
+    fun everyLauncherKeepsItsLegacyFallbackAndPreview() {
+        val context = RuntimeEnvironment.getApplication()
+        for (style in LauncherIcon.entries) {
+            val info = context.packageManager.getActivityInfo(style.component(context), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+            assertNotNull(style.label, context.getDrawable(info.icon))
+            assertNotNull(style.label, context.getDrawable(style.preview))
+        }
+    }
+
+    @Test
+    @Config(sdk = [26, 33], qualifiers = "mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun everyLauncherUsesAdaptiveLayersWithASafeForeground() {
+        val context = RuntimeEnvironment.getApplication()
+        for (style in LauncherIcon.entries) {
+            val info = context.packageManager.getActivityInfo(style.component(context), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+            val icon = context.getDrawable(info.icon)!!
+            assertEquals(style.label, "mipmap", context.resources.getResourceTypeName(info.icon))
+            assertNotNull(style.label, context.getDrawable(style.preview))
+            assertTrue(style.label, icon is AdaptiveIconDrawable)
+            icon as AdaptiveIconDrawable
+            assertNotNull(style.label, icon.background)
+            assertInsideSafeCircle(style.label, icon.foreground)
+            if (Build.VERSION.SDK_INT >= 33) {
+                assertNotNull(style.label, icon.monochrome)
+                assertInsideSafeCircle("${style.label} monochrome", icon.monochrome!!)
+            }
+        }
+    }
+
+    @Test fun everyAliasUsesTheSameNormalAndRoundIcon() {
+        // ActivityInfo does not expose roundIcon; read the source manifest instead.
+        val file = listOf(File("src/main/AndroidManifest.xml"), File("app/src/main/AndroidManifest.xml")).first { it.isFile }
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val aliases = factory.newDocumentBuilder().parse(file).getElementsByTagName("activity-alias")
+        assertEquals(LauncherIcon.entries.size, aliases.length)
+        for (i in 0 until aliases.length) {
+            val alias = aliases.item(i) as org.w3c.dom.Element
+            val namespace = "http://schemas.android.com/apk/res/android"
+            val icon = alias.getAttributeNS(namespace, "icon")
+            assertTrue(icon, icon.startsWith("@mipmap/ic_launcher"))
+            assertEquals(alias.getAttributeNS(namespace, "name"), icon, alias.getAttributeNS(namespace, "roundIcon"))
+        }
+    }
+
+    private fun assertInsideSafeCircle(label: String, drawable: Drawable) {
+        val bitmap = Bitmap.createBitmap(108, 108, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, 108, 108)
+        drawable.draw(Canvas(bitmap))
+        var pixels = 0
+        for (y in 0 until 108) for (x in 0 until 108) {
+            if (Color.alpha(bitmap.getPixel(x, y)) <= 8) continue
+            pixels++
+            // One pixel of rasterization tolerance around the 66dp safe circle.
+            val dx = x + 0.5 - 54
+            val dy = y + 0.5 - 54
+            assertTrue("$label outside safe circle at $x,$y", dx * dx + dy * dy <= 34 * 34)
+        }
+        assertTrue("$label must draw a mark", pixels > 100)
+        bitmap.recycle()
+    }
+
     @Test fun failedSwitchRestoresLauncherWhenRestorationCanSucceed() {
         val old = ComponentName("com.utako.app", "com.utako.app.LauncherOld")
         val next = ComponentName("com.utako.app", "com.utako.app.LauncherNext")

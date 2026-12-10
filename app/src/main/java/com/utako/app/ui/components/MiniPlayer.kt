@@ -1,5 +1,13 @@
 package com.utako.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +46,22 @@ import com.utako.app.ui.theme.GlassTint
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.glass
 import kotlinx.coroutines.launch
+
+/** Stops at the current angle on pause; no frame loop while paused, hidden or animations are disabled. */
+@Composable
+internal fun rememberDiscRotation(playing: Boolean, songId: String): State<Float> {
+    val angle = remember(songId) { Animatable(0f) }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val reducedMotion = animationsOff(androidx.compose.ui.platform.LocalContext.current)
+    LaunchedEffect(playing, lifecycle, reducedMotion, angle) {
+        if (!playing || !lifecycle.isAtLeast(Lifecycle.State.RESUMED) || reducedMotion) return@LaunchedEffect
+        while (true) {
+            angle.animateTo(360f, tween(((360f - angle.value) / 360f * 12_000).toInt().coerceAtLeast(1), easing = LinearEasing))
+            angle.snapTo(0f)
+        }
+    }
+    return angle.asState()
+}
 
 /** Glass element 1 of 2. Sits above the bottom bar on every tab; pulled down, it closes. */
 @Composable
@@ -80,7 +104,9 @@ fun MiniPlayer(state: PlayerUiState, position: () -> Long, onToggle: () -> Unit,
         .clickable(onClickLabel = "Open player", onClick = onOpen)
     val content: @Composable BoxScope.() -> Unit = {
         Row(Modifier.padding(start = 7.dp, end = 4.dp).height(com.utako.app.ui.FadeBarSpec.MINI), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Cover(song.id, song.thumbnailUrl, song.localThumbPath, 42.dp, radius = 21.dp, label = song.title)
+            val rotation = rememberDiscRotation(state.isPlaying, song.id)
+            Cover(song.id, song.thumbnailUrl, song.localThumbPath, 42.dp,
+                modifier = Modifier.graphicsLayer { rotationZ = rotation.value }, radius = 21.dp, label = song.title)
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (rememberSlow(state.loading)) SLOW_TEXT else song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

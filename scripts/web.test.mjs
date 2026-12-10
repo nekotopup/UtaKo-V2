@@ -10,10 +10,18 @@ const js = await readFile(new URL('library.js', root), 'utf8');
 const player = await readFile(new URL('player.js', root), 'utf8');
 const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 
-// a song link is /<videoId>: Vercel rewrites exactly an 11-character id to the song page, and /library to the account page
+// cleanUrls serves library.html at /library; rewrite targets must use canonical URLs, not .html files.
 const rewrites = vercel.rewrites ?? [];
-assert.ok(rewrites.some((r) => r.source === '/library' && r.destination === '/library.html'), 'library route');
-assert.ok(rewrites.some((r) => r.source === '/:id([A-Za-z0-9_-]{11})' && r.destination === '/index.html'), 'song route');
+assert.equal(vercel.cleanUrls, true);
+assert.ok(!rewrites.some((r) => /\.html$/.test(r.destination)), 'cleanUrls rewrite targets omit .html');
+const songRoute = rewrites.find((r) => r.source === '/:id([A-Za-z0-9_-]{11})');
+assert.equal(songRoute?.destination, '/', 'song route targets canonical index');
+const songPath = new RegExp(`^/${songRoute.source.slice(5, -1)}$`);
+assert.ok(songPath.test('/Bl0Gtp5FMd4'), 'reported share link resolves');
+assert.ok(songPath.test('/dQ7xk2LmPa0'));
+for (const path of ['/library', '/config.js', '/player.js', '/short', '/Bl0Gtp5FMd4/extra']) {
+  assert.ok(!songPath.test(path), `${path} must not rewrite to song page`);
+}
 // config.js must still be served as a file, so no catch-all rewrite may swallow it
 assert.ok(!rewrites.some((r) => r.source === '/(.*)' || r.source === '/*'), 'no catch-all rewrite');
 // the song page takes an 11-character id and no secret key

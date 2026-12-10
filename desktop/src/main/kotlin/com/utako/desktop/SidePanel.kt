@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeStyle
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 import com.utako.app.data.indexAt
 import com.utako.app.player.PlayerUiState
 import com.utako.app.player.RepeatMode
+import com.utako.app.player.SoundStyle
 
 /** What plays, on the right: cover, name, a few lines of lyrics and what comes next. The controls are in the bar below. */
 @Composable
@@ -108,13 +110,19 @@ private fun UpNext(services: Services, state: PlayerUiState, modifier: Modifier)
 /** One round icon button in the bar, with its name shown on hover. */
 @Composable
 private fun BarIcon(icon: ImageVector, name: String, tint: Color, pad: Dp = 6.dp, onClick: () -> Unit) =
-    Tip(name) { Icon(icon, name, Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick).padding(pad), tint = tint) }
+    Tip(name) { Icon(icon, name, Modifier.size(34.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(pad), tint = tint) }
 
 /** The player along the bottom: song on the left, controls and seek in the middle, save, more, queue and volume on the right. */
 @Composable
 fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haze.HazeState, queueOpen: Boolean, onQueue: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val player = services.player
     val song = state.current ?: return
+    val settings = services.library.settings
+    val soundStyle by settings.soundStyle.collectAsState()
+    var showSoundStyle by remember { mutableStateOf(false) }
+    var showAdvancedSound by remember { mutableStateOf(false) }
+    if (showSoundStyle) SoundStyleDialog(settings, { showSoundStyle = false }) { showSoundStyle = false; showAdvancedSound = true }
+    if (showAdvancedSound) SpeedPitchDialog(settings) { showAdvancedSound = false }
     Row(
         modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
             // real glass: what scrolls behind the bar is blurred, then tinted
@@ -163,6 +171,7 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
                 BarIcon(Icons.More, "More", Palette.ink2) { menu = true }
                 if (menu) SongMenu(services, song, { menu = false }) {}
             }
+            BarIcon(Icons.Tune, "Sound style · ${soundStyle.label}", if (soundStyle != SoundStyle.NORMAL) Palette.accent else Palette.ink2) { showSoundStyle = true }
             BarIcon(Icons.Queue, "Queue", if (queueOpen) Palette.accent else Palette.ink2, 6.dp, onQueue)
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Volume, "Volume", Modifier.size(20.dp), tint = Palette.ink2)

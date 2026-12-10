@@ -10,7 +10,7 @@ No build step, bundler, package install, or server function required.
 - **Output Directory:** `.`
 - **Install Command:** leave empty
 
-`vercel.json` routes `/library` to the account page and valid 11-character YouTube IDs (`/<video_id>`) to the song page. Root `/` is the song-link landing page; account page is `/library`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`.
+`vercel.json` rewrites valid 11-character YouTube IDs (`/<video_id>`) to `/`, the canonical song page. With `cleanUrls`, `/library` serves `library.html` automatically; rewrite destinations must not end in `.html`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`. Redeploy after changing routing; APK updates do not update this website.
 
 The song page plays through YouTube's visible IFrame player, so browser playback needs no server audio proxy. `Buka Utako` opens the custom APK scheme; Android App Links can open the HTTPS link directly only after the release certificate is published in `/.well-known/assetlinks.json`.
 

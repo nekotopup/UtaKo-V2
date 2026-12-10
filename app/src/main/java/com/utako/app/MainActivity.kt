@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -553,12 +552,9 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                 }
             }
 
-            SlideOverlay(showPlayer) {
-                // one handler for the whole player, added each time it opens so it is the newest and outranks the
-                // NavHost's own back handling on every tab: lyrics or the queue go back to the cover first, then Now playing closes
-                BackHandler(enabled = showPlayer) {
-                    if (npMode != com.utako.app.ui.nowplaying.NowPlayingMode.Cover) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover else showPlayer = false
-                }
+            SlideOverlay(showPlayer, onBack = {
+                if (npMode != com.utako.app.ui.nowplaying.NowPlayingMode.Cover) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover else showPlayer = false
+            }) {
                 KeepScreenOn(keepScreenOn && player.wantsPlay)
                 val radioStars by c.radioFavourites.stations.collectAsStateWithLifecycle()
                 NowPlayingContent(

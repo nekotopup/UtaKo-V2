@@ -1,5 +1,8 @@
 package com.utako.app.ui
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +28,27 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class SlideOverlayTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun backClosesPlayerAndCannotExitActivityDuringSlideOut() {
+        var open by mutableStateOf(true)
+        var closes = 0
+        var exits = 0
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            BackHandler { exits++ }
+            SlideOverlay(open, onBack = { closes++; open = false }) { Text("player") }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnUiThread { dispatcher.onBackPressed(); Snapshot.sendApplyNotifications() }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+        compose.runOnUiThread { assertEquals(false, open); assertEquals(1, closes); assertEquals(0, exits) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+        compose.runOnUiThread { assertEquals(1, exits) }
+    }
 
     @Test fun onceClosedItTakesNoTouchesButIsStillDrawnWhileItSlidesAway() {
         var open by mutableStateOf(true)

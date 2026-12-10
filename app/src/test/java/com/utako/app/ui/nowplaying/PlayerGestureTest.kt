@@ -1,5 +1,7 @@
 package com.utako.app.ui.nowplaying
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -36,6 +38,27 @@ class PlayerGestureTest {
                 modifier = Modifier.testTag("Mini player"),
             )
         }
+    }
+
+    @Test fun discTurnsOnlyWhilePlayingAndResumesWithoutJumping() {
+        var playing by androidx.compose.runtime.mutableStateOf(true)
+        lateinit var angle: androidx.compose.runtime.State<Float>
+        compose.mainClock.autoAdvance = false
+        compose.setContent { angle = com.utako.app.ui.components.rememberDiscRotation(playing, "disc") }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnIdle { org.junit.Assert.assertTrue(angle.value > 0f); playing = false }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        var paused = 0f
+        compose.runOnIdle { paused = angle.value }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnIdle {
+            assertEquals(paused, angle.value, 0.001f)
+            playing = true
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnIdle { org.junit.Assert.assertTrue("resumed angle=${angle.value}, paused=$paused", angle.value > paused) }
     }
 
     @Test fun miniSwipesChangeTracksWithoutOpeningPlayer() {
