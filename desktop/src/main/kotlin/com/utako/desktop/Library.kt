@@ -31,6 +31,7 @@ class Library(
     val db: AppDatabase, val prefs: Prefs, trimPrefs: Prefs, restorePrefs: Prefs, val dir: File, val client: OkHttpClient, resolver: StreamResolver,
 ) {
     val settings = Settings(prefs)
+    internal val desktopAudio = DesktopAudioPrefs(prefs)
     /** Where saved songs are kept: a folder named songs inside the app's data folder. */
     val saveFolder = File(dir, "songs")
     val orders = PlaylistOrders(prefs)

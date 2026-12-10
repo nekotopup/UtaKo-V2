@@ -143,6 +143,7 @@ internal fun SoundGroup(services: Services, onEqualizer: () -> Unit) {
         Toggle("Lossless (Monochrome)", "FLAC, 5–10× the data. Unofficial, can stop working any day.", monochrome, s::setMonochrome)
         Toggle("JioSaavn 320 kbps", "Unofficial, may not work outside India.", jioSaavn, s::setJioSaavn)
     }
+    if (Platform.isWindows) WindowsAudioSettings(services)
     Section("Volume") {
         Toggle("Same loudness for every song", "Quiet songs up, loud ones down.", sameLoudness, s::setSameLoudness)
         Toggle("Skip silence", "Jumps over long silences.", skipSilence, s::setSkipSilence)
@@ -175,6 +176,48 @@ internal fun SoundGroup(services: Services, onEqualizer: () -> Unit) {
         Toggle("Keep playing in the tray", "Closing the window hides it and the music goes on. Use Quit below to stop. Not every desktop shows the tray icon's menu.", keep, lib::setKeepInTray)
         Item("Quit Utako", "Stops the music and closes the app.", danger = true, onClick = { services.quit() })
     }
+}
+
+/** Restart-to-apply keeps a DAC from being switched halfway through a crossfade. */
+@Composable
+private fun WindowsAudioSettings(services: Services) {
+    val prefs = services.library.desktopAudio
+    val selected by prefs.value.collectAsState()
+    val player = services.player as? MpvPlayer
+    val devices by (player?.audioDevices ?: remember { kotlinx.coroutines.flow.MutableStateFlow(wasapiDevices(null)) }).collectAsState()
+    val sound by services.sound.collectAsState()
+    var menu by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    Section("Windows audio output") {
+        Toggle("WASAPI exclusive", "Bypass the Windows shared mixer. Other apps cannot use this device. Restart Utako to apply.", selected.exclusive) { on ->
+            if (on) confirm = true else prefs.set(selected.copy(exclusive = false))
+        }
+        Box {
+            Item("Output device", devices.firstOrNull { it.name == selected.device }?.description ?: selected.device,
+                onClick = { menu = true }) { Action("Choose") }
+            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                devices.forEach { device ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(device.description) }, onClick = {
+                        prefs.set(selected.copy(device = device.name)); menu = false
+                    })
+                }
+            }
+        }
+        Item("Native format negotiation", "No fixed sample rate or bit depth. Unsupported formats may be converted by mpv; check Sound path. Exclusive mode disables crossfade, not EQ or software volume.")
+        if (sound.exclusiveRequested) Item("Current exclusive output", when (sound.exclusiveActual) {
+            true -> "WASAPI mixer bypass confirmed"
+            false -> "Shared output detected; playback stopped"
+            null -> "Requested, not confirmed by mpv"
+        })
+        if (player != null && selected != player.audioOutput) Item("Restart required", "Quit and reopen Utako to use the selected output settings.")
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Enable exclusive output?") },
+        text = { Text("Lower your DAC/headphone amplifier volume first. Windows system volume may not control exclusive playback. Utako starts at 20% software volume; raise it carefully. EQ, effects and volume changes are not bit-perfect. Restart required.") },
+        confirmButton = { androidx.compose.material3.TextButton({ prefs.set(selected.copy(exclusive = true)); confirm = false }) { Text("Enable") } },
+        dismissButton = { androidx.compose.material3.TextButton({ confirm = false }) { Text("Cancel") } },
+    )
 }
 
 /** A negative number with a real minus sign. */

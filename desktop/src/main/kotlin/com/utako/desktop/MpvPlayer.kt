@@ -91,6 +91,7 @@ class MpvPlayer(
     private val onFellBack: (Song, com.utako.app.data.source.ResolvedStream?) -> Unit = { _, _ -> },
     /** The song before has faded out completely: only the new one is heard now. */
     private val onFadeDone: () -> Unit = {},
+    val audioOutput: DesktopAudio = DesktopAudio(),
 ) : MusicPlayer, SleepTimer.Target {
     private val _state = MutableStateFlow(PlayerUiState())
     override val state: StateFlow<PlayerUiState> = _state
@@ -121,7 +122,11 @@ class MpvPlayer(
     private var trim: Trim? = null
     private val startMs get() = trim?.startMs ?: 0
     private val durationMs get() = ((trim?.endMs ?: wholeMs) - startMs).coerceAtLeast(0)
-    private var volume = 100
+    val exclusiveOutput = audioOutput.exclusiveOn(Platform.isWindows)
+    private fun effectiveFadeSeconds() = if (exclusiveOutput) 0 else fadeSeconds()
+    internal val audioDevices = MutableStateFlow(wasapiDevices(null))
+    private val wasapi = WasapiEvidence()
+    private var volume = if (exclusiveOutput) 20 else 100
     private var gain = 1f
     /** The fade between songs, apart from the sleep timer's [gain]. */
     private var songGain = 1f
@@ -169,7 +174,9 @@ class MpvPlayer(
     /** The playing song's path through mpv, for the Sound path panel. */
     val sound: StateFlow<MpvSound> = _sound
     private fun publishSound() {
-        _sound.value = MpvSound(queue.getOrNull(index)?.id?.let(origins::get), codec, bitrate, decoded, sent, ao, fellBack, sourceBits)
+        _sound.value = MpvSound(queue.getOrNull(index)?.id?.let(origins::get), codec, bitrate, decoded, sent, ao, fellBack, sourceBits,
+            exclusiveRequested = exclusiveOutput, exclusiveActual = wasapi.exclusive.takeIf { ao == "wasapi" && sent != null },
+            device = audioOutput.device, volumePercent = volume * gain * songGain)
     }
     private val listens = ListenTracker()
     private val plays = PlayCounter()
@@ -195,7 +202,8 @@ class MpvPlayer(
     private fun newMpv(): Mpv {
         var m: Mpv? = null
         // events before m is set can only be mpv starting up (its first "idle"); they are dropped
-        m = Mpv(mpvArgs) { name, e -> m?.let { onMpv(it, name, e) } }
+        m = Mpv(audioOutput.args(mpvArgs, Platform.isWindows)) { name, e -> m?.let { onMpv(it, name, e) } }
+        if (exclusiveOutput) m.command("request_log_messages", "debug")
         m.observe(1, "time-pos")
         return m
     }
@@ -203,6 +211,7 @@ class MpvPlayer(
     /** What the screens show of a song; observing sends the value at once, so a song already playing in a voice is caught up. */
     private fun observeAll(m: Mpv) {
         m.observe(2, "duration"); m.observe(3, "paused-for-cache"); m.observe(9, "current-ao"); m.observe(10, "demuxer-cache-duration"); m.observe(11, "metadata")
+        if (Platform.isWindows) m.observe(12, "audio-device-list")
         observeFormat(m)
     }
 
@@ -262,6 +271,7 @@ class MpvPlayer(
     private fun applyVolume() {
         mpv.set("volume", volume * gain * songGain)
         (stage as? Fading)?.let { it.tail.set("volume", volume * gain * it.gain) }
+        publishSound()
     }
 
     /** Every mpv sounding or about to: the playing one, the next song's voice and the old song fading out. */
@@ -295,6 +305,15 @@ class MpvPlayer(
         val at = System.nanoTime(); noticeAt = at; _notice.value = text
         if (!stays) scope.launch { delay(NOTICE_MS); synchronized(lock) { if (noticeAt == at) _notice.value = null } }
     }
+    private fun outputFailed() {
+        wants = false; failed = true; loaded = false; buffering = false
+        slowStream = null
+        wasapi.clear()
+        mpv.command("stop")
+        say("WASAPI exclusive playback failed. The device may be busy, disconnected or reject this format. Choose another output or turn exclusive mode off.", stays = true)
+        publish(); publishSound()
+    }
+
     private fun applyFilters() { filtersWaiting = false; val c = chain(); all().forEach { it.set("af", c) } }
 
     /** The trim a song plays with: the listener's own, else the smart one while that is on. */
@@ -585,7 +604,7 @@ class MpvPlayer(
         onAir = null
         wholeMs = queue[i].durationSec * 1000
         trim = if (voice != null) voice.trim else if (live) null else trimOf(queue[i].id)
-        ranOn = voice == null && !byListener && fadeSeconds() > 0 && !queue[i].isRadio
+        ranOn = voice == null && !byListener && effectiveFadeSeconds() > 0 && !queue[i].isRadio
         if (voice != null) { mpv = voice.mpv; observeAll(mpv); posNow = voice.posMs; posAt = voice.posAt; playingUrl = voice.url }
         // through a join the overlap sets the new song's volume, from silent
         songGain = if (ranOn || voice != null) 0f else 1f; applyVolume()
@@ -693,13 +712,20 @@ class MpvPlayer(
     private fun onMpv(src: Mpv, name: String, e: JSONObject): Unit = synchronized(lock) {
         if (src !== mpv) { onOtherMpv(src, name, e); return }
         when (name) {
+            "start-file" -> if (exclusiveOutput) { wasapi.clear(); ao = null; sent = null; publishSound() }
+            "log-message" -> if (exclusiveOutput) {
+                wasapi.log(e.optString("prefix"), e.optString("text"))
+                publishSound()
+                if (wasapi.exclusive == false) outputFailed()
+            }
             "property-change" -> when (e.optString("name")) {
+                "audio-device-list" -> audioDevices.value = wasapiDevices(e.optJSONArray("data"))
                 "time-pos" -> if (!e.isNull("data")) {
                     val ms = (e.getDouble("data") * 1000).toLong() - startMs; val now = System.currentTimeMillis()
                     posNow = ms; posAt = System.nanoTime()
                     // a join sets the volume itself: the plain fade-out stays off near the join, and the new song comes in with the overlap
-                    val held = stage is Fading || (stage is Waiting && durationMs - ms < fadeSeconds() * 1000L)
-                    val g = if (roomGuest) 1f else if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, fadeSeconds() * 1000L, ranOn)
+                    val held = stage is Fading || (stage is Waiting && durationMs - ms < effectiveFadeSeconds() * 1000L)
+                    val g = if (roomGuest || exclusiveOutput) 1f else if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, effectiveFadeSeconds() * 1000L, ranOn)
                     if (kotlin.math.abs(g - songGain) > .01f || (g == 1f) != (songGain == 1f)) { songGain = g; applyVolume() }
                     if (now - lastTick >= 400) { lastTick = now; _position.value = ms }
                 }
@@ -715,7 +741,12 @@ class MpvPlayer(
                 "audio-params/samplerate" -> { rate = if (e.isNull("data")) null else e.optInt("data"); publish() }
                 "audio-params" -> { decoded = AudioFormat.of(e.optJSONObject("data")); publishSound() }
                 "audio-out-params" -> { sent = AudioFormat.of(e.optJSONObject("data")); publishSound() }
-                "current-ao" -> { ao = if (e.isNull("data")) null else e.optString("data"); publishSound() }
+                "current-ao" -> {
+                    ao = if (e.isNull("data")) null else e.optString("data")
+                    if (ao == null) wasapi.clear()
+                    publishSound()
+                    if (exclusiveOutput && ao != null && ao != "wasapi") outputFailed()
+                }
                 "metadata" -> if (queue.getOrNull(index)?.isRadio == true) {
                     val m = e.optJSONObject("data")
                     val title = m?.keys()?.asSequence()?.firstOrNull { it.equals("icy-title", true) }?.let { m.optString(it) }?.trim()?.takeIf { it.isNotEmpty() }
@@ -740,7 +771,7 @@ class MpvPlayer(
                     if (n != null) load(n, byListener = false) else { ended = true; wants = false; loaded = false; publish() }
                     stop?.invoke()
                 }
-                "error" -> queue.getOrNull(index)?.let { fail(it) }
+                "error" -> if (exclusiveOutput) outputFailed() else queue.getOrNull(index)?.let { fail(it) }
             }
         }
     }
@@ -793,7 +824,7 @@ class MpvPlayer(
 
     /** Runs 20 times a second while a join is near or under way, else twice; says which. */
     private fun joinTick(): Boolean {
-        if (roomGuest || fadeSeconds() <= 0) { letGo("crossfade off"); return false }
+        if (roomGuest || effectiveFadeSeconds() <= 0) { letGo("crossfade off"); return false }
         val pos = now(posNow, posAt, wants && loaded && !buffering)
         when (val s = stage) {
             Watching -> {
@@ -819,7 +850,7 @@ class MpvPlayer(
         val outMs = durationMs; val outStart = startMs; val outId = queue[index].id; val outUrl = playingUrl
         val inStart = nextTrim?.startMs ?: 0
         val inMs = nextTrim?.endMs?.let { it - inStart } ?: (next.durationSec * 1000L - inStart).coerceAtLeast(0)
-        val fade = fadeSeconds() * 1000L
+        val fade = effectiveFadeSeconds() * 1000L
         val lead = (JOIN_LEAD_MS * speed).toLong()
         val onBeat = beatsAllowed()
         scope.launch(Dispatchers.IO) {

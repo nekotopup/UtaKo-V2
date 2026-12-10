@@ -131,6 +131,7 @@ fun productionServices(): Services {
         onFellBack = { s, b -> if (b != null) { better.offer(s, b); better.download(s) } },
         // the retry in BetterCopies then puts a waiting better copy of the song before in place within 5 s
         onFadeDone = replay::fadedOut,
+        audioOutput = library.desktopAudio.value.value,
     )
     // a lossless or JioSaavn copy that answers after the song started is fetched for the next play
     better = BetterCopies(client, source, replay, { player.bufferedAheadMs }, scope)

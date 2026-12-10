@@ -44,6 +44,10 @@ data class MpvSound(
     val fellBack: Boolean = false,
     /** Original file depth, not the decoder's storage width; null when unreported. */
     val sourceBits: Int? = null,
+    val exclusiveRequested: Boolean = false,
+    val exclusiveActual: Boolean? = null,
+    val device: String = "auto",
+    val volumePercent: Float = 100f,
 )
 
 /** Where a song's sound comes from: a file on this computer, a saved copy, else the service [stream] names. */
@@ -151,12 +155,13 @@ fun soundPathGroups(m: MpvSound, s: PathSettings, out: SoundOutput?, coming: Str
         }
         add(PathRow(PathIcon.Equalizer, "Equalizer", if (!s.eqOn) "Off" else s.eqName?.removePrefix(AUTOEQ_PREFIX) ?: "Your own mix", hot = s.eqOn))
         add(PathRow(PathIcon.Volume, "Same volume for every song", if (s.leveling) "On" else "Off", hot = s.leveling, note = "Quiet songs are raised and loud ones lowered so you never reach for the volume."))
-        if (s.fadeSeconds > 0) add(PathRow(PathIcon.Volume, "Fade between songs", "${s.fadeSeconds} s", hot = true))
+        if (s.fadeSeconds > 0 && !m.exclusiveRequested) add(PathRow(PathIcon.Volume, "Fade between songs", "${s.fadeSeconds} s", hot = true))
         if (s.speed != 1f || s.pitch != 0) add(PathRow(PathIcon.Equalizer, "Speed and pitch", speedText(s.speed, s.pitch), hot = true))
         if (trim != null) add(PathRow(PathIcon.Decoder, "Start and end of the song", trim, hot = true))
         if (s.mono) add(PathRow(PathIcon.Mono, "Mono", "On", hot = true))
         if (s.skipSilence) add(PathRow(PathIcon.Silence, "Skip silence", "On", hot = true))
         if (s.spatial) add(PathRow(PathIcon.Spatial, "Spatial sound", "On", hot = true))
+        if (m.volumePercent != 100f) add(PathRow(PathIcon.Volume, "Software volume", "${m.volumePercent.toInt()}%", hot = true))
         if (s.tuning) add(PathRow(PathIcon.Equalizer, "Sound tuning", "On", hot = true, note = "Balance, width, gain, filters or night mode from the Equalizer & tuning page."))
     }
     // steps left alone are listed small, so the ones that change the sound stand out
@@ -165,7 +170,14 @@ fun soundPathGroups(m: MpvSound, s: PathSettings, out: SoundOutput?, coming: Str
     val changed = rateChanged(m, out)
     val runs = serverFormat(out?.spec)
     val sent = m.sent?.let { listOfNotNull(khz(it.rate), bitsText(it.format)).joinToString(" · ") } ?: DASH
-    val server = PathGroup("Sound server", changed == true, listOf(
+    val server = PathGroup("Sound server", changed == true, if (m.exclusiveRequested) listOf(
+        PathRow(PathIcon.Server, "WASAPI exclusive", when (m.exclusiveActual) {
+            true -> "Mixer bypass confirmed · $sent"
+            false -> "Shared output reported; exclusive playback stopped"
+            null -> "Requested, not confirmed · $sent"
+        }, note = "Exclusive output bypasses the Windows shared mixer, not Utako's DSP or volume. Device-supported formats are negotiated per track; this is not a bit-perfect guarantee."),
+        PathRow(PathIcon.Headphones, "Selected output", m.device),
+    ) else listOf(
         PathRow(PathIcon.Server, serverName(m.ao, out),
             "$sent → ${runs?.let { "${khz(it.first)} · ${it.second}" } ?: DASH}" + when (changed) { true -> "\nRate changed by the computer"; false -> "\nNo change"; null -> "" },
             hot = changed == true,
@@ -183,7 +195,8 @@ internal fun soundPathReason(m: MpvSound, s: PathSettings, out: SoundOutput?): S
     out?.bluetooth == true -> "Bluetooth sends compressed sound"
     s.eqOn -> "the equalizer is on"
     s.leveling -> "same volume for every song is on"
-    s.fadeSeconds > 0 -> "fade between songs is on"
+    m.volumePercent != 100f -> "software volume is changed"
+    s.fadeSeconds > 0 && !m.exclusiveRequested -> "fade between songs is on"
     s.speed != 1f || s.pitch != 0 -> "speed or pitch is changed"
     s.mono -> "mono is on"
     s.skipSilence -> "skip silence is on"
@@ -195,7 +208,11 @@ internal fun soundPathReason(m: MpvSound, s: PathSettings, out: SoundOutput?): S
 
 /** One line on top: whether the sound reaches the output as the file decoded. Through a mixing server it is never certain. */
 fun soundPathVerdict(m: MpvSound, s: PathSettings, out: SoundOutput?): String =
-    soundPathReason(m, s, out)?.let { "No, $it" } ?: "Not guaranteed, the sound goes through the sound server's mixer"
+    soundPathReason(m, s, out)?.let { "No, $it" } ?: when {
+        m.exclusiveRequested && m.exclusiveActual == true -> "Not guaranteed; Windows mixer bypass confirmed, samples not verified"
+        m.exclusiveRequested -> "Not guaranteed; exclusive output not confirmed"
+        else -> "Not guaranteed, the sound goes through the sound server's mixer"
+    }
 
 private fun iconOf(i: PathIcon): ImageVector = when (i) {
     PathIcon.Source -> Icons.Download; PathIcon.File -> Icons.Doc; PathIcon.Decoder -> Icons.Cut; PathIcon.SoundSet -> Icons.Headphones
