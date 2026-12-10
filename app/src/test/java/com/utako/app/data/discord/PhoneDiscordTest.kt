@@ -32,7 +32,7 @@ class PhoneDiscordTest {
         val card = DiscordActivity.of("dQw4w9WgXcQ", "Song", "Band", "https://x/y.jpg", 1_000, 60_000, 100_000).gatewayJson("mp:a", "mp:b")
         assertEquals(2, card.getInt("type"))
         assertEquals("Listen to this song", card.getJSONArray("buttons").getString(0))
-        assertEquals("https://youtu.be/dQw4w9WgXcQ", card.getJSONObject("metadata").getJSONArray("button_urls").getString(0))
+        assertEquals("https://c21.utako.biz.id/dQw4w9WgXcQ", card.getJSONObject("metadata").getJSONArray("button_urls").getString(0))
         assertEquals("Get Utako", card.getJSONArray("buttons").getString(1))
         assertEquals(1, card.getInt("status_display_type"))
         // a file of the user's own has nothing to link to

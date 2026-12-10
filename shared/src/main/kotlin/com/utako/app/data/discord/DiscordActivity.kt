@@ -61,7 +61,7 @@ data class DiscordActivity(val title: String, val artist: String, val cover: Str
             val start = now - positionMs
             return DiscordActivity(title, artist, cover?.takeIf { it.startsWith("https://") }, start, if (durationMs > 0) start + durationMs else null,
                 // only a YouTube id makes a link: local files and radio stations have a "local:" or "radio:" one
-                id.takeIf(YOUTUBE_ID::matches)?.let { "https://youtu.be/$it" })
+                id.takeIf(YOUTUBE_ID::matches)?.let { "https://c21.utako.biz.id/$it" })
         }
 
         /** Null when nothing should show: nothing playing, paused or finished. */

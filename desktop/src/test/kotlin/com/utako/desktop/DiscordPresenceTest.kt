@@ -21,7 +21,7 @@ import java.nio.file.Files
 import kotlin.concurrent.thread
 
 class DiscordPresenceTest {
-    private val playing = PlayerUiState(current = Song("a", "Hujan Pagi", "Kala Biru", 211, "https://x/y.jpg"), wantsPlay = true, durationMs = 211_000)
+    private val playing = PlayerUiState(current = Song("dQw4w9WgXcQ", "Hujan Pagi", "Kala Biru", 211, "https://x/y.jpg"), wantsPlay = true, durationMs = 211_000)
 
     @Test fun showsTheSongOnlyWhilePlaying() {
         val a = DiscordActivity.of(playing, 11_000, 100_000)!!
@@ -33,7 +33,8 @@ class DiscordPresenceTest {
         // the logo goes on the cover's corner, and stands in when there is no cover
         assertTrue(a.json().getJSONObject("assets").getString("small_image").endsWith("utako.png"))
         assertTrue(a.copy(cover = null).json().getJSONObject("assets").getString("large_image").endsWith("utako.png"))
-        assertEquals("https://utako.biz.id/", a.json().getJSONArray("buttons").getJSONObject(0).getString("url"))
+        assertEquals("https://c21.utako.biz.id/dQw4w9WgXcQ", a.json().getJSONArray("buttons").getJSONObject(0).getString("url"))
+        assertEquals("https://utako.biz.id/", a.json().getJSONArray("buttons").getJSONObject(1).getString("url"))
         // large_text would show as a third line under the artist
         assertFalse(a.json().getJSONObject("assets").has("large_text"))
         // drift is not a change, a seek is
