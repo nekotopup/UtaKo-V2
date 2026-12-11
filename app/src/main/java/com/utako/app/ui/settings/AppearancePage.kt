@@ -71,6 +71,8 @@ import com.utako.app.ui.theme.isDark
 import com.utako.app.ui.theme.lightColors
 import com.utako.app.ui.theme.onAccent
 import com.utako.app.ui.theme.themeGlowAlpha
+import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.sakugaPanel
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import kotlin.math.sin
@@ -96,6 +98,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
     val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
     val paper by settings.paperStyle.collectAsStateWithLifecycle()
+    val sakuga by settings.sakugaStyle.collectAsStateWithLifecycle()
     var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
     var launcherError by remember { mutableStateOf(false) }
     var pickAccent by rememberSaveable { mutableStateOf(false) }
@@ -110,10 +113,13 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
             item {
                 AppearanceCard("Style") {
                     AppearanceSwitch("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
+                    AppearanceSwitch("Sakuga VFX", "Lavender controls, bold ink borders and hard shadows. Play bursts into smoke and shards; Shuffle flicks pink wedges.", sakuga, settings::setSakugaStyle)
+                    if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when switched off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
             item {
                 AppearanceCard("Colours") {
+                    if (sakuga) Text("Sakuga uses its own palette and opaque panels. Colour, glass and ambient choices below are saved for when Sakuga is off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
                     val labels = listOf("Phone", "Light", "Dark", "Pure black")
                     val selected = if (theme == ThemeMode.DARK && black) 3 else theme.ordinal
@@ -235,9 +241,10 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
 @Composable
 private fun AppearanceCard(title: String, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val sakuga = LocalSakugaStyle.current
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else CardShape)
-            .background(scheme.surface)
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+            .then(if (sakuga) Modifier.sakugaPanel() else Modifier.clip(if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else CardShape).background(scheme.surface))
             .then(if (com.utako.app.ui.theme.LocalPaperStyle.current) Modifier.border(1.dp, scheme.outline) else Modifier)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

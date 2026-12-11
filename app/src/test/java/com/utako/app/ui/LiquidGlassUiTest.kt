@@ -1,6 +1,7 @@
 package com.utako.app.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,26 @@ class LiquidGlassUiTest {
                 ) { it(layouts) }
                 compose.runOnIdle { assertEquals("$theme / paper=$paperStyle / $label", expected, layouts.single().layoutInput.style.color) }
             }
+        }
+    }
+
+    @Test fun sakugaTogglePersistsAndExcludesPaper() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(prefs).apply { setPaperStyle(true) }
+        compose.setContent {
+            val sakuga by settings.sakugaStyle.collectAsState()
+            val paper by settings.paperStyle.collectAsState()
+            MusicTheme(mode = ThemeMode.LIGHT, sakugaStyle = sakuga, paperStyle = paper) { AppearancePage(settings, {}, 0.dp) }
+        }
+        compose.onNodeWithContentDescription("Sakuga VFX").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(true, Settings(prefs).sakugaStyle.value)
+            assertEquals(false, Settings(prefs).paperStyle.value)
+        }
+        compose.onNodeWithContentDescription("Paper style").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(false, Settings(prefs).sakugaStyle.value)
+            assertEquals(true, Settings(prefs).paperStyle.value)
         }
     }
 

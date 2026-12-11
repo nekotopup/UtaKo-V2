@@ -46,6 +46,8 @@ import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.UpdateState
 import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.sakugaPanel
 import kotlinx.coroutines.flow.collect
 
 /** The main Settings page: category rows with a live line each. Every option lives on the page behind its row. */
@@ -58,6 +60,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     val monochrome by s.monochrome.collectAsStateWithLifecycle()
     val theme by s.theme.collectAsStateWithLifecycle()
     val accent by s.accent.collectAsStateWithLifecycle()
+    val sakuga by s.sakugaStyle.collectAsStateWithLifecycle()
     val hideNonMusic by s.hideNonMusic.collectAsStateWithLifecycle()
     val lyricsOff by s.lyricsOff.collectAsStateWithLifecycle()
     val storage by vm.storage.collectAsStateWithLifecycle()
@@ -84,7 +87,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         item {
             Group("") {
                 NavRow(com.utako.app.ui.Icons.Mix, "Sound & playback", sound) { onOpen(Routes.SETTINGS_SOUND) }
-                NavRow(com.utako.app.ui.Icons.Palette, "Theme & colours", "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent") { onOpen(Routes.SETTINGS_LOOK) }
+                NavRow(com.utako.app.ui.Icons.Palette, "Theme & colours", if (sakuga) "Sakuga VFX" else "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent") { onOpen(Routes.SETTINGS_LOOK) }
                 NavRow(com.utako.app.ui.Icons.Phone, "Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything") { onOpen(Routes.SETTINGS_PHONE) }
                 NavRow(com.utako.app.ui.Icons.Lyrics, "Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on") { onOpen(Routes.SETTINGS_LYRICS) }
             }
@@ -172,8 +175,9 @@ internal fun Group(title: String, content: @Composable () -> Unit) {
     if (title.isNotEmpty()) Text(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
     val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(shape)
-        .then(if (LocalLiquidGlass.current) Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = .12f)) else Modifier.background(MaterialTheme.colorScheme.surface))) {
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth()
+        .then(if (LocalSakugaStyle.current) Modifier.sakugaPanel() else Modifier.clip(shape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (LocalLiquidGlass.current) .12f else 1f)))) {
         content()
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
@@ -80,7 +81,8 @@ internal fun Modifier.liquidChrome(haze: HazeState?, shape: Shape, animated: Boo
 
 /** ponytail: static glass on cards/small controls avoids transition flashes; add blur only after profiling. */
 fun Modifier.liquidSurface(fallback: Color, shape: Shape = RectangleShape, border: Color? = null): Modifier =
-    if (!Palette.liquidGlass) background(fallback).then(if (border == null) Modifier else Modifier.border(1.dp, border, shape))
+    if (Palette.sakugaStyle) sakugaPanel(fallback.compositeOver(Palette.surface))
+    else if (!Palette.liquidGlass) background(fallback).then(if (border == null) Modifier else Modifier.border(1.dp, border, shape))
     else background(liquidTint(Palette.dark)).liquidSheen(shape)
 
 /** Filled primary/accent buttons keep their semantic colour; the sheen does not cover content. */

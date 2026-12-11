@@ -139,6 +139,10 @@ fun GlassSurface(
 ) {
     val scheme = MaterialTheme.colorScheme
     val host = LocalGlassSource.current
+    if (LocalSakugaStyle.current) {
+        Box(modifier.sakugaPanel(), content = content)
+        return
+    }
     if (!LocalLiquidGlass.current || host == null) {
         // ponytail: standalone surfaces without an isolated source use tint; wrap their background in GlassBackdrop to blur.
         Box(modifier.clip(shape).background(scheme.surface), content = content)
@@ -208,6 +212,7 @@ fun GlassSurface(
 /** Tinted non-liquid mini-player fallback. Native glass uses GlassSurface, never a no-op modifier. */
 @Composable
 fun Modifier.glass(shape: Shape): Modifier {
+    if (LocalSakugaStyle.current) return sakugaPanel()
     val dark = isDark()
     val tint = if (dark) GlassTint.dark else GlassTint.light
     return clip(shape).background(tint).border(1.dp,

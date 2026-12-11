@@ -250,6 +250,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val settings = lib.settings
     val name by settings.name.collectAsState()
     val paper by settings.paperStyle.collectAsState()
+    val sakuga by settings.sakugaStyle.collectAsState()
     val theme by settings.theme.collectAsState()
     val liquidGlass by settings.liquidGlass.collectAsState()
     val accent by settings.accent.collectAsState()
@@ -269,7 +270,9 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         }
     }
     Section("Style") {
-        Toggle("Paper style", "Cream paper, dark ink, green accents and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
+        Toggle("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
+        Toggle("Sakuga VFX", "White cards, lavender shadows and release-triggered action effects, with dark mode support.", sakuga, settings::setSakugaStyle)
+        if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when switched off.")
     }
     Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }

@@ -64,13 +64,16 @@ fun PageHeader(title: String, subtitle: String? = null, actions: @Composable Row
 @Composable
 fun Pill(text: String, icon: ImageVector? = null, primary: Boolean = false, accent: Boolean = false, glass: Boolean = false, onClick: () -> Unit) {
     // accent: filled with the accent colour; glass: a dark see-through fill, for buttons over a picture
-    val fill = when { accent -> Palette.accent; primary -> Palette.ink; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
-    val ink = when { accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
+    val sakugaAction = Palette.sakugaStyle && (primary || accent)
+    val fill = when { sakugaAction -> SakugaPrimary; accent -> Palette.accent; primary -> Palette.ink; Palette.sakugaStyle -> Palette.surface; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
+    val ink = when { sakugaAction -> SakugaInk; accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
+    val source = remember { MutableInteractionSource() }
     Row(
-        Modifier.height(44.dp).clip(uiShape(22.dp))
-            .then(if (primary || accent) Modifier.background(fill).liquidSheen(uiShape(22.dp))
-                else Modifier.liquidSurface(fill, uiShape(22.dp), Palette.ink.copy(alpha = 0.2f)))
-            .clickable(onClick = onClick).padding(horizontal = 20.dp),
+        Modifier.height(44.dp)
+            .then(if (Palette.sakugaStyle) Modifier.sakugaPress(source, primary = sakugaAction).sakugaPanel(fill) else Modifier.clip(uiShape(22.dp))
+                .then(if (primary || accent) Modifier.background(fill).liquidSheen(uiShape(22.dp))
+                    else Modifier.liquidSurface(fill, uiShape(22.dp), Palette.ink.copy(alpha = 0.2f))))
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink)
@@ -87,6 +90,7 @@ val LocalBannerHaze = androidx.compose.runtime.compositionLocalOf<dev.chrisbanes
  */
 @Composable
 fun Modifier.frosted(darken: Float = 0.45f): Modifier {
+    if (Palette.sakugaStyle) return sakugaPanel()
     val haze = LocalBannerHaze.current
     val tint = if (Palette.liquidGlass) liquidTint(Palette.dark) else (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) darken else 0.6f)
     val effect = if (haze == null) background(tint)

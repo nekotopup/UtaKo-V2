@@ -6,6 +6,79 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppearanceSettingsTest {
+    @Test fun sakugaStyleDefaultsOffAndPersistsWithoutReplacingAppearance() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(prefs)
+        assertFalse(settings.sakugaStyle.value)
+        settings.setTheme(ThemeMode.DARK)
+        settings.setAccent("CUSTOM", 0xFF123456.toInt())
+        settings.setLiquidGlass(true)
+        settings.setGlassLens(false)
+        settings.setGlassBlur(EffectLevel.STRONG)
+        settings.setThemeGlow(EffectLevel.OFF)
+        settings.setAmbient(false)
+        settings.setIconStyle(IconStyle.ROUND)
+        settings.setAppFont(AppFont.ROUNDED)
+        settings.setFontWeight(100)
+        settings.setPureBlack(true)
+        val saved = prefs.all.toMap()
+        settings.setSakugaStyle(true)
+        assertTrue(settings.sakugaStyle.value)
+        assertEquals(true, prefs.all[Settings.SAKUGA_STYLE])
+        assertEquals("boolean", SETTING_TYPES[Settings.SAKUGA_STYLE])
+        val restored = Settings(prefs)
+        assertTrue(restored.sakugaStyle.value)
+        restored.setSakugaStyle(false)
+        assertFalse(restored.sakugaStyle.value)
+        assertFalse(Settings(prefs).sakugaStyle.value)
+        assertEquals(false, prefs.all[Settings.SAKUGA_STYLE])
+        assertEquals(saved, prefs.all.filterKeys { it != Settings.SAKUGA_STYLE && it != Settings.PAPER_STYLE })
+    }
+
+    @Test fun appearancePresetsExcludeEachOtherAndDisablingPreservesOther() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(prefs)
+        fun assertStyles(paper: Boolean, sakuga: Boolean) {
+            assertEquals(paper, settings.paperStyle.value)
+            assertEquals(sakuga, settings.sakugaStyle.value)
+            assertEquals(paper, prefs.all[Settings.PAPER_STYLE])
+            assertEquals(sakuga, prefs.all[Settings.SAKUGA_STYLE])
+            val restored = Settings(prefs)
+            assertEquals(paper, restored.paperStyle.value)
+            assertEquals(sakuga, restored.sakugaStyle.value)
+        }
+        settings.setPaperStyle(true)
+        assertStyles(true, false)
+        settings.setSakugaStyle(false)
+        assertStyles(true, false)
+        settings.setSakugaStyle(true)
+        assertStyles(false, true)
+        settings.setPaperStyle(false)
+        assertStyles(false, true)
+        settings.setPaperStyle(true)
+        assertStyles(true, false)
+        settings.setPaperStyle(false)
+        assertStyles(false, false)
+        settings.setSakugaStyle(true)
+        settings.setSakugaStyle(false)
+        assertStyles(false, false)
+    }
+
+    @Test fun conflictingPersistedPresetsPreferSakuga() {
+        val prefs = MemoryPrefs()
+        prefs.edit().putBoolean(Settings.PAPER_STYLE, true).putBoolean(Settings.SAKUGA_STYLE, true).apply()
+        repeat(2) {
+            val restored = Settings(prefs)
+            assertTrue(restored.sakugaStyle.value)
+            assertFalse(restored.paperStyle.value)
+        }
+        val settings = Settings(prefs)
+        settings.setSakugaStyle(false)
+        assertFalse(Settings(prefs).sakugaStyle.value)
+        assertFalse(Settings(prefs).paperStyle.value)
+        assertEquals(false, prefs.all[Settings.PAPER_STYLE])
+    }
+
     @Test fun paperStyleDefaultsOffAndPersistsWithoutReplacingAppearance() {
         val prefs = MemoryPrefs()
         val settings = Settings(prefs)

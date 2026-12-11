@@ -258,10 +258,22 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putString(ACCENT, choice).putInt(ACCENT_COLOR, color).apply()
     }
 
-    private val _paperStyle = MutableStateFlow(prefs.getBoolean(PAPER_STYLE, false))
+    private val _sakugaStyle = MutableStateFlow(prefs.getBoolean(SAKUGA_STYLE, false))
+    /** Sakuga preset overrides appearance without replacing the saved choices; wins a persisted conflict with Paper. */
+    val sakugaStyle: StateFlow<Boolean> = _sakugaStyle
+    private val _paperStyle = MutableStateFlow(prefs.getBoolean(PAPER_STYLE, false) && !_sakugaStyle.value)
     /** Paper preset overrides appearance without replacing the saved choices. */
     val paperStyle: StateFlow<Boolean> = _paperStyle
-    fun setPaperStyle(on: Boolean) { _paperStyle.value = on; prefs.edit().putBoolean(PAPER_STYLE, on).apply() }
+    fun setPaperStyle(on: Boolean) {
+        if (on) _sakugaStyle.value = false
+        _paperStyle.value = on
+        prefs.edit().putBoolean(PAPER_STYLE, on).putBoolean(SAKUGA_STYLE, _sakugaStyle.value).apply()
+    }
+    fun setSakugaStyle(on: Boolean) {
+        if (on) _paperStyle.value = false
+        _sakugaStyle.value = on
+        prefs.edit().putBoolean(SAKUGA_STYLE, on).putBoolean(PAPER_STYLE, _paperStyle.value).apply()
+    }
 
     private val _liquidGlass = MutableStateFlow(prefs.getBoolean(LIQUID_GLASS, false))
     /** Optional glass materials; independent of light/dark mode and accent. */
@@ -490,6 +502,7 @@ class Settings(private val prefs: Prefs) {
         val SET_PREFIX = mapOf(HEADPHONES to "set_headphones_", SPEAKER to "set_speaker_")
         const val ACCENT = "accent"
         const val PAPER_STYLE = "paper_style"
+        const val SAKUGA_STYLE = "sakuga_style"
         const val LIQUID_GLASS = "liquid_glass"
         const val GLASS_LENS = "glass_lens"
         const val GLASS_BLUR = "glass_blur"

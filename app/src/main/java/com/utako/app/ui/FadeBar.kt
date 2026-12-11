@@ -180,6 +180,7 @@ fun FadeBar(
 ) {
     val page = MaterialTheme.colorScheme.background
     val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
+    val sakuga = com.utako.app.ui.theme.LocalSakugaStyle.current && route != Routes.SPOTIFRIED
     val still = rememberStill()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Settings switches at the list's end; the tabs' own pages follow the scroll itself.
@@ -251,7 +252,7 @@ fun FadeBar(
                         val r = pill.right.value.coerceAtMost(size.width)
                         if (selected >= 0 && pill.placedWidth > 0 && r > l) {
                             val ph = FadeBarSpec.PILL_H.toPx()
-                            drawRoundRect(accent.copy(alpha = 0.18f), Offset(l, (size.height - ph) / 2), Size(r - l, ph), CornerRadius(ph / 2))
+                            drawRoundRect(accent.copy(alpha = 0.18f), Offset(l, (size.height - ph) / 2), Size(r - l, ph), CornerRadius(if (sakuga) 8.dp.toPx() else ph / 2))
                         }
                     },
                 Arrangement.SpaceEvenly,
@@ -260,7 +261,7 @@ fun FadeBar(
             }
             }
             val tabModifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-            if (liquid) GlassSurface(RoundedCornerShape(28.dp), tabModifier, alpha = GlassTint.NAV_ALPHA, content = tabContent)
+            if (liquid || sakuga) GlassSurface(RoundedCornerShape(28.dp), tabModifier, alpha = GlassTint.NAV_ALPHA, content = tabContent)
             else Box(tabModifier, content = tabContent)
             Box(Modifier.height(navInset))
         }

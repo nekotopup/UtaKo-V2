@@ -99,12 +99,14 @@ fun ApplyTheme(services: Services) {
     val font by services.library.settings.appFont.collectAsState()
     val weight by services.library.settings.fontWeight.collectAsState()
     val paper by services.library.settings.paperStyle.collectAsState()
-    Palette.paperStyle = paper
+    val sakuga by services.library.settings.sakugaStyle.collectAsState()
+    Palette.sakugaStyle = sakuga
+    Palette.paperStyle = paper && !sakuga
     Palette.appFont = font
     Palette.fontWeight = weight
-    Palette.liquidGlass = liquidGlass && !paper
+    Palette.liquidGlass = liquidGlass && !Palette.paperStyle && !sakuga
     val system = androidx.compose.foundation.isSystemInDarkTheme()
-    Palette.dark = !paper && when (theme) { com.utako.app.data.ThemeMode.DARK -> true; com.utako.app.data.ThemeMode.LIGHT -> false; else -> system }
+    Palette.dark = !Palette.paperStyle && when (theme) { com.utako.app.data.ThemeMode.DARK -> true; com.utako.app.data.ThemeMode.LIGHT -> false; else -> system }
     val accentColor by services.library.settings.accentColor.collectAsState()
     Palette.accentChoice = AccentChoice.of(accent)
     Palette.custom = if (Palette.accentChoice == AccentChoice.CUSTOM) readableAccent(androidx.compose.ui.graphics.Color(accentColor)) else null
@@ -141,10 +143,10 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     // the window takes the colour of the cover that plays
     val cover = state.current?.let { it.thumbnailUrl ?: it.localThumbPath }
     val tint by produceState<Color?>(null, cover) { value = cover?.let { c -> Covers.load(artAt(c, false))?.tint() } }
-    Palette.glow = if (Palette.paperStyle) null else tint
+    Palette.glow = if (Palette.paperStyle || Palette.sakugaStyle) null else tint
     val glow by animateColorAsState(tint ?: Palette.accent, tween(600))
     val shading by lib.settings.themeGlow.collectAsState()
-    val shadingStrength = if (Palette.paperStyle) 0f else when (shading) { com.utako.app.data.EffectLevel.OFF -> 0f; com.utako.app.data.EffectLevel.SOFT -> 1f; com.utako.app.data.EffectLevel.STRONG -> 1.5f }
+    val shadingStrength = if (Palette.paperStyle || Palette.sakugaStyle) 0f else when (shading) { com.utako.app.data.EffectLevel.OFF -> 0f; com.utako.app.data.EffectLevel.SOFT -> 1f; com.utako.app.data.EffectLevel.STRONG -> 1.5f }
     val base by animateColorAsState(lerp(Palette.bg, tint ?: Palette.accent, (if (Palette.dark) 0.12f else 0.10f) * shadingStrength), tween(600))
 
     val update by services.library.updates.available.collectAsState()

@@ -39,6 +39,7 @@ enum class AccentChoice(val label: String, val dark: Color, val light: Color) {
  */
 object Palette {
     var paperStyle by mutableStateOf(false)
+    var sakugaStyle by mutableStateOf(false)
     var dark by mutableStateOf(true)
     var liquidGlass by mutableStateOf(false)
     var appFont by mutableStateOf(AppFont.DEFAULT)
@@ -49,18 +50,20 @@ object Palette {
     /** The colour the window glows with: the playing cover's, or the accent when there is none. Set by the window. */
     var glow by mutableStateOf<Color?>(null)
 
-    val bg get() = if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
-    val surface get() = if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
-    val high get() = if (paperStyle) Color(0xFFE6E2D6) else if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
-    val line get() = if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
-    val ink get() = if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
-    val ink2 get() = if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
+    private val sakugaPalette = derivedStateOf { sakugaColors(dark) }
+    internal val sakuga get() = sakugaPalette.value
+    val bg get() = if (sakugaStyle) sakuga.background else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
+    val surface get() = if (sakugaStyle) sakuga.surface else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
+    val high get() = if (sakugaStyle) sakuga.surfaceContainerHigh else if (paperStyle) Color(0xFFE6E2D6) else if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
+    val line get() = if (sakugaStyle) sakuga.outline else if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
+    val ink get() = if (sakugaStyle) sakuga.onSurface else if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
+    val ink2 get() = if (sakugaStyle) sakuga.onSurfaceVariant else if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
     // paper is a light page: it takes the picked accent's light shade
-    val accent get() = custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
+    val accent get() = if (sakugaStyle) sakuga.primary else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
         ?: if (paperStyle) accentChoice.light else if (dark) accentChoice.dark else accentChoice.light
     // text on the accent: the deeper light-theme shade takes white, the bright dark-theme one takes dark ink
-    val onAccent get() = if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
-    val danger get() = if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
+    val onAccent get() = if (sakugaStyle) sakuga.onPrimary else if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
+    val danger get() = if (sakugaStyle) sakuga.error else if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
 }
 
 /**
@@ -134,7 +137,11 @@ private fun Typography.with(f: FontFamily) = copy(
     labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
 )
 
-internal fun uiShape(radius: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.RoundedCornerShape(if (Palette.paperStyle) androidx.compose.ui.unit.Dp(0f) else radius)
+internal fun uiShape(radius: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.RoundedCornerShape(when {
+    Palette.paperStyle -> androidx.compose.ui.unit.Dp(0f)
+    Palette.sakugaStyle -> radius.coerceAtMost(androidx.compose.ui.unit.Dp(15f))
+    else -> radius
+})
 
 internal fun desktopTypography(): Typography {
     val base = Typography().with(Albert)
@@ -150,13 +157,13 @@ internal fun desktopTypography(): Typography {
 @Composable
 fun UtakoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
+        colorScheme = if (Palette.sakugaStyle) Palette.sakuga else (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
             background = Palette.bg, surface = Palette.surface, surfaceContainer = Palette.surface, surfaceContainerHigh = Palette.high,
             outline = Palette.line, outlineVariant = Palette.line, onBackground = Palette.ink, onSurface = Palette.ink,
             onSurfaceVariant = Palette.ink2, primary = Palette.accent, onPrimary = Palette.onAccent,
         ),
         typography = desktopTypography(),
-        shapes = if (Palette.paperStyle) androidx.compose.foundation.shape.RoundedCornerShape(0).let { androidx.compose.material3.Shapes(it, it, it, it, it) } else androidx.compose.material3.Shapes(),
+        shapes = if (Palette.paperStyle || Palette.sakugaStyle) uiShape(androidx.compose.ui.unit.Dp(15f)).let { androidx.compose.material3.Shapes(it, it, it, it, it) } else androidx.compose.material3.Shapes(),
     ) { CompositionLocalProvider(LocalContentColor provides Palette.ink, content = content) }
 }
 

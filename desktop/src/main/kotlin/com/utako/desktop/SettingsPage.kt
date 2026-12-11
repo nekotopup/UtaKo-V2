@@ -83,7 +83,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
 
     fun summary(g: SettingsGroup) = when (g) {
         SettingsGroup.Sound -> "Crossfade ${if (fade == 0) "off" else "$fade s"}, Equalizer: ${if (eqOn) eqPreset?.removePrefix(com.utako.app.player.AUTOEQ_PREFIX) ?: "Custom" else "Off"}"
-        SettingsGroup.Look -> if (Palette.paperStyle) "Paper style · cream, green and monospace" else "${when (theme) { ThemeMode.PHONE -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${AccentChoice.of(accent).label} accent"
+        SettingsGroup.Look -> if (Palette.sakugaStyle) "Sakuga VFX · lavender, pink and ink" else if (Palette.paperStyle) "Paper style · cream, green and monospace" else "${when (theme) { ThemeMode.PHONE -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${AccentChoice.of(accent).label} accent"
         SettingsGroup.Music -> if (hide) "Hiding clips and voice notes" else "Showing all audio"
         SettingsGroup.Lyrics -> "${com.utako.app.data.Lyrics.SOURCES.count { it !in lyricsOff }} of ${com.utako.app.data.Lyrics.SOURCES.size} sources on"
         SettingsGroup.Storage -> use?.let { "${sizeText(it.total)} used by Utako" } ?: "Counting…"

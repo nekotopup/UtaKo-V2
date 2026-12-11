@@ -10,6 +10,8 @@ plugins {
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 
+tasks.processResources { from(rootProject.file("licenses/sakuga-vfx-MIT.txt")) { into("licenses") } }
+
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)

@@ -126,7 +126,7 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
     Row(
         modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
             // real glass: what scrolls behind the bar is blurred, then tinted
-            .then(if (Palette.liquidGlass) Modifier.liquidChrome(haze, RoundedCornerShape(18.dp)) else Modifier
+            .then(if (Palette.sakugaStyle) Modifier.sakugaPanel() else if (Palette.liquidGlass) Modifier.liquidChrome(haze, RoundedCornerShape(18.dp)) else Modifier
                 .hazeEffect(haze) {
                     style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = 28.dp)
                 }
