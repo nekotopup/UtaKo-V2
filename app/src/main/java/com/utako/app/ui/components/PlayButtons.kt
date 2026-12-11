@@ -29,6 +29,16 @@ import com.utako.app.ui.theme.LocalSakugaStyle
 import com.utako.app.ui.theme.sakugaPanel
 import com.utako.app.ui.theme.sakugaPress
 
+/** Keep effects outside Material's clipped icon face and share its real press/cancel events. */
+@Composable
+internal fun SakugaIconButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    androidx.compose.material3.IconButton(onClick, modifier.sakugaPress(source, primary), interactionSource = source, content = content)
+}
+
 /** Play (filled with the accent) and Shuffle, side by side, under a list's title. */
 @Composable
 fun PlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier) {

@@ -1,11 +1,15 @@
 package com.utako.app.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.utako.app.data.EffectLevel
@@ -61,6 +65,50 @@ class SakugaThemeTest {
         compose.onNodeWithText("Play").performTouchInput { down(center); cancel() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, plays) }
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun playerAndIconControlsDrawReleaseAnimationAndSettleAfterCancel() {
+        compose.mainClock.autoAdvance = false
+        var view: android.view.View? = null
+        var clicks = 0
+        compose.setContent {
+            view = androidx.compose.ui.platform.LocalView.current
+            MusicTheme(mode = ThemeMode.LIGHT, sakugaStyle = true) {
+                Column(androidx.compose.ui.Modifier
+                    .background(MaterialTheme.colorScheme.background).padding(100.dp)) {
+                    com.utako.app.ui.nowplaying.PlayPauseButton(com.utako.app.player.PlayerUiState()) { clicks++ }
+                    com.utako.app.ui.components.SakugaIconButton({ clicks++ }) {
+                        androidx.compose.material3.Text("Next")
+                    }
+                }
+            }
+        }
+        fun pixels(): IntArray {
+            compose.waitForIdle()
+            val v = view!!
+            val bitmap = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+            return try {
+                compose.runOnUiThread { v.draw(android.graphics.Canvas(bitmap)) }
+                IntArray(bitmap.width * bitmap.height).also {
+                    bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                }
+            } finally { bitmap.recycle() }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        val idle = pixels()
+        for (node in listOf(compose.onNodeWithContentDescription("Play"), compose.onNodeWithText("Next"))) {
+            node.performTouchInput { down(center); up() }
+            compose.mainClock.advanceTimeBy(80)
+            assertFalse("Release must draw visible motion", idle.contentEquals(pixels()))
+            compose.mainClock.advanceTimeBy(2_000)
+            assertTrue("Effects must stop when settled", idle.contentEquals(pixels()))
+            node.performTouchInput { down(center); cancel() }
+            compose.mainClock.advanceTimeBy(2_000)
+            assertTrue("Cancelled presses must settle without effects", idle.contentEquals(pixels()))
+        }
+        compose.runOnIdle { assertEquals(2, clicks) }
     }
 
     @Test fun themeFollowsModeRestoresSavedChoicesAndButtonsStillWork() {

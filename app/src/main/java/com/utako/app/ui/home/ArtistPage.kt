@@ -87,6 +87,7 @@ import com.utako.app.ui.components.LocalNowPlaying
 import com.utako.app.ui.components.PlayingBars
 import com.utako.app.ui.components.coverBitmap
 import com.utako.app.ui.components.tintOf
+import com.utako.app.ui.theme.sakugaPress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -282,9 +283,12 @@ class ArtistNameUi(
 
 @Composable
 internal fun RoundButton(onClick: () -> Unit, enabled: Boolean, size: Dp, fill: Color, ink: Color = Color.White, icon: @Composable () -> Unit) {
-    // the circle is the button itself, so the tap area is the circle and nothing around it is drawn
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // Effects wrap the clipped face, while click semantics and disabled state stay on the button.
     Box(
-        Modifier.size(size).clip(CircleShape).background(fill).clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        Modifier.size(size).sakugaPress(source).clip(CircleShape).background(fill)
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         Alignment.Center,
     ) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (enabled) ink else ink.copy(alpha = .4f)) { icon() } }
 }

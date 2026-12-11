@@ -34,7 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import com.utako.app.ui.Icon
-import androidx.compose.material3.IconButton
+import com.utako.app.ui.components.SakugaIconButton as IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,6 +87,7 @@ import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.LocalSakugaStyle
 import com.utako.app.ui.theme.sakugaPanel
+import com.utako.app.ui.theme.sakugaPress
 
 sealed interface SaveUi {
     data object Unsaved : SaveUi
@@ -448,16 +449,24 @@ private fun LiveBar(onAir: String?, modifier: Modifier) {
     }
 }
 
+/** One shared animated control for songs and live radio. FX stay outside the circular clip. */
+@Composable
+internal fun PlayPauseButton(state: PlayerUiState, onToggle: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    PlayerSurface(CircleShape, Modifier.size(72.dp).sakugaPress(source).clip(CircleShape)
+        .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
+            role = Role.Button, onClick = onToggle), alpha = .28f) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) {
+            com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
+        }
+    }
+}
+
 /** Pause and play only: nothing to skip to, shuffle or repeat. */
 @Composable
 private fun LiveControls(state: PlayerUiState, onToggle: () -> Unit, modifier: Modifier) {
     Box(modifier.fillMaxWidth(), Alignment.Center) {
-        PlayerSurface(CircleShape, Modifier.size(72.dp).clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onToggle), alpha = .28f) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
-            }
-        }
+        PlayPauseButton(state, onToggle)
     }
 }
 
@@ -677,12 +686,7 @@ private fun Controls(
             onShuffle()
         }
         IconButton(onPrev, Modifier.size(64.dp)) { Icon(Icons.Prev, "Previous song", Modifier.size(40.dp)) }
-        PlayerSurface(CircleShape, Modifier.size(72.dp).clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onToggle), alpha = .28f) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                com.utako.app.ui.components.PlayGlyph(state, 52.dp, LocalContentColor.current)
-            }
-        }
+        PlayPauseButton(state, onToggle)
         IconButton(onNext, Modifier.size(64.dp)) { Icon(Icons.Next, "Next song", Modifier.size(40.dp)) }
         ToggleIcon(
             if (state.repeatMode == RepeatMode.ONE) Icons.RepeatOne else Icons.Repeat,
