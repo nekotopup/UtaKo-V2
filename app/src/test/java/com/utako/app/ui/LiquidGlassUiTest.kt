@@ -141,6 +141,12 @@ class LiquidGlassUiTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Icon style").assertDoesNotExist()
+        compose.onNodeWithText("Default").performScrollTo().performClick()
+        com.utako.app.ui.settings.LauncherIcon.entries.drop(1).forEach { icon ->
+            compose.onNodeWithText(icon.label).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText("Mono").performClick()
+        compose.onNodeWithText("Mono").assertIsDisplayed()
     }
 
     @Test

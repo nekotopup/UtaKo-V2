@@ -55,7 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.AppFont
 import com.utako.app.data.EffectLevel
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import com.utako.app.data.PlayerSliderStyle
 import com.utako.app.data.Settings
 import com.utako.app.data.ThemeMode
@@ -173,7 +174,11 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     }
                     Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
-                        Image(painterResource(LauncherIcon.entries[i].preview), null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
+                        val size = with(androidx.compose.ui.platform.LocalDensity.current) { 38.dp.roundToPx() }
+                        val icon = remember(context, i, size) {
+                            context.getDrawable(LauncherIcon.entries[i].preview)!!.toBitmap(size, size).asImageBitmap()
+                        }
+                        Image(icon, null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
                     }) { i ->
                         launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
                         launcher = currentLauncherIcon(context)
