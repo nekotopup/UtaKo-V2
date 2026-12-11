@@ -140,7 +140,7 @@ fun GlassSurface(
     val scheme = MaterialTheme.colorScheme
     val host = LocalGlassSource.current
     if (LocalSakugaStyle.current) {
-        Box(modifier.sakugaPanel(), content = content)
+        Box(modifier.sakugaPanel(shape = shape), content = content)
         return
     }
     if (!LocalLiquidGlass.current || host == null) {
@@ -212,7 +212,7 @@ fun GlassSurface(
 /** Tinted non-liquid mini-player fallback. Native glass uses GlassSurface, never a no-op modifier. */
 @Composable
 fun Modifier.glass(shape: Shape): Modifier {
-    if (LocalSakugaStyle.current) return sakugaPanel()
+    if (LocalSakugaStyle.current) return sakugaPanel(shape = shape)
     val dark = isDark()
     val tint = if (dark) GlassTint.dark else GlassTint.light
     return clip(shape).background(tint).border(1.dp,

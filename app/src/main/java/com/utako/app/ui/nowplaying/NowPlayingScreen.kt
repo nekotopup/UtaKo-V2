@@ -237,7 +237,7 @@ fun NowPlayingContent(
 /** Keep the cover-coloured page visible when glass is off. */
 @Composable
 private fun PlayerSurface(shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, alpha: Float = com.utako.app.ui.theme.GlassTint.LIQUID_ALPHA, content: @Composable BoxScope.() -> Unit) {
-    if (LocalSakugaStyle.current) Box(modifier.sakugaPanel(), content = content)
+    if (LocalSakugaStyle.current) Box(modifier.sakugaPanel(shape = shape), content = content)
     else if (LocalLiquidGlass.current) GlassSurface(shape, modifier, alpha = alpha, content = content)
     else Box(modifier, content = content)
 }

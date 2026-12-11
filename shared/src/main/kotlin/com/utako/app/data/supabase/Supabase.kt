@@ -64,6 +64,8 @@ class Supabase(
     private val mutex = Mutex()
     private var saved = runCatching { JSONObject(store.read().orEmpty()) }.getOrDefault(JSONObject())
     @Volatile private var session: Session? = runCatching { decodeSession(saved.toString()) }.getOrNull()
+    private val _userId = MutableStateFlow(session?.userId)
+    val userIdFlow: StateFlow<String?> = _userId
     private var authGeneration = 0L
     private val _authMessage = MutableStateFlow<String?>(null)
     val authMessage: StateFlow<String?> = _authMessage
@@ -87,11 +89,13 @@ class Supabase(
         saved.optJSONObject("pending_oauth")?.let { value.put("pending_oauth", it) }
         persist(value)
         session = s
+        _userId.value = s?.userId
     }
 
     @Synchronized fun signOut() {
         persist(JSONObject())
         session = null
+        _userId.value = null
         authGeneration++
         _authMessage.value = null
     }
@@ -184,23 +188,41 @@ class Supabase(
     suspend fun accessToken(): String? = mutex.withLock {
         val s = session ?: return@withLock null
         if (System.currentTimeMillis() < s.expiresAt - 60_000) return@withLock s.access
-        val refresh = s.refresh ?: run { keep(null); return@withLock null }
-        val (code, text) = runCatching { postJson("$url/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh)) }
-            .getOrElse { return@withLock s.access }
-        if (code !in 200..299) { log("session ended: $code"); keep(null); return@withLock null }
-        val renewed = parseSessionOrNull(text) ?: return@withLock null
-        renewed.copy(providerToken = s.providerToken, displayName = renewed.displayName ?: s.displayName,
-            avatarUrl = renewed.avatarUrl ?: s.avatarUrl).also(::keep).access
+        val generation = synchronized(this) { authGeneration }
+        val refresh = s.refresh ?: run {
+            synchronized(this) { if (session === s && authGeneration == generation) keep(null) }
+            return@withLock null
+        }
+        val response = try {
+            postJson("$url/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@withLock s.access }
+        synchronized(this) {
+            if (session !== s || authGeneration != generation) return@withLock null
+            val (code, text) = response
+            if (code !in 200..299) { log("session ended: $code"); keep(null); return@withLock null }
+            val renewed = parseSessionOrNull(text)?.takeIf { it.userId == s.userId } ?: return@withLock null
+            renewed.copy(providerToken = s.providerToken, displayName = renewed.displayName ?: s.displayName,
+                avatarUrl = renewed.avatarUrl ?: s.avatarUrl).also(::keep).access
+        }
     }
 
-    suspend fun get(path: String): String = call("GET", path, null, null)
-    suspend fun insert(path: String, body: Any): String = call("POST", path, body, "return=representation,resolution=merge-duplicates")
-    suspend fun patch(path: String, body: Any): String = call("PATCH", path, body, "return=minimal")
-    suspend fun delete(path: String): String = call("DELETE", path, null, "return=minimal")
+    suspend fun get(path: String): String = get(path, userId ?: throw AuthError("Sign in first"))
+    suspend fun insert(path: String, body: Any): String = insert(path, body, userId ?: throw AuthError("Sign in first"))
+    suspend fun patch(path: String, body: Any): String = patch(path, body, userId ?: throw AuthError("Sign in first"))
+    suspend fun delete(path: String): String = delete(path, userId ?: throw AuthError("Sign in first"))
+    suspend fun get(path: String, expectedUserId: String): String = call("GET", path, null, null, expectedUserId)
+    suspend fun insert(path: String, body: Any, expectedUserId: String): String = call("POST", path, body, "return=representation,resolution=merge-duplicates", expectedUserId)
+    suspend fun patch(path: String, body: Any, expectedUserId: String): String = call("PATCH", path, body, "return=minimal", expectedUserId)
+    suspend fun delete(path: String, expectedUserId: String): String = call("DELETE", path, null, "return=minimal", expectedUserId)
 
-    private suspend fun call(method: String, path: String, body: Any?, prefer: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun call(method: String, path: String, body: Any?, prefer: String?, expectedUserId: String): String = withContext(Dispatchers.IO) {
+        require(!path.startsWith("http") && !path.startsWith("/")) { "Expected relative account API path" }
+        if (userId != expectedUserId) throw AuthError("Account changed")
         val token = accessToken() ?: throw AuthError("Sign in first")
-        val builder = Request.Builder().url(if (path.startsWith("http")) path else "$url/rest/v1/$path")
+        synchronized(this@Supabase) {
+            if (session?.userId != expectedUserId || session?.access != token) throw AuthError("Account changed")
+        }
+        val builder = Request.Builder().url("$url/rest/v1/$path")
             .header("apikey", key).header("Authorization", "Bearer $token").header("Accept", "application/json")
         prefer?.let { builder.header("Prefer", it) }
         val b = body?.let { (if (it is String) it else it.toString()).toRequestBody(json) }
@@ -214,6 +236,7 @@ class Supabase(
         client.newCall(builder.build()).execute().use { r ->
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw AuthError(messageOf(text, r.code))
+            if (userId != expectedUserId) throw AuthError("Account changed")
             text
         }
     }

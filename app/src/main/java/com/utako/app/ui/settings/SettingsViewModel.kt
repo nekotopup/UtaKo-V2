@@ -38,6 +38,7 @@ class SettingsViewModel(
     /** Saves the fanart.tv key; a new key also forgets the "no logo found" answers of the old one. */
     val setFanartKey: (String) -> Unit = settings::setFanartKey,
     private val streakPrefs: android.content.SharedPreferences? = null,
+    private val accountListening: com.utako.app.data.AccountListening? = null,
 ) : ViewModel() {
     private val _storage = MutableStateFlow<Storage?>(null)
     /** Null while counting. Counted each time the page opens and after clearing covers. */
@@ -53,23 +54,41 @@ class SettingsViewModel(
     init {
         count()
         viewModelScope.launch {
-            listens.observeAll().collect { rows -> listenRows = rows; listensLoaded = true; refreshStreak() }
+            if (accountListening != null) accountListening.snapshot.collect { refreshStreak() }
+            else listens.observeAll().collect { rows -> listenRows = rows; listensLoaded = true; refreshStreak() }
         }
     }
 
     fun refreshStreak(recover: Boolean = false) {
-        if (!listensLoaded) return
+        val snapshot = accountListening?.snapshot?.value
+        if (snapshot?.loading == true) {
+            _streak.value = listeningStreak(emptySet(), emptySet(), LocalDate.now())
+            return
+        }
+        if (snapshot == null && !listensLoaded) return
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
-        val days = listenRows.filter { it.secondsHeard > 0 && it.startedAt <= System.currentTimeMillis() }
+        if (snapshot?.userId != null && recover) {
+            val owner = snapshot.userId
+            viewModelScope.launch {
+                accountListening?.recover(today, zone, expectedUserId = owner)
+                refreshStreak()
+            }
+            return
+        }
+        val rows = snapshot?.rows ?: listenRows
+        val ledger = if (snapshot?.userId != null) snapshot.recoveryDates else recovered
+        val days = rows.filter { it.secondsHeard > 0 && it.startedAt <= System.currentTimeMillis() }
             .groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
-            .filterValues { rows -> rows.sumOf { it.secondsHeard.toLong() } >= 30 }.keys
-        val next = if (recover) recoverListeningStreak(days, recovered, today) else listeningStreak(days, recovered, today)
-        // Keep past spent dates; dropping them could reconnect old history with a fresh budget after reload.
-        val spent = recovered + next.recoveredDates
-        if (spent != recovered) {
-            streakPrefs?.edit()?.putStringSet("streak_recovered_dates", spent.map { it.toString() }.toSet())?.apply()
-            recovered = spent
+            .filterValues { day -> day.sumOf { it.secondsHeard.toLong() } >= 30 }.keys
+        val next = if (recover) recoverListeningStreak(days, ledger, today) else listeningStreak(days, ledger, today)
+        // Guest recovery dates must never be merged into a signed-in account.
+        if (snapshot?.userId == null) {
+            val spent = recovered + next.recoveredDates
+            if (spent != recovered) {
+                streakPrefs?.edit()?.putStringSet("streak_recovered_dates", spent.map { it.toString() }.toSet())?.apply()
+                recovered = spent
+            }
         }
         _streak.value = next
     }
@@ -99,11 +118,17 @@ class SettingsViewModel(
 
     fun clearSearches() = recentSearches.clear()
 
-    fun clearHistory() = viewModelScope.launch {
-        history.clear(); plays.clear(); listens.clear()
-        recovered = emptySet()
-        streakPrefs?.edit()?.remove("streak_recovered_dates")?.apply()
-        listenRows = emptyList()
-        refreshStreak()
+    fun clearHistory(): kotlinx.coroutines.Job {
+        val owner = accountListening?.snapshot?.value?.userId
+        return viewModelScope.launch {
+            history.clear(); plays.clear()
+            if (accountListening != null) accountListening.clear(expectedUserId = owner) else listens.clear()
+            if (owner == null) {
+                recovered = emptySet()
+                streakPrefs?.edit()?.remove("streak_recovered_dates")?.apply()
+            }
+            listenRows = emptyList()
+            refreshStreak()
+        }
     }
 }

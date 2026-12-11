@@ -181,16 +181,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // only on a fresh start: after turning the phone the same message would be read again
         if (savedInstanceState == null) { shared.value = sharedText(intent); songLink.value = intent.getStringExtra(EXTRA_SONG_ID) }
-        val splash = if (com.utako.app.ui.shouldPlaySplash(savedInstanceState == null, splashPlayed, com.utako.app.ui.components.animationsOff(this))) com.utako.app.ui.SplashStart() else null
-        splashPlayed = true
-        if (splash != null && Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { view ->
-            // our first frame already draws the same logo: note where Android put its icon, and take the system's splash away at once
-            view.iconView?.let { icon ->
-                val at = IntArray(2).also { icon.getLocationInWindow(it) }
-                splash.icon.value = androidx.compose.ui.geometry.Offset(at[0] + icon.width / 2f, at[1] + icon.height / 2f)
-            }
-            view.remove()
-        }
         enableEdgeToEdge()
         val container = (application as MusicApp).container
         // the account sync runs while the app is open; starting it here rather than in MusicApp keeps it out of tests
@@ -213,14 +203,12 @@ class MainActivity : ComponentActivity() {
             val paperStyle by container.settings.paperStyle.collectAsStateWithLifecycle()
             val sakugaStyle by container.settings.sakugaStyle.collectAsStateWithLifecycle()
             MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle, sakugaStyle = sakugaStyle) {
-                AppShell(container, shared.value, splash, { shared.value = null }, songLink.value, { songLink.value = null })
+                AppShell(container, shared.value, { shared.value = null }, songLink.value, { songLink.value = null })
             }
         }
     }
 
     companion object {
-        /** Once per process: coming back to a living app is not a cold start. */
-        var splashPlayed = false
         const val EXTRA_SONG_ID = "utako.song_id"
     }
 }
@@ -229,7 +217,7 @@ class MainActivity : ComponentActivity() {
 private data class MenuTarget(val song: Song, val playlistId: Long? = null, val fromPlayer: Boolean = false, val queueIndex: Int? = null, val forYou: Boolean = false)
 
 @Composable
-fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.ui.SplashStart? = null, onSharedRead: () -> Unit = {}, linkedSongId: String? = null, onSongLinkRead: () -> Unit = {}) {
+fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Unit = {}, linkedSongId: String? = null, onSongLinkRead: () -> Unit = {}) {
     val nav = rememberNavController()
     val backEntry by nav.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route
@@ -240,7 +228,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     // an artist's photo and a playlist's cover run up under the status bar, so those pages get no top padding and no orange glow
     val artistPage = route == Routes.PLAYLIST || (route == Routes.PAGE && backEntry?.arguments?.getString("type") == SearchType.ARTISTS.name)
 
-    val home: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(c.source, c.db.history(), c.db.songs(), c.player, c.recentSearches, c.db.plays().observeMostPlayed(5), c.localMusic.songs, c::warm, c.db.listens().observeAll(), c.forYou) } })
+    val listeningOwner by c.supabase.userIdFlow.collectAsStateWithLifecycle()
+    val home: HomeViewModel = viewModel(key = "home-listening:$listeningOwner", factory = viewModelFactory { initializer { HomeViewModel(c.source, c.db.history(), c.db.songs(), c.player, c.recentSearches, c.db.plays().observeMostPlayed(5), c.localMusic.songs, c::warm, c.listens.observeAll(), c.forYou) } })
     val savedVm: SavedViewModel = viewModel(factory = viewModelFactory { initializer { SavedViewModel(c.db.songs(), c.downloads, c.player, c.localMusic, c.db.history(), c.restoreQueue) } })
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val backupActions = com.utako.app.ui.settings.rememberBackupActions(viewModel(factory = viewModelFactory { initializer {
@@ -253,9 +242,9 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val artistNames = remember { com.utako.app.ui.names.ArtistNames(c.settings, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "artist_logos")), c.artistLogos) }
     val playlistCovers = remember { com.utako.app.data.PlaylistCovers(java.io.File(c.filesDir, "playlist_covers")) }
     val plVm: PlaylistsViewModel = viewModel(factory = viewModelFactory { initializer { PlaylistsViewModel(c.db.playlists(), c.db.songs(), c.player, com.utako.app.data.PlaylistOrders(c.prefs), playlistCovers, com.utako.app.data.NameLogos(java.io.File(c.filesDir, "playlist_logos")), c.downloads) } })
-    val listeningRow: com.utako.app.ui.listening.ListeningRowViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningRowViewModel(c.db.listens()) } })
-    val settingsVm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer {
-        SettingsViewModel(c.settings, c.recentSearches, c.db.history(), c.db.plays(), c.db.listens(), c.db.songs(), java.io.File(c.filesDir, "songs"), c.imageClient.cache, c.songCache, c.resolver::clear, appContext.getDatabasePath("music.db").parentFile, c::setFanartKey, streakPrefs = c.prefs)
+    val listeningRow: com.utako.app.ui.listening.ListeningRowViewModel = viewModel(key = "listening-row:$listeningOwner", factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningRowViewModel(c.listens) } })
+    val settingsVm: SettingsViewModel = viewModel(key = "settings-listening:$listeningOwner", factory = viewModelFactory { initializer {
+        SettingsViewModel(c.settings, c.recentSearches, c.db.history(), c.db.plays(), c.listens, c.db.songs(), java.io.File(c.filesDir, "songs"), c.imageClient.cache, c.songCache, c.resolver::clear, appContext.getDatabasePath("music.db").parentFile, c::setFanartKey, streakPrefs = c.prefs, accountListening = c.accountListening)
     } })
     val importVm: ImportViewModel = viewModel(factory = viewModelFactory { initializer { ImportViewModel({ SpotifyImport.fetch(c.client, it) }, c.source, c.db.playlists(), c.db.songs()) } })
     val artistsVm: com.utako.app.ui.home.ArtistsHomeViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.home.ArtistsHomeViewModel(c.settings, com.utako.app.data.ArtistSongs(c.source)) } })
@@ -400,15 +389,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
     val plCovers by plVm.covers.collectAsStateWithLifecycle()
     val covered = (!firstSeen && fresh != false) || (pickArtists > 0 && pickingOpen)
 
-    // the splash's bars fly only to Home or Welcome when nothing covers them; anything else gets its plain fade
-    val splashPage by androidx.compose.runtime.rememberUpdatedState(when {
-        !firstSeen -> if (fresh == true) com.utako.app.ui.SplashPage.WELCOME else null
-        route == Routes.LISTEN && incoming == null && picture == null && !showPlayer && !covered -> com.utako.app.ui.SplashPage.HOME
-        else -> null
-    })
-
     CompositionLocalProvider(LocalImageClient provides c.imageClient) {
-        com.utako.app.ui.SplashHost(splash, { splashPage }) {
+        Box(Modifier.fillMaxSize()) {
             // under the first-launch screens the app is not drawn, so touches and screen readers can't reach it
             if (!covered) Scaffold(
                 // the Spotifried story is dark on either theme, up under the status bar too
@@ -467,7 +449,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             })
                         }
                         composable(Routes.LISTENING) {
-                            val vm: com.utako.app.ui.listening.ListeningViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningViewModel(c.db.listens()) } })
+                            val vm: com.utako.app.ui.listening.ListeningViewModel = viewModel(key = "listening:$listeningOwner", factory = viewModelFactory { initializer { com.utako.app.ui.listening.ListeningViewModel(c.listens) } })
                             val savedIds by home.savedIds.collectAsStateWithLifecycle()
                             com.utako.app.ui.listening.ListeningScreen(vm, savedIds, player.isPlaying && !showPlayer, { nav.popBackStack() }, plVm::play, openMenu, { name -> home.onQueryChanged(name); goTo(Routes.SEARCH) }, { nav.navigate(Routes.SPOTIFRIED) { launchSingleTop = true } }, inset)
                         }
@@ -476,7 +458,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                             com.utako.app.ui.radio.RadioScreen(vm, player.current?.id, { nav.popBackStack() }, inset)
                         }
                         composable(Routes.SPOTIFRIED) {
-                            val vm: com.utako.app.ui.spotifried.SpotifriedViewModel = viewModel(factory = viewModelFactory { initializer { com.utako.app.ui.spotifried.SpotifriedViewModel(c.db.listens().observeAll(), c.db.songYears().observeAll(), name = c.settings.name) } })
+                            val vm: com.utako.app.ui.spotifried.SpotifriedViewModel = viewModel(key = "recap:$listeningOwner", factory = viewModelFactory { initializer { com.utako.app.ui.spotifried.SpotifriedViewModel(c.listens.observeAll(), c.db.songYears().observeAll(), name = c.settings.name) } })
                             LaunchedEffect(Unit) { com.utako.app.data.spotifried.enqueueYearLookup(context) }
                             com.utako.app.ui.spotifried.SpotifriedScreen(vm, { nav.popBackStack() }, inset)
                         }
@@ -492,6 +474,9 @@ fun AppShell(c: AppContainer, sharedText: String? = null, splash: com.utako.app.
                         composable(Routes.ACCOUNT) {
                             com.utako.app.ui.account.AccountScreen(
                                 c.supabase, c.account, c.youtube, c.deviceId, { nav.popBackStack() }, inset,
+                                accountListening = c.accountListening,
+                                guestRecoveryDates = c.prefs.getStringSet("streak_recovered_dates", emptySet()).orEmpty()
+                                    .mapNotNull { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }.toSet(),
                                 onImport = { name, songs ->
                                     plVm.createWith(name, songs) { id, _ ->
                                         // the callback is not a coroutine: the snackbar needs one of its own

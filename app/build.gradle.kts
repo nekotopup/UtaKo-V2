@@ -38,8 +38,8 @@ android {
         applicationId = "com.utako.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 44
-        versionName = "1.5.9"
+        versionCode = 46
+        versionName = "1.6.0"
         // shown under Settings > About, so it is clear when the YouTube reader is due an update
         buildConfigField("String", "NEWPIPE_VERSION", "\"${libs.versions.newpipe.get()}\"")
         // fanart.tv's key for this app (public on purpose: it only reads public logos); empty = listeners bring their own

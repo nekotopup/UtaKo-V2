@@ -7,8 +7,8 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
 @Database(
-    entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongEntity::class, HistoryEntity::class, PlayCountEntity::class, ListenEntity::class, SongYearEntity::class, SongNoteEntity::class, RelatedEntity::class],
-    version = 10,
+    entities = [SongEntity::class, PlaylistEntity::class, PlaylistSongEntity::class, HistoryEntity::class, PlayCountEntity::class, ListenEntity::class, SongYearEntity::class, SongNoteEntity::class, RelatedEntity::class, AccountListenEntity::class, AccountRecoveryEntity::class, AccountListeningStateEntity::class],
+    version = 11,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,6 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun songYears(): SongYearDao
     abstract fun notes(): SongNoteDao
     abstract fun related(): RelatedDao
+    abstract fun accountListening(): AccountListeningDao
 
     /** One upgrade as plain SQL. The phone and the desktop each wrap it in the kind of migration their Room needs. */
     class Step(val from: Int, val to: Int, val sql: List<String>)
@@ -52,7 +53,13 @@ abstract class AppDatabase : RoomDatabase() {
         /** The playlist's id in the listener's account, once it has been synced there. */
         val ADD_REMOTE_ID = Step(9, 10, listOf("ALTER TABLE `playlists` ADD COLUMN `remoteId` TEXT"))
 
-        val STEPS = listOf(ADD_PLAYS, ADD_ADDED_AT, ADD_LISTENS, ADD_SONG_YEARS, ADD_SONG_NOTES, ADD_PLAYLIST_COVER, ADD_RELATED, ADD_NAME_LOOK, ADD_REMOTE_ID)
+        val ADD_ACCOUNT_LISTENING = Step(10, 11, listOf(
+            "CREATE TABLE IF NOT EXISTS `account_listens` (`userId` TEXT NOT NULL, `deviceId` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `songId` TEXT NOT NULL, `secondsHeard` INTEGER NOT NULL, `skipped` INTEGER NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, `durationSec` INTEGER NOT NULL, `thumbnailUrl` TEXT, `pending` INTEGER NOT NULL, PRIMARY KEY(`userId`, `deviceId`, `startedAt`))",
+            "CREATE TABLE IF NOT EXISTS `account_recoveries` (`userId` TEXT NOT NULL, `date` TEXT NOT NULL, `recoveredAt` INTEGER NOT NULL, `pending` INTEGER NOT NULL, PRIMARY KEY(`userId`, `date`))",
+            "CREATE TABLE IF NOT EXISTS `account_listening_state` (`userId` TEXT NOT NULL, `clearedBefore` INTEGER NOT NULL, PRIMARY KEY(`userId`))",
+        ))
+
+        val STEPS = listOf(ADD_PLAYS, ADD_ADDED_AT, ADD_LISTENS, ADD_SONG_YEARS, ADD_SONG_NOTES, ADD_PLAYLIST_COVER, ADD_RELATED, ADD_NAME_LOOK, ADD_REMOTE_ID, ADD_ACCOUNT_LISTENING)
 
         /** The upgrades for a Room that opens the file through a SQLite driver, which is how the desktop app does it. */
         fun driverMigrations(): Array<Migration> = STEPS.map { step ->

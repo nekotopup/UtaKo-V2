@@ -74,7 +74,7 @@ jobs:
         with:
           name: utako-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
+          retention-days: 3
 
       - name: Restore release signing key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -127,7 +127,7 @@ jobs:
           name: utako-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
       - name: Remove release signing files
         if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -140,4 +140,4 @@ jobs:
           path: |
             app/build/reports/
             shared/build/reports/
-          retention-days: 14
+          retention-days: 3

@@ -94,7 +94,8 @@ class AppContainer(private val context: Context) {
     /** One lyrics lookup for Now playing and Share, so a song's lyrics are fetched once. */
     val lyrics = com.utako.app.data.LyricsSource(client) { settings.lyricsOff.value }
     val historyRecorder = HistoryRecorder(db.history(), db.songs())
-    val listenLog = com.utako.app.data.ListenLog(db.listens())
+    val listenLog get() = accountListening.writer
+    val listens get() = accountListening.dao
     val events = PlaybackEvents()
     val sleepTimer = com.utako.app.player.SleepTimer()
     /** Live picture of the sound, drawn on the Equalizer page. */
@@ -153,9 +154,11 @@ class AppContainer(private val context: Context) {
     }
     /** A name for this install in the listening log, so two phones' lines never claim the same key. */
     val deviceId: String get() = prefs.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() }
+    val accountListening by lazy { com.utako.app.data.AccountListening(supabase, db, deviceId) }
     val account by lazy {
         com.utako.app.data.supabase.AccountSync(
             supabase, db.playlists(), db.songs(), db.listens(), deviceId,
+            accountListening = accountListening,
             lastQueue = { runCatching { java.io.File(context.filesDir, "last_queue.json").readText() }.getOrNull() },
         ).also { it.start() }
     }

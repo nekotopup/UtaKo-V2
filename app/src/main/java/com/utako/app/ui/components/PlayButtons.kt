@@ -61,19 +61,16 @@ fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: ()
     val panelFill = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonFill else fill
     val panelInk = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonInk else ink
     val frame = modifier.height(48.dp)
-        .then(if (sakuga) Modifier.sakugaPress(source, primary).sakugaPanel(panelFill) else Modifier.clip(shape))
+        .then(if (sakuga) Modifier.sakugaPress(source, primary).sakugaPanel(panelFill, shape) else Modifier.clip(shape))
         .then(if (paper) Modifier.border(1.dp, ink, shape) else Modifier)
         .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
     val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
-        Row(Modifier.then(if (sakuga) Modifier.padding(end = 6.dp, bottom = 7.dp) else Modifier)
-            .fillMaxHeight().padding(start = 16.dp, end = 20.dp),
+        Row(Modifier.fillMaxHeight().padding(start = 16.dp, end = 20.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             CompositionLocalProvider(LocalContentColor provides panelInk) {
                 if (icon != null) Icon(icon, null, Modifier.size(20.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge,
-                    fontStyle = if (sakuga) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
-                    fontWeight = if (sakuga) androidx.compose.ui.text.font.FontWeight.ExtraBold else null)
+                Text(label, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

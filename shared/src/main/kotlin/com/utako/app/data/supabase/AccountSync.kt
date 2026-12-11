@@ -1,5 +1,6 @@
 package com.utako.app.data.supabase
 
+import com.utako.app.data.AccountListening
 import com.utako.app.data.Log
 import com.utako.app.data.db.ListenDao
 import com.utako.app.data.db.PlaylistDao
@@ -45,6 +46,7 @@ class AccountSync(
     private val lastQueue: () -> String?,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val now: () -> Long = System::currentTimeMillis,
+    private val accountListening: AccountListening? = null,
 ) {
     private val _state = MutableStateFlow<SyncState>(if (supabase.signedIn) SyncState.Busy("Starting") else SyncState.SignedOut)
     val state: StateFlow<SyncState> = _state
@@ -59,6 +61,8 @@ class AccountSync(
     private val oneAtATime = Mutex()
     /** The playlist list as it was last sent, so an unchanged library costs no request at all. */
     private var pushedPlaylists: String? = null
+    private var syncOwner: String? = null
+    private fun checkOwner(owner: String) { if (supabase.userId != owner) throw AuthError("Account changed") }
 
     fun start() {
         if (started) return
@@ -76,13 +80,15 @@ class AccountSync(
     fun syncNow() = scope.launch { runSync() }
 
     private suspend fun runSync() = oneAtATime.withLock {
-        if (!supabase.signedIn) { _state.value = SyncState.SignedOut; return@withLock }
+        val owner = supabase.userId ?: run { _state.value = SyncState.SignedOut; return@withLock }
+        if (syncOwner != owner) { pushedPlaylists = null; pushedQueue = null; syncOwner = owner }
         _state.value = SyncState.Busy("Syncing")
         try {
-            pushPlaylistsIfChanged()
-            pullPlaylists()
-            pushListens()
-            pushResume()
+            accountListening?.sync(owner)
+            pushPlaylistsIfChanged(owner)
+            pullPlaylists(owner)
+            pushResume(owner)
+            checkOwner(owner)
             _state.value = SyncState.Done(now())
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             Log.w("account", "sync: ${e.message}")
@@ -94,34 +100,36 @@ class AccountSync(
 
     // ---- playlists -------------------------------------------------------------------------------------------------
 
-    private suspend fun pushPlaylistsIfChanged() {
+    private suspend fun pushPlaylistsIfChanged(owner: String) {
+        checkOwner(owner)
         val local = playlists.all()
         val songsOf = local.associate { p -> p.id to playlists.rows(p.id).map { it.songId } }
         val signature = local.joinToString("\n") { p -> "${p.id}|${p.remoteId}|${p.name}|${songsOf[p.id]?.joinToString(",")}" }
         if (signature == pushedPlaylists) return
         for (p in local) {
             val ids = songsOf[p.id].orEmpty().filterNot { it.startsWith("local:") }
-            ids.chunked(200).forEach { chunk -> songs.byIds(chunk).forEach { upsertSong(it) } }
+            ids.chunked(200).forEach { chunk -> songs.byIds(chunk).forEach { upsertSong(it, owner) } }
             val remote = p.remoteId
-                ?: idOf(supabase.insert("playlists", JSONObject().put("name", p.name).put("created_at", p.createdAt)))?.also { playlists.setRemoteId(p.id, it) }
+                ?: idOf(supabase.insert("playlists", JSONObject().put("user_id", owner).put("name", p.name).put("created_at", p.createdAt), owner))?.also { checkOwner(owner); playlists.setRemoteId(p.id, it) }
                 ?: continue
-            supabase.patch("playlists?id=eq.$remote", JSONObject().put("name", p.name).put("updated_at", isoNow()))
+            supabase.patch("playlists?id=eq.$remote", JSONObject().put("name", p.name).put("updated_at", isoNow()), owner)
             // no upsert on an order change: take the entries away and put them back the way this phone has them
-            supabase.delete("playlist_songs?playlist_id=eq.$remote")
+            supabase.delete("playlist_songs?playlist_id=eq.$remote", owner)
             if (ids.isNotEmpty()) supabase.insert("playlist_songs", JSONArray(ids.mapIndexed { i, id ->
-                JSONObject().put("playlist_id", remote).put("user_id", supabase.userId).put("song_id", id).put("position", i)
-            }))
+                JSONObject().put("playlist_id", remote).put("user_id", owner).put("song_id", id).put("position", i)
+            }), owner)
         }
         pushedPlaylists = signature
     }
 
-    private suspend fun pullPlaylists() {
+    private suspend fun pullPlaylists(owner: String) {
         // the songs hang off playlist_songs, not off the playlist: the nested select goes through the entry
         val text = supabase.get(
-            "playlists?select=id,name,created_at,playlist_songs(song_id,position,added_at,songs(id,title,artist,duration_sec,thumbnail_url))&order=created_at",
+            "playlists?select=id,name,created_at,playlist_songs(song_id,position,added_at,songs(id,title,artist,duration_sec,thumbnail_url))&order=created_at", owner,
         )
         val list = runCatching { JSONArray(text) }.getOrNull() ?: return
         for (i in 0 until list.length()) {
+            checkOwner(owner)
             val o = list.optJSONObject(i) ?: continue
             val remote = o.optString("id").takeIf { it.isNotBlank() } ?: continue
             val name = o.optString("name", "Playlist")
@@ -141,37 +149,22 @@ class AccountSync(
         }
     }
 
-    private suspend fun upsertSong(s: SongEntity) = supabase.insert(
+    private suspend fun upsertSong(s: SongEntity, owner: String) = supabase.insert(
         "songs", JSONObject().put("id", s.id).put("title", s.title).put("artist", s.artist)
-            .put("duration_sec", s.durationSec).put("thumbnail_url", s.thumbnailUrl).put("updated_at", isoNow()),
+            .put("duration_sec", s.durationSec).put("thumbnail_url", s.thumbnailUrl).put("updated_at", isoNow()), owner,
     )
 
-    // ---- listening log ---------------------------------------------------------------------------------------------
-
-    /** The newest line moved to the account; the next push starts after it. */
-    private var pushedUpTo = 0L
-
-    private suspend fun pushListens() {
-        val rows = listens.since(pushedUpTo).filterNot { it.songId.startsWith("local:") }.take(MAX_LISTENS)
-        if (rows.isEmpty()) return
-        rows.map { it.songId }.distinct().chunked(200).forEach { ids -> songs.byIds(ids).forEach { upsertSong(it) } }
-        supabase.insert("listens", JSONArray(rows.map {
-            JSONObject().put("user_id", supabase.userId).put("device_id", deviceId).put("started_at", it.startedAt)
-                .put("song_id", it.songId).put("seconds_heard", it.secondsHeard).put("skipped", it.skipped)
-        }))
-        // a line written while this ran waits for the next push
-        pushedUpTo = rows.maxOf { it.startedAt } + 1
-    }
+    // Unowned legacy history is deliberately never uploaded. AccountListening owns two-way listening sync.
 
     // ---- last position ---------------------------------------------------------------------------------------------
 
     private var pushedQueue: String? = null
 
     /** The queue as the player saved it, so the same account on another device can go on from there. */
-    private suspend fun pushResume() {
+    private suspend fun pushResume(owner: String) {
         val queue = lastQueue() ?: return
         if (queue == pushedQueue) return
-        supabase.insert("resume", JSONObject().put("user_id", supabase.userId).put("queue", JSONObject(queue)).put("updated_at", isoNow()))
+        supabase.insert("resume", JSONObject().put("user_id", owner).put("queue", JSONObject(queue)).put("updated_at", isoNow()), owner)
         pushedQueue = queue
     }
 

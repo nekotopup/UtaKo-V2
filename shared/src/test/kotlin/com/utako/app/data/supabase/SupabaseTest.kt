@@ -199,7 +199,8 @@ class SupabaseTest {
         val store = MemorySessionStore(oldSession.replace("4102444800000", "0"))
         val s = api(store)
         val answer = callback(s)
-        server.enqueue(MockResponse().setBody(tokenResponse))
+        // Refresh must retain its owner; changing accounts requires the explicit OAuth exchange below.
+        server.enqueue(MockResponse().setBody(tokenResponse.replace("u9", "u1")))
         assertEquals("at", s.accessToken())
         assertEquals("/auth/v1/token?grant_type=refresh_token", server.takeRequest().path)
         assertTrue(org.json.JSONObject(store.read()!!).has("pending_oauth"))

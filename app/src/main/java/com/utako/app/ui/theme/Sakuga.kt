@@ -12,12 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 // Native port of finktheartist/sakuga-vfx/button. MIT: licenses/sakuga-vfx-MIT.txt.
 internal val SakugaAccent = Accent(Color(0xFF9E9CFF), Color(0xFF5954B4))
@@ -59,22 +59,21 @@ internal fun sakugaColors(dark: Boolean): androidx.compose.material3.ColorScheme
     )
 }
 
-/** Upstream's hard lavender shadow, ink stroke and rounded card; bounds stay unchanged. */
+/** Preserve each surface's shape and content bounds; comic detail stays quiet at rest. */
 @Composable
-internal fun Modifier.sakugaPanel(fill: Color = MaterialTheme.colorScheme.surface): Modifier {
+internal fun Modifier.sakugaPanel(
+    fill: Color = MaterialTheme.colorScheme.surface, shape: Shape = RoundedCornerShape(15.dp),
+): Modifier {
     if (!LocalSakugaStyle.current) return this
-    val line = MaterialTheme.colorScheme.onBackground
-    val shade = if (isDark()) Color(0xFF5954B4) else Color(0xFFB8B3FF)
+    val line = MaterialTheme.colorScheme.outline.copy(alpha = .3f)
+    val shade = MaterialTheme.colorScheme.primary.copy(alpha = .14f)
     return drawWithCache {
-        val shadow = Offset(6.dp.toPx(), 7.dp.toPx())
-        val radius = CornerRadius(15.dp.toPx())
-        val panel = Size((size.width - shadow.x).coerceAtLeast(0f), (size.height - shadow.y).coerceAtLeast(0f))
-        val width = 3.2.dp.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val width = 1.dp.toPx()
         onDrawBehind {
-            drawRoundRect(shade, shadow, panel, radius)
-            drawRoundRect(fill, size = panel, cornerRadius = radius)
-            drawRoundRect(line, Offset(width / 2, width / 2),
-                Size((panel.width - width).coerceAtLeast(0f), (panel.height - width).coerceAtLeast(0f)), radius, style = Stroke(width))
+            translate(0f, 2.dp.toPx()) { drawOutline(outline, shade) }
+            drawOutline(outline, fill)
+            drawOutline(outline, line, style = Stroke(width))
         }
     }
 }
@@ -103,9 +102,9 @@ internal fun Modifier.sakugaPress(source: MutableInteractionSource, primary: Boo
             if (interaction is PressInteraction && !still) {
                 movement?.cancel()
                 movement = launch {
-                    if (release) squash.snapTo(minOf(squash.value, if (primary) .6f else .8f))
-                    squash.animateTo(if (active != null) { if (primary) .5f else .72f } else 1f,
-                        spring(dampingRatio = 15f / (2f * sqrt(520f)), stiffness = 520f))
+                    if (release) squash.snapTo(minOf(squash.value, if (primary) .92f else .97f))
+                    squash.animateTo(if (active != null) { if (primary) .88f else .96f } else 1f,
+                        spring(dampingRatio = .65f, stiffness = 520f))
                 }
             }
             if (release && !still) {

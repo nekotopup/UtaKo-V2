@@ -4,8 +4,10 @@
     <path android:fillColor="#103F61" android:pathData="M0,0 H108 V108 H0 Z" />
     <path android:fillColor="#1D7093" android:pathData="M0,57 C20,40 34,72 54,55 C77,37 88,67 108,51 V108 H0 Z" />
     <path android:fillColor="#299CAF" android:pathData="M0,78 C21,61 35,93 56,76 C76,59 91,87 108,73 V108 H0 Z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.85" android:scaleY="0.85">
     <path android:strokeColor="#E8FBFF" android:strokeWidth="7.5" android:strokeLineCap="round"
         android:pathData="M37,43 V58 C37,68 44,75 54,75 C64,75 71,68 71,58 V43" />
     <path android:strokeColor="#8AE3EC" android:strokeWidth="5.2" android:strokeLineCap="round"
         android:pathData="M37,41 C43,30 48,33 54,41 C60,50 65,51 71,41" />
+    </group>
 </vector>

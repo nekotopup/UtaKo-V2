@@ -32,7 +32,6 @@ import kotlinx.coroutines.flow.collect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 // Native adaptation of finktheartist/sakuga-vfx/button/button.js; MIT: licenses/sakuga-vfx-MIT.txt.
@@ -69,15 +68,15 @@ internal fun sakugaColors(dark: Boolean): androidx.compose.material3.ColorScheme
     )
 }
 
-/** CSS-like hard shadow outside the face; layout bounds and hit targets never squash. */
+/** Quiet outline and shallow shadow; content and hit targets retain their full bounds. */
 internal fun Modifier.sakugaPanel(fill: Color = Palette.surface): Modifier {
-    val line = Palette.line
-    val shade = if (Palette.dark) Color(0xFF302A4C) else SakugaSoft
+    val line = Palette.line.copy(alpha = .3f)
+    val shade = Palette.accent.copy(alpha = .14f)
     return drawWithCache {
         val radius = CornerRadius(15.dp.toPx())
-        val width = 3.2.dp.toPx()
+        val width = 1.dp.toPx()
         onDrawBehind {
-            drawRoundRect(shade, Offset(6.dp.toPx(), 7.dp.toPx()), size, radius)
+            drawRoundRect(shade, Offset(0f, 2.dp.toPx()), size, radius)
             drawRoundRect(fill, cornerRadius = radius)
             drawRoundRect(line, Offset(width / 2, width / 2),
                 Size((size.width - width).coerceAtLeast(0f), (size.height - width).coerceAtLeast(0f)),
@@ -118,9 +117,9 @@ internal fun Modifier.sakugaPress(source: MutableInteractionSource, primary: Boo
             if (event is PressInteraction && !still) {
                 movement?.cancel()
                 movement = launch {
-                    if (released) squash.snapTo(minOf(squash.value, if (primary) .6f else .8f))
-                    squash.animateTo(if (events.held) if (primary) .5f else .72f else 1f,
-                        spring(dampingRatio = 15f / (2f * sqrt(520f)), stiffness = 520f))
+                    if (released) squash.snapTo(minOf(squash.value, if (primary) .92f else .97f))
+                    squash.animateTo(if (events.held) if (primary) .88f else .96f else 1f,
+                        spring(dampingRatio = .65f, stiffness = 520f))
                 }
             }
             if (released) {

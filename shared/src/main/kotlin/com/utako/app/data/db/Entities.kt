@@ -82,6 +82,23 @@ data class ListenRow(
     @Embedded val song: SongEntity?,
 )
 
+/** Account cache never claims unowned guest rows. Remote device identity stays in the key. */
+@Entity(tableName = "account_listens", primaryKeys = ["userId", "deviceId", "startedAt"])
+data class AccountListenEntity(
+    val userId: String, val deviceId: String, val startedAt: Long, val songId: String,
+    val secondsHeard: Int, val skipped: Boolean, val title: String, val artist: String,
+    val durationSec: Long, val thumbnailUrl: String?, val pending: Boolean,
+) {
+    fun row() = ListenRow(startedAt, songId, secondsHeard, skipped,
+        SongEntity(songId, title, artist, durationSec, thumbnailUrl, null, null, null))
+}
+
+@Entity(tableName = "account_recoveries", primaryKeys = ["userId", "date"])
+data class AccountRecoveryEntity(val userId: String, val date: String, val recoveredAt: Long, val pending: Boolean)
+
+@Entity(tableName = "account_listening_state")
+data class AccountListeningStateEntity(@PrimaryKey val userId: String, val clearedBefore: Long)
+
 data class PlayCountRow(val songId: String, val n: Int)
 
 data class PlaylistWithCounts(val id: Long, val name: String, val songCount: Int, val savedCount: Int, val number: Int, val cover: String? = null,

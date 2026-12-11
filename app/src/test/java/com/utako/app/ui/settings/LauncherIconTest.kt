@@ -80,10 +80,10 @@ class LauncherIconTest {
         for (y in 0 until 108) for (x in 0 until 108) {
             if (Color.alpha(bitmap.getPixel(x, y)) <= 8) continue
             pixels++
-            // One pixel of rasterization tolerance around the 66dp safe circle.
+            // Leave breathing room inside Android's 66dp safe circle, including rasterization.
             val dx = x + 0.5 - 54
             val dy = y + 0.5 - 54
-            assertTrue("$label outside safe circle at $x,$y", dx * dx + dy * dy <= 34 * 34)
+            assertTrue("$label outside padded safe circle at $x,$y", dx * dx + dy * dy <= 30 * 30)
         }
         assertTrue("$label must draw a mark", pixels > 100)
         bitmap.recycle()

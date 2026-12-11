@@ -7,6 +7,7 @@
                 android:startColor="#323064" android:centerColor="#171638" android:endColor="#0D1028" />
         </aapt:attr>
     </path>
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.6" android:scaleY="0.6">
     <path android:pathData="M34,23 H74 Q85,23 85,34 V74 Q85,85 74,85 H34 Q23,85 23,74 V34 Q23,23 34,23 Z"
         android:strokeWidth="1">
         <aapt:attr name="android:fillColor">
@@ -38,4 +39,5 @@
                 android:startColor="#FFE3C3" android:endColor="#EB9BB2" />
         </aapt:attr>
     </path>
+    </group>
 </vector>

@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The U alone, with room around it: launchers crop adaptive icons, and the old square-to-square bitmap looked edge to edge.
-     108 dp is the adaptive icon's own size; the 40 x 50 dp mark's 64.1 dp diagonal fits its 66 dp safe circle. -->
+<!-- Centered mark with extra breathing room inside the adaptive icon safe zone. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:width="108dp" android:height="108dp">
         <shape><solid android:color="@android:color/transparent" /></shape>
     </item>
-    <item android:width="40dp" android:height="50dp" android:gravity="center">
+    <item android:width="34dp" android:height="42.5dp" android:gravity="center">
         <bitmap android:src="@drawable/utako_mark" android:gravity="fill" />
     </item>
 </layer-list>

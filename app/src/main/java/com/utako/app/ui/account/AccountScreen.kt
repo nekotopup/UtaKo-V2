@@ -43,6 +43,8 @@ fun AccountScreen(
     onBack: () -> Unit,
     bottomInset: Dp,
     onImport: (String, List<com.utako.app.data.source.Song>) -> Unit,
+    accountListening: com.utako.app.data.AccountListening? = null,
+    guestRecoveryDates: Set<java.time.LocalDate> = emptySet(),
 ) {
     val signedIn by account.signedIn.collectAsStateWithLifecycle()
     val email by account.email.collectAsStateWithLifecycle()
@@ -50,9 +52,38 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    var message by remember { mutableStateOf<String?>(null) }
+    val owner by supabase.userIdFlow.collectAsStateWithLifecycle()
+    var message by remember(owner) { mutableStateOf<String?>(null) }
     var playlists by remember(signedIn, email) { mutableStateOf<List<YouTubeAccount.Playlist>?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var importOwner by remember(owner) { mutableStateOf<String?>(null) }
+    var importing by remember(owner) { mutableStateOf(false) }
+
+    importOwner?.let { owner ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { importOwner = null },
+            title = { Text("Link this device's listening history?") },
+            text = { Text("Copy this device's old listening history and streak recoveries to the currently signed-in account. This uploads them for sync across your devices. Only continue if this history belongs to you. The local copy is kept.") },
+            confirmButton = {
+                TextButton({
+                    importOwner = null
+                    importing = true
+                    scope.launch {
+                        try {
+                            val imported = accountListening?.importGuest(expectedUserId = owner, recoveredDates = guestRecoveryDates) == true
+                            if (supabase.userId == owner) {
+                                message = if (imported) "History linked. Syncing your account…" else "Couldn't link history. Check the signed-in account and try again."
+                                if (imported) account.syncNow()
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) { if (supabase.userId == owner) message = "Couldn't link history. The local copy is unchanged." }
+                        finally { if (supabase.userId == owner) importing = false }
+                    }
+                }) { Text("Link history") }
+            },
+            dismissButton = { TextButton({ importOwner = null }) { Text("Cancel") } },
+        )
+    }
 
     fun say(what: String?) { message = what }
 
@@ -75,6 +106,11 @@ fun AccountScreen(
                     },
                     style = MaterialTheme.typography.bodySmall, color = if (state is SyncState.Failed) scheme.error else scheme.onSurfaceVariant,
                 )
+                Text("Streak, milestones, recovery dates and recap follow this Google account. Old device-only history stays separate until you link it.",
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (accountListening != null) TextButton(
+                    { importOwner = supabase.userId }, enabled = !importing,
+                ) { Text(if (importing) "Linking history…" else "Link this device's old listening history") }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Pill(null, "Sync now", scheme.surfaceContainerHigh, scheme.onSurface, { account.syncNow() }, Modifier.weight(1f))
                     Pill(null, "Sign out", scheme.surfaceContainerHigh, scheme.onSurface, {

@@ -145,7 +145,7 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
 @Composable
 fun HistorySettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val searches by vm.recentSearches.list.collectAsStateWithLifecycle()
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by remember(vm) { mutableStateOf(false) }
     Page("History", onBack, bottomInset) {
         Group("") {
             Item("Clear recent searches", if (searches.isEmpty()) "Nothing to clear" else "${searches.size} saved", onClick = vm::clearSearches)
@@ -155,7 +155,7 @@ fun HistorySettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) 
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Clear listening history?") },
-        text = { Text("Recently played, Most played and Taste start empty. Saved songs and playlists stay.") },
+        text = { Text("Recently played and Most played on this device start empty. While signed in, listening history, streak recoveries and recap are also cleared for this account on all synced devices. Saved songs and playlists stay.") },
         confirmButton = { TextButton({ vm.clearHistory(); confirm = false }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Clear") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Keep it") } },
     )

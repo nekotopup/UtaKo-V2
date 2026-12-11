@@ -13,7 +13,7 @@ import androidx.annotation.DrawableRes
 import com.utako.app.R
 
 internal enum class LauncherIcon(val label: String, @DrawableRes val preview: Int, private val alias: String) {
-    DEFAULT("Default", R.drawable.utako_logo, "LauncherDefault"),
+    DEFAULT("Default", R.drawable.ic_launcher_preview, "LauncherDefault"),
     GLASS("Glass", R.drawable.ic_launcher_glass, "LauncherGlass"),
     ROUND("Round", R.drawable.ic_launcher_round, "LauncherRound"),
     MIDNIGHT("Midnight", R.drawable.ic_launcher_midnight, "LauncherMidnight"),

@@ -17,7 +17,7 @@ class YearLookupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val c = (applicationContext as MusicApp).container
         while (true) {
-            val plays = c.db.listens().playCounts().associate { it.songId to it.n }
+            val plays = c.listens.playCounts().associate { it.songId to it.n }
             val ids = nextToLookUp(plays, c.db.songYears().all(), System.currentTimeMillis())
             if (ids.isEmpty()) return Result.success()
             val songs = ids.mapNotNull { c.db.songs().get(it) }

@@ -85,6 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 3
           name: windows-installer
           path: out/*.msi
           if-no-files-found: warn
@@ -92,6 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 3
           name: windows-pictures
           path: |
             app-started.png
@@ -101,6 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 3
           name: windows-test-reports
           path: |
             desktop/build/compose/logs/
