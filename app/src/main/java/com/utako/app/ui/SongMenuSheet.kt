@@ -171,15 +171,18 @@ fun QueueList(
 ) {
     // follows the finger while dragging; the player's next change replaces it with what it will really play
     var list by remember(state.queue, state.order, state.currentIndex) { mutableStateOf(state.upNextIndices().drop(1)) }
-    var dragFrom by remember { mutableStateOf(-1) }
+    var dragFrom by remember(state.queue, state.order, state.currentIndex) { mutableStateOf(-1) }
     val listState = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
-        list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        // Layout positions can be stale after removal or song transition; resolve current row keys.
+        val a = list.indexOfFirst { "${state.queue.getOrNull(it)?.id}/$it" == from.key }
+        val b = list.indexOfFirst { "${state.queue.getOrNull(it)?.id}/$it" == to.key }
+        list = list.moved(a, b)
     }
     LazyColumn(modifier.testTag("queue_list"), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
         // the queue position is in the key: the same song can be queued twice
-        items(list, key = { "${state.queue[it].id}/$it" }) { i ->
-            val s = state.queue[i]
+        items(list.filter { it in state.queue.indices }, key = { "${state.queue[it].id}/$it" }) { i ->
+            val s = state.queue.getOrNull(i) ?: return@items
             ReorderableItem(reorder, "${s.id}/$i", enabled = onMove != null) { dragging ->
                 val swipe = rememberSwipeToDismissBoxState()
                 LaunchedEffect(swipe.currentValue) {
@@ -202,7 +205,12 @@ fun QueueList(
                                 {},
                                 Modifier.draggableHandle(
                                     onDragStarted = { dragFrom = list.indexOf(i) + 1 },
-                                    onDragStopped = { (list.indexOf(i) + 1).let { to -> if (dragFrom > 0 && to > 0 && to != dragFrom) onMove(dragFrom, to) } },
+                                    onDragStopped = {
+                                        val to = list.indexOf(i) + 1
+                                        val from = dragFrom
+                                        dragFrom = -1
+                                        if (from in 1..list.size && to in 1..list.size && to != from) onMove(from, to)
+                                    },
                                 ).size(48.dp).semantics {
                                     // TalkBack can't drag or swipe: the same moves are offered as actions on the handle
                                     val at = list.indexOf(i) + 1

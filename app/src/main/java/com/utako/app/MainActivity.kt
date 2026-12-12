@@ -567,8 +567,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     onLyricsSource = { showLyricsSource = true; npVm.checkSources() },
                     note = note, onNote = { player.current?.let { editNote = it to note.orEmpty() } },
                     onOutput = { showOutput = true }, onMove = c.player::move,
-                    onRemove = { i ->
-                        val s = player.queue[i]
+                    onRemove = { i -> player.queue.getOrNull(i)?.let { s ->
                         // with shuffle on, Undo also needs what was still to come, to put the song back in its place
                         val upcoming = player.order?.drop(1)
                         c.player.remove(i, s.id)
@@ -576,7 +575,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         scope.launch {
                             if (snackbar.showSnackbar("Removed from queue", "Undo", duration = androidx.compose.material3.SnackbarDuration.Short) == androidx.compose.material3.SnackbarResult.ActionPerformed) c.player.insert(i, s, upcoming)
                         }
-                    },
+                    } },
                 )
                 // the app's own snackbar sits under Now playing; this one shows the same message on top of it
                 Box(Modifier.fillMaxSize()) { SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }

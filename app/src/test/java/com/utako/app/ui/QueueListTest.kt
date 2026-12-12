@@ -1,5 +1,6 @@
 package com.utako.app.ui
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -48,6 +49,20 @@ class QueueListTest {
         compose.setContent { MusicTheme { QueueList(PlayerUiState(current = queue[0], queue = queue), onMove = { _, _ -> }, onRemove = {}, onPick = {}) } }
         compose.onNodeWithContentDescription("Move Song 0").assertDoesNotExist()
         compose.onNodeWithContentDescription("Move Song 2").assertIsDisplayed()
+    }
+
+    @Test fun staleShufflePositionsAreIgnoredWhenQueueShrinks() {
+        val queue = (0 until 4).map { Song("id$it", "Song $it", "Artist", 100, null) }
+        val state = mutableStateOf(PlayerUiState(current = queue[0], queue = queue, shuffle = true, order = listOf(0, 3, 1, 2)))
+        compose.setContent { MusicTheme { QueueList(state.value, onPick = {}) } }
+        compose.onNodeWithText("Song 3").assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(queue = queue.take(2)) }
+        compose.onNodeWithText("Song 3").assertDoesNotExist()
+        compose.onNodeWithText("Song 2").assertDoesNotExist()
+        compose.onNodeWithText("Song 1").assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(queue = queue) }
+        compose.onNodeWithText("Song 1").assertIsDisplayed()
+        compose.onNodeWithText("Song 3").assertIsDisplayed()
     }
 
     /** The labels of the TalkBack actions on a node, and runs the one called [run] if given. */
