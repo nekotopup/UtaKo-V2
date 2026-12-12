@@ -211,13 +211,16 @@ class PlaybackService : MediaSessionService() {
                 mediaItem?.toSong()?.takeUnless { it.isRadio }?.let { song -> scope.launch(Dispatchers.Default) { c.historyRecorder.onPlayed(song) } }
                 // a better copy of an earlier song is swapped in now, unless it is the song heard or the one coming next
                 c.upgrader.upgradeWhenFree(setOfNotNull(mediaItem?.mediaId, player.takeIf { it.hasNextMediaItem() }?.getMediaItemAt(player.nextMediaItemIndex)?.mediaId))
-                // warm the stream URLs of the next few songs, so skipping (even twice) is instant: a lossless lookup takes seconds
-                var ahead = player.currentMediaItemIndex
-                for (n in 1..PREFETCH_AHEAD) {
-                    ahead = player.currentTimeline.getNextWindowIndex(ahead, player.repeatMode, player.shuffleModeEnabled)
-                    if (ahead == C.INDEX_UNSET) break
-                    val song = player.getMediaItemAt(ahead).toSong()
-                    if (!song.isRadio) scope.launch(Dispatchers.Default) { c.resolver.prefetch(song, c.streamLow()) }
+                // A clear from the mini-player emits a null transition after the playlist is empty. ExoPlayer still reports
+                // currentMediaItemIndex as 0 then, so never walk next-window indexes on an empty timeline.
+                if (!player.currentTimeline.isEmpty) {
+                    var ahead = player.currentMediaItemIndex
+                    for (n in 1..PREFETCH_AHEAD) {
+                        ahead = player.currentTimeline.getNextWindowIndex(ahead, player.repeatMode, player.shuffleModeEnabled)
+                        if (ahead == C.INDEX_UNSET) break
+                        val song = player.getMediaItemAt(ahead).toSong()
+                        if (!song.isRadio) scope.launch(Dispatchers.Default) { c.resolver.prefetch(song, c.streamLow()) }
+                    }
                 }
                 if (player.hasNextMediaItem()) smartTrim(player, player.getMediaItemAt(player.nextMediaItemIndex).toSong().id)
                 songId?.let { smartTrim(player, it) }

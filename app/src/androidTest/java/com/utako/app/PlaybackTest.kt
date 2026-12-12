@@ -7,7 +7,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.utako.app.data.db.SongEntity
 import com.utako.app.player.PlayerController
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +34,19 @@ class PlaybackTest {
         var playing = false
         repeat(50) { if (!playing) { Thread.sleep(100); playing = controller.state.value.isPlaying } }
         assertTrue("saved file should start playing", playing)
+
+        // Same controller/service path as pulling the mini-player down on Home.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { controller.dismissQueue() }
+        val dismissed = withTimeout(5_000) { controller.state.first { it.current == null && it.queue.isEmpty() } }
+        assertNull(dismissed.current)
+        assertEquals(emptyList<com.utako.app.data.source.Song>(), dismissed.queue)
+        assertFalse(dismissed.isPlaying)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            controller.playList(listOf(com.utako.app.data.source.Song("tone", "Tone", "Test", 4, null)), 0)
+        }
+        withTimeout(5_000) { controller.state.first { it.current?.id == "tone" && it.isPlaying } }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { controller.dismissQueue() }
+        withTimeout(5_000) { controller.state.first { it.current == null && it.queue.isEmpty() } }
     }
 }
 

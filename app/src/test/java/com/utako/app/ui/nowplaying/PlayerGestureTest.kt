@@ -88,6 +88,31 @@ class PlayerGestureTest {
         compose.runOnIdle { assertEquals(1, opened) }
     }
 
+    @Test fun pullingMiniDownDismissesItAndAllowsAnotherSong() {
+        var state by androidx.compose.runtime.mutableStateOf(PlayerUiState(current = testSong))
+        var closed = 0
+        compose.setContent {
+            MusicTheme {
+                MiniPlayer(
+                    state, { 0L }, {}, {}, { opened++ }, Modifier.testTag("Mini player"),
+                    onClose = { closed++; state = PlayerUiState() },
+                )
+            }
+        }
+        compose.onNodeWithTag("Mini player").performTouchInput {
+            swipe(Offset(centerX, height * .1f), Offset(centerX, height * 2f))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("Mini player").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(1, closed)
+            assertEquals(0, opened)
+            state = PlayerUiState(current = testSong)
+        }
+        compose.onNodeWithTag("Mini player").performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
+    }
+
     @Test fun radioMiniHasNoTrackSwipe() {
         showMini(radio = true)
         compose.onNodeWithTag("Mini player").performTouchInput {
