@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12 requires a launch screen; no extra logo or app-side animation. -->
+    <!-- Android 12+ uses the same mark and background as the in-app loading screen. -->
     <style name="Theme.Utako.Starting" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowSplashScreenBackground">#FF0C0D10</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
     </style>
 </resources>

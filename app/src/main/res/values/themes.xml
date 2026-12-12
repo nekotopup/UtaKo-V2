@@ -2,7 +2,7 @@
 <resources>
     <!-- Only while the app starts: MainActivity switches back to the plain theme before drawing anything. -->
     <style name="Theme.Utako.Starting" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#FF0C0D10</item>
+        <item name="android:windowBackground">@drawable/splash_window</item>
     </style>
     <style name="Theme.Utako.LockLyrics" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#24212A</item>

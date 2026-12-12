@@ -387,7 +387,12 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
         }
     }
     val plCovers by plVm.covers.collectAsStateWithLifecycle()
-    val covered = (!firstSeen && fresh != false) || (pickArtists > 0 && pickingOpen)
+    var starting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    val recentForStartup by home.recentOrNull.collectAsStateWithLifecycle()
+    val mostPlayedForStartup by home.mostPlayed.collectAsStateWithLifecycle()
+    val savedReadForStartup by home.savedRead.collectAsStateWithLifecycle()
+    val startupReady = (firstSeen || fresh != null) && recentForStartup != null && mostPlayedForStartup != null && savedReadForStartup
+    val covered = starting || (!firstSeen && fresh != false) || (pickArtists > 0 && pickingOpen)
 
     CompositionLocalProvider(LocalImageClient provides c.imageClient) {
         Box(Modifier.fillMaxSize()) {
@@ -585,8 +590,9 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
             }
             // lyric times count from the whole song's start, the player from the trim's
             picture?.let { t -> MakePicturePage(t, c.lyrics, player.current?.id == t.songs.firstOrNull()?.id && !t.playlist, { position() + (player.trim?.startMs ?: 0) + (lyricsShifts[player.current?.id] ?: 0) }) { picture = null } }
-            if (!firstSeen && fresh == null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-            if (!firstSeen && fresh == true) {
+            if (starting) {
+                com.utako.app.ui.StartupScreen(startupReady) { starting = false }
+            } else if (!firstSeen && fresh == true) {
                 val vm: com.utako.app.ui.firstlaunch.FirstLaunchViewModel = viewModel(key = "first-launch", factory = viewModelFactory { initializer { com.utako.app.ui.firstlaunch.FirstLaunchViewModel(c.source, c.settings, saved = createSavedStateHandle()) } })
                 com.utako.app.ui.firstlaunch.FirstLaunchScreen(vm, importVm, plCovers, onRestore = backupActions.restore)
             } else if (pickArtists > 0 && pickingOpen) {
