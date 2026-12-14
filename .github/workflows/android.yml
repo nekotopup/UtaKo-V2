@@ -1,143 +1,44 @@
 name: android
 
-# Checks every pull request and every push to main on a Linux machine GitHub lends for a few minutes: runs the phone
-# and shared tests (the desktop app has its own runs on Windows and Mac), lint for calls older Android versions don't
-# have, and builds a debug APK. Main builds also produce a signed release APK using repository secrets.
-# APKs and reports are kept under "Artifacts" on the run's page.
+# One-off build of the tested feature commit for the private draft.
 on:
-  pull_request:
-  push:
-    branches: [main]
-    paths-ignore:
-      - site/**
-      - .github/workflows/android.yml
-      - .github/workflows/pages.yml
   workflow_dispatch:
 
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
+    if: github.ref == 'refs/heads/build/sakuga-chromium-0f8166d'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          ref: 0f8166d55b2ec8f547c3ecca8f1ebc18c95fba92
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
       - uses: gradle/actions/setup-gradle@v4
-
-      # Robolectric fetches one Android build per SDK the tests ask for (33, 34 and 35). Kept between runs, and fetched
-      # by a few tests first: when every test process fetched them at once, Maven dropped some downloads and whole test
-      # classes failed with an IOException.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-
-      - name: Android builds for Robolectric
-        run: |
-          # Maven Central sometimes answers 429 (too many requests) to GitHub's machines, so wait longer each time
-          for wait in 30 60 120 0; do
-            ./gradlew :app:testDebugUnitTest --tests '*ChangeLogTest' --tests '*OutputPickerTest' && exit 0
-            echo "fetch failed, trying again in ${wait}s"; sleep $wait
-          done
-          exit 1
-
-      - name: Tests
-        # one test now and then fails because an earlier test leaves an error behind; a second run tells that apart
-        # from a real failure, which fails both times
-        run: ./gradlew :shared:test :app:testDebugUnitTest --continue || ./gradlew :shared:test :app:testDebugUnitTest --continue
-
-      # NewApi and the other lint errors fail the build, so a call Android 7 doesn't have is caught here
-      - name: Lint
-        run: ./gradlew :app:lintRelease
-
       - name: Debug APK
-        # The account and the YouTube sign-in are compiled in from the repository secrets. Missing ones are not an
-        # error: the app still builds and plays, those two features are just off in the APK.
         env:
           supabaseUrl: ${{ secrets.SUPABASE_URL }}
           supabaseKey: ${{ secrets.SUPABASE_KEY }}
-          youtubeClientId: ${{ secrets.YOUTUBE_CLIENT_ID }}
-        run: ./gradlew :app:assembleDebug
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: utako-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 3
-
-      - name: Restore release signing key
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
-          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
-          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
-          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
-          umask 077
-          mkdir -p "$HOME/keys"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$HOME/keys/utako-release.p12"
-          printf 'storeFile=%s\nstoreType=PKCS12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$HOME/keys/utako-release.p12" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" \
-            > "$HOME/keys/utako-keystore.properties"
-
-      - name: Signed release APK
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          supabaseUrl: ${{ secrets.SUPABASE_URL }}
-          supabaseKey: ${{ secrets.SUPABASE_KEY }}
-          youtubeClientId: ${{ secrets.YOUTUBE_CLIENT_ID }}
-        run: ./gradlew :app:assembleRelease -PrequireReleaseSigning=true
-
-      - name: Verify release signature
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          test -n "$supabaseUrl" && test -n "$supabaseKey" || { echo 'Missing Supabase sign-in configuration'; exit 1; }
+          ./gradlew :app:assembleDebug
+      - name: Verify APK and bundled Sakuga artwork
         run: |
-          set -euo pipefail
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          test -n "$apksigner"
-          apk=app/build/outputs/apk/release/app-release.apk
-          "$apksigner" verify --verbose --print-certs "$apk"
-          "$JAVA_HOME/bin/keytool" -exportcert -alias "$ANDROID_KEY_ALIAS" -keystore "$HOME/keys/utako-release.p12" \
-            -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/utako-signing.der"
-          expected=$(sha256sum "$RUNNER_TEMP/utako-signing.der" | cut -d ' ' -f 1)
-          actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer):? certificate SHA-256 digest: ([0-9a-f]{64})$/\2/p' | sort -u)
-          test "$actual" = "$expected"
-
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          name: utako-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 3
-
-      - name: Remove release signing files
-        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: rm -f "$HOME/keys/utako-release.p12" "$HOME/keys/utako-keystore.properties" "$RUNNER_TEMP/utako-signing.der"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reports
-          path: |
-            app/build/reports/
-            shared/build/reports/
-          retention-days: 3
+          apk=Utako-1.6.0-android-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)" verify "$apk"
+          unzip -t "$apk" sakuga/{don.path,shu.path,toggle.webp}
+          sha256sum "$apk"
+      - name: Attach APK to private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/481918826 --jq 'select(.draft) | .tag_name')" = sakuga-chromium-0f8166d
+          gh release upload sakuga-chromium-0f8166d Utako-1.6.0-android-debug.apk

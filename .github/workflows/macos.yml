@@ -1,23 +1,22 @@
 name: macos
 
-# Builds Utako for desktop on a Mac (Apple chip) GitHub lends for a few minutes, runs the tests there, starts the
-# packaged app and takes a picture of it. The disk image and the pictures are kept under "Artifacts" on the run's page.
+# One-off build of the tested feature commit for the private draft.
 on:
-  push:
-    branches: [main, desktop]
-    paths: ["desktop/**", "shared/**", "buildSrc/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/macos.yml"]
   workflow_dispatch:
 
-concurrency:
-  group: macos-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: write
 
 jobs:
   macos:
+    if: github.ref == 'refs/heads/build/sakuga-chromium-0f8166d'
     runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 0f8166d55b2ec8f547c3ecca8f1ebc18c95fba92
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -75,32 +74,10 @@ jobs:
           for f in desktop/build/compose/binaries/main-release/dmg/*.dmg; do cp "$f" "out/Utako-$v-macos-arm64.dmg"; done
           ls -la out
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: macos-disk-image
-          path: out/*.dmg
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: macos-pictures
-          path: |
-            app-started.png
-            desktop/build/snapshots/*.png
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: macos-test-reports
-          path: |
-            desktop/build/reports/tests
-            shared/build/reports/tests
-            desktop/build/test-results/test/*.xml
-            shared/build/test-results/test/*.xml
-          if-no-files-found: warn
+      - name: Attach DMG to private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shasum -a 256 out/*.dmg
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/481918826 --jq 'select(.draft) | .tag_name')" = sakuga-chromium-0f8166d
+          gh release upload sakuga-chromium-0f8166d out/*.dmg

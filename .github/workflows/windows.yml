@@ -1,25 +1,22 @@
 name: windows
 
-# Builds Utako for desktop on a Windows machine GitHub lends for a few minutes, runs the tests there, starts the
-# packaged app and takes a picture of it. The installer and the pictures are kept under "Artifacts" on the run's page.
+# One-off build of the tested feature commit for the private draft.
 on:
-  push:
-    branches: [main, desktop]
-    paths: ["desktop/**", "shared/**", "buildSrc/**", "gradle/**", "*.kts", "gradle.properties", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: write
 
 jobs:
   windows:
+    if: github.ref == 'refs/heads/build/sakuga-chromium-0f8166d'
     runs-on: windows-latest
     timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 0f8166d55b2ec8f547c3ecca8f1ebc18c95fba92
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -32,6 +29,8 @@ jobs:
       # ponytail: mpv is pinned to a verified release; FFmpeg follows latest until an upstream change needs pinning.
       - name: mpv and ffmpeg
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p desktop/app-resources/windows tools
           gh release download 20261111 -R shinchiro/mpv-winbuild-cmake --pattern "mpv-x86_64-20261111-git-bcde6b93cc.7z" -D tools
@@ -82,34 +81,11 @@ jobs:
           for f in desktop/build/compose/binaries/main-release/msi/*.msi; do cp "$f" "out/Utako-$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' desktop/build.gradle.kts | head -1)-windows-x64.msi"; done
           ls -la out
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: windows-installer
-          path: out/*.msi
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: windows-pictures
-          path: |
-            app-started.png
-            desktop/build/snapshots/*.png
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 3
-          name: windows-test-reports
-          path: |
-            desktop/build/compose/logs/
-            desktop/build/compose/tmp/*.args.txt
-            desktop/build/reports/tests
-            shared/build/reports/tests
-            desktop/build/test-results/test/*.xml
-            shared/build/test-results/test/*.xml
-          if-no-files-found: warn
+      - name: Attach MSI to private draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum out/*.msi
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/481918826 --jq 'select(.draft) | .tag_name')" = sakuga-chromium-0f8166d
+          gh release upload sakuga-chromium-0f8166d out/*.msi
