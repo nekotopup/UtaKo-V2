@@ -68,6 +68,7 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets.getByName("main").assets.srcDir("$rootDir/licenses")
+    sourceSets.getByName("main").kotlin.directories += "$rootDir/shared/src/compose/kotlin"
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17

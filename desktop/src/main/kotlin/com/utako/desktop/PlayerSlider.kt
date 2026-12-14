@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.utako.app.data.PlayerSliderStyle
+import com.utako.app.ui.effects.sakugaSeek
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -81,16 +82,17 @@ internal fun PlayerSlider(
                 }
             }
         }
+        val sakuga = Palette.sakugaStyle && durationMs > 0
         Slider(
             value = progress, onValueChange = onChange, enabled = durationMs > 0,
             onValueChangeFinished = { if (interaction.takeCancelled()) cancel() else finish() },
             interactionSource = interaction,
             colors = SliderDefaults.colors(thumbColor = active, activeTrackColor = active, inactiveTrackColor = inactive),
             thumb = {
-                if (style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(active))
+                if (!sakuga && style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(active))
                 else Spacer(Modifier.size(0.dp, 20.dp))
             },
-            track = { Box(track) },
+            track = { Box(if (sakuga) Modifier.sakugaSeek(interaction, progress, Palette.surface, Palette.ink).then(track) else track) },
             modifier = modifier.fillMaxWidth().height(20.dp).semantics {
                 contentDescription = "Song position"
                 stateDescription = "${clock(seekPosition(progress, durationMs))} of ${clock(durationMs.coerceAtLeast(0))}"

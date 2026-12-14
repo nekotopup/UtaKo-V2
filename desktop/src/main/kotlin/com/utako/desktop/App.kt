@@ -174,7 +174,7 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     }
     val tab = when { nowPlaying -> Tab.NowPlaying; route.page == Page.Home -> Tab.Home; route.page == Page.Saved || route.page == Page.Playlists -> Tab.Saved; else -> null }
 
-    Box(
+    com.utako.app.ui.effects.SakugaStage(
         Modifier.fillMaxSize().background(base).focusRequester(root)
             .onFocusChanged { rootFocused = it.isFocused; if (!it.isFocused) shortcuts.reset() }
             .onPreviewKeyEvent {
@@ -198,12 +198,13 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
             }
             .focusable()
             .pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) root.requestFocus() } } },
+        enabled = Palette.sakugaStyle,
     ) {
         // the window's colour and glow, and Home's picture over them, are what the frosted search bar, gear and card blur:
         // the same glass on every page, with the picture only where there is one
         Box(Modifier.fillMaxSize().hazeSource(bannerHaze, zIndex = 0f).background(base).background(Brush.radialGradient(listOf(glow.copy(alpha = (if (Palette.dark) 0.42f else 0.22f) * shadingStrength), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1500f, -100f), radius = 1100f)))
-        if (fresh == true && !welcomed) { FirstLaunch(services, flow) { welcomed = true }; BackupDialogs(flow); return@Box }
-        if (fresh == null) return@Box
+        if (fresh == true && !welcomed) { FirstLaunch(services, flow) { welcomed = true }; BackupDialogs(flow); return@SakugaStage }
+        if (fresh == null) return@SakugaStage
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 1150.dp
             Row(Modifier.fillMaxSize().hazeSource(haze)) {

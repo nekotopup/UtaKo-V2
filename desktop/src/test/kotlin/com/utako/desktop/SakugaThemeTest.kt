@@ -1,5 +1,7 @@
 package com.utako.desktop
 
+import com.utako.app.ui.effects.SakugaPressEvents
+
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -11,6 +13,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SakugaThemeTest {
+    @Test fun bundledLetteringAndAllToggleFramesDecode() {
+        for (word in listOf(com.utako.app.ui.effects.don, com.utako.app.ui.effects.shu)) {
+            assertTrue(word!!.getBounds().width > 500f)
+        }
+        val bytes = javaClass.getResourceAsStream("/sakuga/toggle.webp")!!.use { it.readBytes() }
+        org.jetbrains.skia.Image.makeFromEncoded(bytes).use {
+            assertEquals(8 * 300, it.width)
+            assertEquals(6 * 325, it.height)
+        }
+    }
+
     @Test fun semanticColorsStayReadableInBothModes() {
         fun contrast(a: Color, b: Color): Float {
             val x = a.luminance(); val y = b.luminance()

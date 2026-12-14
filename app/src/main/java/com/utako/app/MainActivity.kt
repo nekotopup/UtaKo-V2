@@ -395,7 +395,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     val covered = starting || (!firstSeen && fresh != false) || (pickArtists > 0 && pickingOpen)
 
     CompositionLocalProvider(LocalImageClient provides c.imageClient) {
-        Box(Modifier.fillMaxSize()) {
+        com.utako.app.ui.effects.SakugaStage(Modifier.fillMaxSize(), com.utako.app.ui.theme.LocalSakugaStyle.current) {
             // under the first-launch screens the app is not drawn, so touches and screen readers can't reach it
             if (!covered) Scaffold(
                 // the Spotifried story is dark on either theme, up under the status bar too

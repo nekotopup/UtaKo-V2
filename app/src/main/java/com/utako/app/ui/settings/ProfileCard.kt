@@ -1,7 +1,5 @@
 package com.utako.app.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.MusicApp
 import com.utako.app.Routes
-import com.utako.app.data.supabase.AccountRedirectActivity
+import com.utako.app.data.supabase.AccountBrowser
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.components.Cover
@@ -79,10 +77,7 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         }
         if (profile == null) {
             Pill(Icons.YouTube, "Login with Youtube", Color(0xFFB91C1C), Color.White, {
-                message = null
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT))))
-                }.onFailure { message = "Couldn't start sign-in. Check account configuration and your browser." }
+                message = AccountBrowser.open(context, c.supabase)
             }, Modifier.fillMaxWidth())
             Text("Sign in with Google to sync playlists and allow read-only access to your YouTube playlists.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         } else {

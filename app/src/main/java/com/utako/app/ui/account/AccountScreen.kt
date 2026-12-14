@@ -29,6 +29,7 @@ import com.utako.app.data.youtube.YouTubeAccount
 import com.utako.app.ui.components.Pill
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.supabase.SyncState
+import com.utako.app.data.supabase.AccountBrowser
 import kotlinx.coroutines.launch
 
 /**
@@ -148,9 +149,7 @@ fun AccountScreen(
                     }, Modifier.fillMaxWidth())
                     playlists?.forEach { p -> YouTubeRow(p, youtube) { name, songs -> message = null; onImport(name, songs) } }
                     TextButton({
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(supabase.oauthUrl("google", com.utako.app.data.supabase.AccountRedirectActivity.REDIRECT)))) }
-                            .onFailure { say("Couldn't open Google sign-in. Check your browser and try again.") }
+                        say(AccountBrowser.open(context, supabase))
                     }) { Text("Sign in with Google again") }
                 }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.primary) }

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.utako.app.data.EffectLevel
 import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.PlayButtons
+import com.utako.app.ui.effects.SakugaStage
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -56,7 +57,9 @@ class SakugaThemeTest {
         var plays = 0
         var shuffles = 0
         compose.setContent {
-            MusicTheme(sakugaStyle = true) { PlayButtons({ plays++ }, { shuffles++ }) }
+            MusicTheme(sakugaStyle = true) {
+                SakugaStage(androidx.compose.ui.Modifier, enabled = true) { PlayButtons({ plays++ }, { shuffles++ }) }
+            }
         }
         compose.onNodeWithText("Play").performTouchInput { down(center); up() }
         compose.onNodeWithText("Shuffle").performTouchInput { down(center); up() }
@@ -97,6 +100,8 @@ class SakugaThemeTest {
             } finally { bitmap.recycle() }
         }
         compose.mainClock.advanceTimeBy(1_500)
+        assertNotNull(com.utako.app.ui.effects.don)
+        assertNotNull(com.utako.app.ui.effects.shu)
         val idle = pixels()
         for (node in listOf(compose.onNodeWithContentDescription("Play"), compose.onNodeWithText("Next"))) {
             node.performTouchInput { down(center); up() }

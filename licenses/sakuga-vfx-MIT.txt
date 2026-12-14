@@ -21,7 +21,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Source: https://github.com/finktheartist/sakuga-vfx
-Utako includes a native Compose port of the button design and selected squash, burst,
-smoke and shard effects. Semantic text colours and dark mode are adapted for contrast.
-The upstream JavaScript runtime, vector lettering and 3D meshes are not included.
+Utako includes native Compose adaptations of the button, toggle and slider effects,
+including the 3D meshes, don and shu lettering paths and the 43-frame toggle sheet
+from button/button.js, slider/slider.js and toggle/toggle.js. Semantic text colours
+and dark mode are adapted for contrast. The JavaScript runtime is not included.
 No Mellifluous application code or assets are included.

@@ -1,5 +1,8 @@
 package com.utako.desktop
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.utako.app.ui.effects.sakugaToggle
+
 import com.utako.app.data.discord.DISCORD_APP_ID
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -271,7 +274,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     }
     Section("Style") {
         Toggle("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
-        Toggle("Sakuga VFX", "White cards, lavender shadows and release-triggered action effects, with dark mode support.", sakuga, settings::setSakugaStyle)
+        Toggle("Sakuga VFX", "Play bursts into smoke, crystals and manga lettering. Switches splash and fast seeks leave a trail.", sakuga, settings::setSakugaStyle)
         if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when switched off.")
     }
     Section("Colours") {
@@ -477,11 +480,18 @@ internal fun ChangeLogGroup(log: ChangeLog) {
     }
 }
 
+private val toggleSheet = lazy {
+    Palette::class.java.getResourceAsStream("/sakuga/toggle.webp")?.use {
+        org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap()
+    }
+}
+
 /** A switch that only shows; the row or box around it takes the click. */
 @Composable
 fun OnOffSwitch(on: Boolean) {
     androidx.compose.material3.Switch(
         on, null,
+        modifier = if (Palette.sakugaStyle) Modifier.sakugaToggle(on, true, toggleSheet) else Modifier,
         colors = androidx.compose.material3.SwitchDefaults.colors(
             checkedThumbColor = Palette.bg, checkedTrackColor = Palette.accent,
             uncheckedThumbColor = Palette.ink2, uncheckedTrackColor = Palette.ink.copy(alpha = 0.08f), uncheckedBorderColor = Palette.ink.copy(alpha = 0.25f),

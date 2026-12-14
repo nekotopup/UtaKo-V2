@@ -18,6 +18,7 @@
     <!-- to see whether the phone has the volume panel, which carries the output choice on Android 13 -->
     <queries>
         <intent><action android:name="android.settings.panel.action.VOLUME"/></intent>
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
     </queries>
 
     <application

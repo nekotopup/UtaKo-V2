@@ -9,6 +9,7 @@ plugins {
 
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
+kotlin.sourceSets.getByName("main").kotlin.srcDir("$rootDir/shared/src/compose/kotlin")
 
 tasks.processResources { from(rootProject.file("licenses/sakuga-vfx-MIT.txt")) { into("licenses") } }
 

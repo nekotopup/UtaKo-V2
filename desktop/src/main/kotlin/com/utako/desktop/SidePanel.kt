@@ -6,6 +6,8 @@ import com.utako.app.data.source.toStation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,7 +112,11 @@ private fun UpNext(services: Services, state: PlayerUiState, modifier: Modifier)
 /** One round icon button in the bar, with its name shown on hover. */
 @Composable
 private fun BarIcon(icon: ImageVector, name: String, tint: Color, pad: Dp = 6.dp, onClick: () -> Unit) =
-    Tip(name) { Icon(icon, name, Modifier.size(34.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(pad), tint = tint) }
+    Tip(name) {
+        val source = remember { MutableInteractionSource() }
+        Icon(icon, name, Modifier.size(34.dp).sakugaPress(source).clip(CircleShape)
+            .clickable(source, LocalIndication.current, role = Role.Button, onClick = onClick).padding(pad), tint = tint)
+    }
 
 /** The player along the bottom: song on the left, controls and seek in the middle, save, more, queue and volume on the right. */
 @Composable
@@ -146,7 +152,9 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
                 if (!song.isRadio) BarIcon(if (state.smart) Icons.SmartShuffle else Icons.Shuffle, when { state.smart -> "Smart shuffle on"; state.shuffle -> "Shuffle on"; else -> "Shuffle off" }, if (state.shuffle) Palette.accent else Palette.ink2) { player.cycleShuffle() }
                 if (!song.isRadio) BarIcon(Icons.Prev, "Previous", Palette.ink, 4.dp) { player.previous() }
                 Tip(if (state.wantsPlay) "Pause" else "Play") {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(Palette.ink).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
+                    val source = remember { MutableInteractionSource() }
+                    Box(Modifier.size(42.dp).sakugaPress(source, primary = true).clip(CircleShape).background(Palette.ink)
+                        .clickable(source, LocalIndication.current, role = Role.Button, onClick = onToggle), contentAlignment = Alignment.Center) {
                         PlayGlyph(state, 26.dp, Palette.bg)
                     }
                 }

@@ -29,7 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.utako.app.ui.theme.SakugaSwitch as Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -114,7 +114,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
             item {
                 AppearanceCard("Style") {
                     AppearanceSwitch("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
-                    AppearanceSwitch("Sakuga VFX", "Lavender controls, bold ink borders and hard shadows. Play bursts into smoke and shards; Shuffle flicks pink wedges.", sakuga, settings::setSakugaStyle)
+                    AppearanceSwitch("Sakuga VFX", "Play bursts into smoke, crystals and manga lettering. Switches splash and fast seeks leave a trail.", sakuga, settings::setSakugaStyle)
                     if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when switched off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }

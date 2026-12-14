@@ -26,7 +26,7 @@ import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalSakugaStyle
-import com.utako.app.ui.theme.sakugaPanel
+import com.utako.app.ui.effects.sakugaButton
 import com.utako.app.ui.theme.sakugaPress
 
 /** Keep effects outside Material's clipped icon face and share its real press/cancel events. */
@@ -61,7 +61,9 @@ fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: ()
     val panelFill = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonFill else fill
     val panelInk = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonInk else ink
     val frame = modifier.height(48.dp)
-        .then(if (sakuga) Modifier.sakugaPress(source, primary).sakugaPanel(panelFill, shape) else Modifier.clip(shape))
+        .then(if (sakuga) Modifier.sakugaPress(source, primary)
+            .sakugaButton(panelFill, MaterialTheme.colorScheme.onSurface, com.utako.app.ui.theme.isDark())
+            .clip(MaterialTheme.shapes.medium) else Modifier.clip(shape))
         .then(if (paper) Modifier.border(1.dp, ink, shape) else Modifier)
         .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
     val content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {

@@ -31,7 +31,7 @@ class AccountRedirectActivity : Activity() {
                 Toast.makeText(applicationContext, "Google sign-in failed. Please try again.", Toast.LENGTH_LONG).show()
             } finally {
                 startActivity(Intent(this@AccountRedirectActivity, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 finish()
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.utako.app.data.db.toEntity
+import com.utako.app.ui.effects.sakugaButton
 import com.utako.app.data.source.Song
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -70,7 +71,8 @@ fun Pill(text: String, icon: ImageVector? = null, primary: Boolean = false, acce
     val source = remember { MutableInteractionSource() }
     Row(
         Modifier.height(44.dp)
-            .then(if (Palette.sakugaStyle) Modifier.sakugaPress(source, primary = sakugaAction).sakugaPanel(fill) else Modifier.clip(uiShape(22.dp))
+            .then(if (Palette.sakugaStyle) Modifier.sakugaPress(source, primary = sakugaAction)
+                .sakugaButton(fill, Palette.ink, Palette.dark).clip(uiShape(15.dp)) else Modifier.clip(uiShape(22.dp))
                 .then(if (primary || accent) Modifier.background(fill).liquidSheen(uiShape(22.dp))
                     else Modifier.liquidSurface(fill, uiShape(22.dp), Palette.ink.copy(alpha = 0.2f))))
             .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick).padding(horizontal = 20.dp),
