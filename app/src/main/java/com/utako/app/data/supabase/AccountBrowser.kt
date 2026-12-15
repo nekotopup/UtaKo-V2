@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Patterns
 
 /** Google OAuth stays in a real Chromium browser; never an embedded WebView. */
 internal object AccountBrowser {
@@ -13,12 +14,16 @@ internal object AccountBrowser {
         "com.microsoft.emmx", "com.sec.android.app.sbrowser", "com.vivaldi.browser", "com.chrome.beta",
         "com.chrome.dev", "com.chrome.canary")
 
-    fun open(context: Context, supabase: Supabase): String? = try {
+    fun validEmail(email: String): Boolean = email.length <= 254 && Patterns.EMAIL_ADDRESS.matcher(email).matches()
+
+    fun open(context: Context, supabase: Supabase, email: String): String? = try {
+        val address = email.trim()
+        require(validEmail(address))
         val available = context.packageManager.queryIntentServices(Intent(CUSTOM_TABS), 0)
             .mapNotNull { it.serviceInfo?.takeIf { service -> service.exported }?.packageName }
         val browser = chromium.firstOrNull { it in available }
             ?: throw ActivityNotFoundException()
-        val uri = Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT))
+        val uri = Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, loginHint = address))
         require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "Google sign-in requires HTTPS." }
         // Native Custom Tabs protocol: null session binder requests a browser-owned tab.
         val extras = Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }

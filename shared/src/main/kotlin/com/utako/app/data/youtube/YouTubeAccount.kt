@@ -8,7 +8,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
-/** Reads playlists with Google's provider token from the shared Supabase sign-in. */
+/** Reads the channel and playlists with Google's provider token from the shared Supabase sign-in. */
 class YouTubeAccount(
     private val client: OkHttpClient,
     private val accessToken: () -> String?,
@@ -21,13 +21,13 @@ class YouTubeAccount(
             if (!r.isSuccessful) throw AuthError(when (r.code) {
                 401 -> "YouTube access expired. Sign in with Google again."
                 403 -> "YouTube access denied. Allow read-only YouTube access when signing in; check that YouTube Data API v3 is enabled."
-                else -> "Couldn't load YouTube playlists (HTTP ${r.code}). Try again."
+                else -> "Couldn't load YouTube data (HTTP ${r.code}). Try again."
             })
             JSONObject(r.body?.string().orEmpty())
         }
     }
 
-    data class Profile(val id: String, val name: String, val avatarUrl: String?)
+    data class Profile(val id: String, val name: String, val avatarUrl: String?, val handle: String? = null)
 
     /** Channel identity returned for this OAuth account, not Google's profile picture. */
     suspend fun profile(): Profile? {
@@ -40,7 +40,8 @@ class YouTubeAccount(
                 runCatching { java.net.URI(value).let { it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null } }.getOrDefault(false)
             }
         }
-        return Profile(channel.getString("id"), snippet.optString("title"), avatar)
+        val handle = snippet.optString("customUrl").trim().takeIf { it.startsWith('@') && it.length > 1 }
+        return Profile(channel.getString("id"), snippet.optString("title"), avatar, handle)
     }
 
     data class Playlist(val id: String, val name: String, val songs: Int, val cover: String?)

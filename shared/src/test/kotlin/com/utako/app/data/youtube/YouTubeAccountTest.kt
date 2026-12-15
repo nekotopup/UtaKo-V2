@@ -20,7 +20,7 @@ class YouTubeAccountTest {
                 assertEquals("true", chain.request().url.queryParameter("mine"))
                 assertEquals("Bearer google-token", chain.request().header("Authorization"))
                 val body = org.json.JSONObject().put("items", org.json.JSONArray().put(org.json.JSONObject()
-                    .put("id", "UC-channel").put("snippet", org.json.JSONObject().put("title", "Channel name")
+                    .put("id", "UC-channel").put("snippet", org.json.JSONObject().put("title", "Channel name").put("customUrl", "@listener")
                         .put("thumbnails", org.json.JSONObject().put("high", org.json.JSONObject().put("url", url))))))
                 Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .body(body.toString().toResponseBody()).build()
@@ -28,6 +28,7 @@ class YouTubeAccountTest {
             val profile = YouTubeAccount(client) { "google-token" }.profile()!!
             assertEquals("UC-channel", profile.id)
             assertEquals("Channel name", profile.name)
+            assertEquals("@listener", profile.handle)
             assertEquals(if (url == "https://images.example/channel.jpg") url else null, profile.avatarUrl)
         }
     }

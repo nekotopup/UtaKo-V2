@@ -101,9 +101,14 @@ class Supabase(
     }
 
     /** Supabase owns Google's OAuth state. Our state travels in redirect_to, bound to this device's PKCE verifier. */
-    @Synchronized fun oauthUrl(provider: String, redirect: String, scopes: String? = "openid email profile ${com.utako.app.data.youtube.YouTubeAccount.SCOPE}"): String {
+    @Synchronized fun oauthUrl(
+        provider: String, redirect: String, scopes: String? = "openid email profile ${com.utako.app.data.youtube.YouTubeAccount.SCOPE}",
+        loginHint: String? = null,
+    ): String {
         check(configured) { "Account sign-in isn't configured for this build" }
         require(provider == "google") { "Only Google sign-in is supported" }
+        val email = loginHint?.trim()
+        require(email == null || (email.length in 3..254 && email.none { it.isWhitespace() || it.isISOControl() }))
         val target = URI(redirect)
         require(!target.isOpaque && target.scheme != null && target.rawQuery == null && target.rawFragment == null && target.rawUserInfo == null)
         val encoder = Base64.getUrlEncoder().withoutPadding()
@@ -112,13 +117,14 @@ class Supabase(
         val verifier = randomCode()
         val challenge = encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
         val pending = JSONObject().put("state", state).put("verifier", verifier).put("redirect", redirect)
-            .put("created_at", System.currentTimeMillis())
+            .put("created_at", System.currentTimeMillis()).put("email", email)
         persist(JSONObject(saved.toString()).put("pending_oauth", pending))
         authGeneration++
         _authMessage.value = null
         return buildString {
             append("$url/auth/v1/authorize?provider=google&redirect_to=").append(enc("$redirect?state=$state"))
             append("&code_challenge=").append(enc(challenge)).append("&code_challenge_method=s256")
+            if (email != null) append("&login_hint=").append(enc(email))
             if (!scopes.isNullOrBlank()) append("&scopes=").append(enc(scopes))
             if (scopes?.split(' ')?.contains(com.utako.app.data.youtube.YouTubeAccount.SCOPE) == true) append("&prompt=consent")
         }
@@ -126,7 +132,7 @@ class Supabase(
 
     /** One matching callback consumes the persisted attempt, including provider errors; tokens in fragments never count. */
     suspend fun finishOAuth(answer: String): Boolean = mutex.withLock {
-        val attempt = synchronized(this) {
+        val (authCode, pendingLogin, generation) = synchronized(this) {
             val pending = saved.optJSONObject("pending_oauth") ?: return@withLock false
             val uri = runCatching { URI(answer) }.getOrNull() ?: return@withLock false
             if (answer.length > 8192 || answer.substringBefore('?').substringBefore('#') != pending.optString("redirect")) return@withLock false
@@ -161,23 +167,28 @@ class Supabase(
                 _authMessage.value = "Google sign-in returned no code. Please try again."
                 return@withLock false
             }
-            Triple(code, pending.getString("verifier"), authGeneration)
+            Triple(code, pending, authGeneration)
         }
         val success = runCatching {
             val (code, text) = postJson("$url/auth/v1/token?grant_type=pkce", JSONObject()
-                .put("auth_code", attempt.first).put("code_verifier", attempt.second))
+                .put("auth_code", authCode).put("code_verifier", pendingLogin.getString("verifier")))
             if (code !in 200..299) throw AuthError("Google sign-in failed. Please try again.")
             parseSessionOrNull(text)?.takeIf { it.access.isNotBlank() && it.userId.isNotBlank() }
                 ?: throw AuthError("Google sign-in returned an invalid session. Please try again.")
         }.getOrElse { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
             synchronized(this) {
-                if (authGeneration == attempt.third) _authMessage.value = "Google sign-in failed. Please try again."
+                if (authGeneration == generation) _authMessage.value = "Google sign-in failed. Please try again."
             }
             return@withLock false
         }
         synchronized(this) {
-            if (authGeneration != attempt.third) return@withLock false
+            if (authGeneration != generation) return@withLock false
+            // Google can still let the user pick a different account despite login_hint.
+            if (pendingLogin.has("email") && !success.email.equals(pendingLogin.getString("email"), ignoreCase = true)) {
+                _authMessage.value = "Google returned a different account. Enter the primary email of the account you choose."
+                return@withLock false
+            }
             keep(success)
             _authMessage.value = null
         }

@@ -29,7 +29,8 @@ import com.utako.app.data.youtube.YouTubeAccount
 import com.utako.app.ui.components.Pill
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.supabase.SyncState
-import com.utako.app.data.supabase.AccountBrowser
+import com.utako.app.ui.settings.GoogleEmailSignIn
+import com.utako.app.ui.settings.YouTubeProfile
 import kotlinx.coroutines.launch
 
 /**
@@ -51,7 +52,6 @@ fun AccountScreen(
     val email by account.email.collectAsStateWithLifecycle()
     val state by account.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val owner by supabase.userIdFlow.collectAsStateWithLifecycle()
     var message by remember(owner) { mutableStateOf<String?>(null) }
@@ -92,12 +92,11 @@ fun AccountScreen(
         item { ScreenHeader("Account", onBack = onBack) }
         if (!signedIn) item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Sign in from the profile card in Settings.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                TextButton(onBack) { Text("Back to Settings") }
+                GoogleEmailSignIn(supabase)
             }
         } else item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(email.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                YouTubeProfile(youtube, email.orEmpty())
                 Text(
                     when (val s = state) {
                         is SyncState.Busy -> "Syncing…"
@@ -127,31 +126,24 @@ fun AccountScreen(
                 Text("Its own name in the listening log: ${deviceId.take(8)}. Two phones never both claim the same listen.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
-        item {
+        if (signedIn) item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("YouTube", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                if (!signedIn) {
-                    Text("Sign in with Google from Settings to sync and read your YouTube playlists.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                } else {
-                    Text("Uses your Google sign-in. Read-only: your playlists and songs; nothing is changed.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (loading) CircularProgressIndicator(Modifier.size(24.dp))
-                    else Pill(null, "Load my YouTube playlists", scheme.primary, scheme.onPrimary, {
-                        message = null
-                        loading = true
-                        scope.launch {
-                            try {
-                                playlists = youtube.playlists()
-                                if (playlists.isNullOrEmpty()) message = "No playlists in this account."
-                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (e: Exception) { message = e.message ?: "Couldn't load YouTube playlists. Try again." }
-                            finally { loading = false }
-                        }
-                    }, Modifier.fillMaxWidth())
-                    playlists?.forEach { p -> YouTubeRow(p, youtube) { name, songs -> message = null; onImport(name, songs) } }
-                    TextButton({
-                        say(AccountBrowser.open(context, supabase))
-                    }) { Text("Sign in with Google again") }
-                }
+                GoogleEmailSignIn(supabase, email)
+                if (loading) CircularProgressIndicator(Modifier.size(24.dp))
+                else Pill(null, "Load my YouTube playlists", scheme.primary, scheme.onPrimary, {
+                    message = null
+                    loading = true
+                    scope.launch {
+                        try {
+                            playlists = youtube.playlists()
+                            if (playlists.isNullOrEmpty()) message = "No playlists in this account."
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) { message = e.message ?: "Couldn't load YouTube playlists. Try again." }
+                        finally { loading = false }
+                    }
+                }, Modifier.fillMaxWidth())
+                playlists?.forEach { p -> YouTubeRow(p, youtube) { name, songs -> message = null; onImport(name, songs) } }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.primary) }
             }
         }

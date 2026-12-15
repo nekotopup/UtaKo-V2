@@ -27,13 +27,19 @@ class AccountBrowserTest {
         }
         val store = MemorySessionStore()
         val api = Supabase(OkHttpClient(), "https://example.supabase.co", "test", store)
+        val email = "listener+music@example.com"
         install("org.mozilla.firefox")
-        assertNotNull(AccountBrowser.open(activity, api))
+        assertNotNull(AccountBrowser.open(activity, api, email))
         assertNull(store.read())
         assertNull(shadowOf(activity).nextStartedActivity)
         install("com.android.chrome")
         install("org.chromium.chrome")
-        assertNull(AccountBrowser.open(activity, api))
+        for (invalid in listOf("", "listener", "@gmail.com", "one@example.com&prompt=none", "a".repeat(255) + "@example.com")) {
+            assertNotNull(AccountBrowser.open(activity, api, invalid))
+            assertNull(store.read())
+            assertNull(shadowOf(activity).nextStartedActivity)
+        }
+        assertNull(AccountBrowser.open(activity, api, "  $email  "))
         val tab = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, tab.action)
         assertEquals("org.chromium.chrome", tab.`package`)
@@ -41,6 +47,8 @@ class AccountBrowserTest {
         val url = tab.data!!
         assertEquals("https", url.scheme)
         assertEquals("google", url.getQueryParameter("provider"))
+        assertEquals(email, url.getQueryParameter("login_hint"))
+        assertEquals("consent", url.getQueryParameter("prompt"))
         assertEquals("s256", url.getQueryParameter("code_challenge_method"))
         assertTrue(url.getQueryParameter("redirect_to")!!.startsWith(AccountRedirectActivity.REDIRECT + "?state="))
     }

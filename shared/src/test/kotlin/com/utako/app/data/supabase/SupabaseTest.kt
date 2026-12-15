@@ -25,6 +25,25 @@ class SupabaseTest {
 
     private fun callback(s: Supabase): String = s.oauthUrl("google", redirect).toHttpUrl().queryParameter("redirect_to")!!
 
+    @Test fun googleEmailMustMatchEvenAfterRestartBeforeReplacingAnExistingAccount() = runBlocking {
+        val store = MemorySessionStore(oldSession)
+        val authorize = api(store).oauthUrl("google", redirect, loginHint = "  listener+music@example.com  ").toHttpUrl()
+        assertEquals("listener+music@example.com", authorize.queryParameter("login_hint"))
+        val callback = authorize.queryParameter("redirect_to")!!
+        assertFalse(callback.contains("listener"))
+        val restarted = api(store)
+        server.enqueue(MockResponse().setBody(tokenResponse))
+        assertFalse(restarted.finishOAuth("$callback&code=different"))
+        assertTrue(restarted.authMessage.value!!.contains("different account"))
+        assertEquals("me@example.com", api(store).email)
+        assertFalse(restarted.finishOAuth("$callback&code=replay"))
+        val next = restarted.oauthUrl("google", redirect, loginHint = "New@Example.com").toHttpUrl()
+        server.enqueue(MockResponse().setBody(tokenResponse))
+        assertTrue(restarted.finishOAuth(next.queryParameter("redirect_to")!! + "&code=matching"))
+        assertEquals("new@example.com", api(store).email)
+        assertNull(restarted.authMessage.value)
+    }
+
     @Test fun googleUsesPkceAndSurvivesProcessRestartWithoutLosingTheOldSession() = runBlocking {
         val store = MemorySessionStore(oldSession)
         val s = api(store)
