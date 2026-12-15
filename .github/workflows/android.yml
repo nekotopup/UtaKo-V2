@@ -2,7 +2,7 @@ name: android
 
 # Checks every pull request and every push to main on a Linux machine GitHub lends for a few minutes: runs the phone
 # and shared tests (the desktop app has its own runs on Windows and Mac), lint for calls older Android versions don't
-# have, and builds a debug APK. Main builds also produce a signed release APK using repository secrets.
+# have, and builds a signed release APK on main or a debug APK on other refs.
 # APKs and reports are kept under "Artifacts" on the run's page.
 on:
   pull_request:
@@ -62,6 +62,7 @@ jobs:
         run: ./gradlew :app:lintRelease
 
       - name: Debug APK
+        if: github.ref != 'refs/heads/main'
         # The account and the YouTube sign-in are compiled in from the repository secrets. Missing ones are not an
         # error: the app still builds and plays, those two features are just off in the APK.
         env:
@@ -71,6 +72,7 @@ jobs:
         run: ./gradlew :app:assembleDebug
 
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
         with:
           name: utako-debug-apk
           path: app/build/outputs/apk/debug/*.apk
