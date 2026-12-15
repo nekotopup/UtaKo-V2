@@ -586,9 +586,7 @@ private fun BandEditor(band: Int, mb: Int, bands: EqShape, step: (Int) -> Unit, 
 @Composable
 private fun SoundSetCard(settings: Settings, on: Boolean, set: String) {
     val scheme = MaterialTheme.colorScheme
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // what plays now; read again whenever the set changes, which is when the output did
-    val output = remember(set, on) { com.utako.app.player.outputInfo(context) }
+    val output = com.utako.app.ui.nowplaying.rememberOutput()
     Card {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)

@@ -469,7 +469,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         }
                         composable(Routes.LISTEN_TOGETHER) { com.utako.app.ui.listentogether.ListenTogetherScreen(c.listenTogether, c.player, { nav.popBackStack() }, inset, search = c.source::search) }
                         composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates, onBottomChanged = { settingsAtBottom = it }) }
-                        composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
+                        composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, c.playbackOutput, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
                         composable(Routes.SETTINGS_LOOK) { com.utako.app.ui.settings.LookSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_LYRICS) { com.utako.app.ui.settings.LyricsSettings(settingsVm, { nav.popBackStack() }, inset) }
@@ -727,8 +727,10 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
         sharePlaylist?.let { t -> SharePlaylistSheet(t, { picture = t }) { sharePlaylist = null } }
         if (showOutput) {
             val readings by c.audioTap.readings.collectAsStateWithLifecycle()
+            val status by c.playbackOutput.status.collectAsStateWithLifecycle()
+            val device = com.utako.app.ui.nowplaying.rememberOutput()
             com.utako.app.ui.nowplaying.OutputSheet(
-                com.utako.app.ui.nowplaying.rememberOutput(), canPickOutput, com.utako.app.ui.nowplaying.formatSummary(readings),
+                device, canPickOutput && status?.usbOutput == null, com.utako.app.ui.nowplaying.formatSummary(readings),
                 onOtherDevice = {
                     showOutput = false
                     if (!showOutputPicker(context)) scope.launch { snackbar.showSnackbar("Can't open the output choice here") }

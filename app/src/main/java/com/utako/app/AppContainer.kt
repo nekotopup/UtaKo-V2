@@ -15,6 +15,9 @@ import com.utako.app.data.source.NewPipeSource
 import com.utako.app.data.source.Song
 import com.utako.app.player.PlaybackEvents
 import com.utako.app.player.PlayerController
+import com.utako.app.player.outputInfo
+import com.utako.app.player.soundSetFor
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -102,6 +105,8 @@ class AppContainer(private val context: Context) {
     val spectrum = com.utako.app.player.SpectrumTap()
     /** What the player says about the sound now, for the Audio pipeline sheet. */
     val audioTap = com.utako.app.player.AudioTap()
+    val playbackOutput = com.utako.app.player.PlaybackOutput()
+    val currentOutput = MutableStateFlow(outputInfo(context))
     val autoEq = com.utako.app.data.AutoEqSource(client, java.io.File(filesDir, "autoeq"))
     val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
     val settings = Settings(prefs)
@@ -125,11 +130,17 @@ class AppContainer(private val context: Context) {
     // headphones in or out, connected or gone: with Separate sound for headphones on, the sound follows. Android calls this
     // once at once with what is there, which also catches up on a change made while the app was closed.
     init {
+        fun follow() {
+            val device = playbackOutput.status.value?.usbOutput ?: outputInfo(context)
+            currentOutput.value = device
+            settings.useSoundSet(soundSetFor(device.kind))
+        }
         context.getSystemService(android.media.AudioManager::class.java).registerAudioDeviceCallback(object : android.media.AudioDeviceCallback() {
-            private fun follow() = settings.useSoundSet(com.utako.app.player.soundSetFor(com.utako.app.player.outputInfo(context).kind))
             override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) = follow()
             override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) = follow()
         }, android.os.Handler(android.os.Looper.getMainLooper()))
+        // USB host playback bypasses Android's media route and its device callbacks.
+        kotlinx.coroutines.MainScope().launch { playbackOutput.status.collect { follow() } }
     }
     // A switch for Lossless or JioSaavn takes effect at once: links remembered from before are dropped, and when a better
     // source was just allowed, songs kept from a poorer one are forgotten so they come again from the better one.

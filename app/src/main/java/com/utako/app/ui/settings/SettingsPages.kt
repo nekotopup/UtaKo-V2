@@ -49,7 +49,7 @@ private fun SwitchItem(title: String, subtitle: String, on: Boolean, set: (Boole
     Item(title, subtitle, onClick = { set(!on) }, role = Role.Switch) { Switch(on, null, colors = switchColors()) }
 
 @Composable
-fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, onOpenEqualizer: () -> Unit) {
+fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOutput, onBack: () -> Unit, bottomInset: Dp, onOpenEqualizer: () -> Unit) {
     val s = vm.settings
     val dataSaver by s.dataSaver.collectAsStateWithLifecycle()
     val saveLow by s.saveLow.collectAsStateWithLifecycle()
@@ -59,6 +59,7 @@ fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, on
     val jioSaavn by s.jioSaavn.collectAsStateWithLifecycle()
     val monochrome by s.monochrome.collectAsStateWithLifecycle()
     val fade by s.fadeSeconds.collectAsStateWithLifecycle()
+    val request by output.request.collectAsStateWithLifecycle()
     val transition by s.transition.collectAsStateWithLifecycle()
     val mono by s.mono.collectAsStateWithLifecycle()
     val spatialOn by s.spatialOn.collectAsStateWithLifecycle()
@@ -66,6 +67,7 @@ fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, on
     val eqPreset by s.eqPreset.collectAsStateWithLifecycle()
     val tune by s.tune.collectAsStateWithLifecycle()
     Page("Sound & playback", onBack, bottomInset) {
+        OutputSettings(output)
         Group("Quality") {
             SwitchItem("Data saver", "Lower quality on mobile data. Wi-Fi stays high.", dataSaver, s::setDataSaver)
             SwitchItem("Lossless (Monochrome)", "FLAC, 5–10× the data. Unofficial, can stop working any day.", monochrome, vm::setMonochrome)
@@ -81,10 +83,12 @@ fun SoundSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, on
             SwitchItem("Smart trim", "Skips talking at the start and end of music videos.", smartTrim, s::setSmartTrim)
         }
         Group("Between songs") {
-            Item("Crossfade", "Songs overlap, on the beat when they can.", below = true) {
+            if (request.mode != com.utako.app.player.OutputMode.System) {
+                Item("Crossfade", "Switch to Android AudioTrack to overlap songs. Your settings are saved.")
+            } else Item("Crossfade", "Songs overlap, on the beat when they can.", below = true) {
                 Segments(FADES.map { if (it == 0) "Off" else "$it s" }, FADES.indexOf(fade).coerceAtLeast(0), Modifier.fillMaxWidth(), fill = true) { s.setFadeSeconds(FADES[it]) }
             }
-            if (fade > 0) Item("Transition", "How one song runs into the next. Auto picks for each pair.", below = true) {
+            if (fade > 0 && request.mode == com.utako.app.player.OutputMode.System) Item("Transition", "How one song runs into the next. Auto picks for each pair.", below = true) {
                 Segments(com.utako.app.player.TransitionStyle.entries.map { it.label.substringBefore(' ') }, transition, Modifier.fillMaxWidth(), fill = true) { s.setTransition(it) }
             }
         }

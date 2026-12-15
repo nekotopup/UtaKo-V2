@@ -1,52 +1,39 @@
 package com.utako.desktop
 
-import org.json.JSONArray
+import com.utako.app.data.MemoryPrefs
 import org.junit.Assert.*
 import org.junit.Test
 
 class DesktopAudioTest {
-    @Test fun exclusiveOptionsAreWindowsOnlyAndDoNotPinFormat() {
-        val output = DesktopAudio(true, "wasapi/dac")
-        val extra = listOf("--ao=null", "--audio-samplerate=48000", "--audio-format=s16", "--volume=100")
-        assertEquals(extra, output.args(extra, false))
-        val args = output.args(extra, true)
-        assertTrue("--ao=wasapi" in args)
-        assertTrue("--audio-device=wasapi/dac" in args)
-        assertTrue("--audio-exclusive=yes" in args)
-        assertTrue("--audio-fallback-to-null=no" in args)
-        assertTrue("--gapless-audio=no" in args)
-        assertTrue("--volume=20" in args)
-        assertFalse(args.any { it.startsWith("--audio-samplerate=") || it.startsWith("--audio-format=") })
-        assertFalse(DesktopAudio().exclusiveOn(true))
-        assertFalse(output.exclusiveOn(false))
+    @Test fun sharedEnginesUseDifferentOpenAlDriversAndPreserveTheSelectedDevice() {
+        val prefs = MemoryPrefs()
+        val extra = listOf("--ao=wasapi", "--audio-exclusive=yes", "--audio-device=old")
+        val dac = "Headphones (External USB Audio DAC)"
+        for (engine in listOf(WindowsEngine.DirectSound, WindowsEngine.WinMM)) {
+            val output = DesktopAudio(engine, dac)
+            DesktopAudioPrefs(prefs).set(output)
+            assertEquals(output, DesktopAudioPrefs(prefs).value.value)
+            assertEquals(extra, output.args(extra, false))
+            assertEquals(listOf("--ao=null"), output.args(listOf("--ao=null"), true))
+            val args = output.args(extra, true)
+            assertTrue("--ao=openal" in args)
+            assertFalse(args.any { it in extra })
+            assertTrue("--audio-device=openal/${if (engine == WindowsEngine.WinMM) dac.take(31) else dac}" in args)
+        }
+        assertEquals(listOf("dsound", "winmm", null), WindowsEngine.entries.map { it.driver })
     }
 
-    @Test fun onlyRealWasapiDevicesAreOffered() {
-        val devices = wasapiDevices(JSONArray("""[{"name":"auto"},{"name":"wasapi/dac","description":"USB DAC"},{"name":"wasapi/dac"},{"name":"alsa/device"}]"""))
-        assertEquals(listOf("auto", "wasapi/dac"), devices.map { it.name })
-        assertEquals("USB DAC", devices.last().description)
-    }
-
-    @Test fun formatProbeIsNotProofOfExclusiveOutput() {
-        val evidence = WasapiEvidence()
-        evidence.log("ao/wasapi", "Accepted as s32 @ 96000hz (exclusive)")
-        assertNull(evidence.exclusive)
-        evidence.log("ao/wasapi", "Init wasapi done")
-        assertEquals(true, evidence.exclusive)
-        evidence.log("ao/wasapi", "Uninit wasapi")
-        assertNull(evidence.exclusive)
-        evidence.log("ao/wasapi", "Init wasapi done")
-        assertNull(evidence.exclusive)
-        evidence.log("ao/wasapi", "Accepted as float @ 48000hz (shared)")
-        evidence.log("ao/wasapi", "Init wasapi done")
-        assertEquals(false, evidence.exclusive)
-    }
-
-    @Test fun bypassAndBitPerfectAreDifferentClaims() {
-        val sound = MpvSound(ao = "wasapi", sent = AudioFormat(96000, "s32", 2), exclusiveRequested = true, exclusiveActual = true)
-        assertTrue(soundPathVerdict(sound, PathSettings(), null).contains("samples not verified"))
-        assertEquals("No, software volume is changed", soundPathVerdict(sound.copy(volumePercent = 20f), PathSettings(), null))
-        assertTrue(soundPathVerdict(sound.copy(exclusiveActual = null), PathSettings(), null).contains("not confirmed"))
-        assertFalse(soundPathGroups(sound, PathSettings(fadeSeconds = 5), null)[1].rows.any { it.title == "Fade between songs" })
+    @Test fun directOutputNeedsADriverConfirmationAndDisablesOverlap() {
+        val output = DesktopAudio(WindowsEngine.KernelStreaming, "USB DAC")
+        assertTrue(runCatching { output.args(emptyList(), true) }.isFailure)
+        val args = output.args(emptyList(), true, "pipe")
+        assertTrue(args.containsAll(listOf("--ao=pcm", "--ao-pcm-file=pipe", "--audio-format=float", "--volume=5")))
+        val pending = MpvSound(ao = "pcm", sent = AudioFormat(96000, "float", 2), output = output)
+        assertFalse(pending.windowsStatus.contains("active"))
+        val active = pending.copy(kernelRate = 96000)
+        assertTrue(active.windowsStatus.contains("96 kHz"))
+        assertFalse(soundPathGroups(active, PathSettings(fadeSeconds = 5), null)[1].rows.any { it.title == "Fade between songs" })
+        assertTrue(soundPathVerdict(active, PathSettings(), null).contains("Not guaranteed"))
+        assertEquals("No, software volume is changed", soundPathVerdict(active.copy(volumePercent = 5f), PathSettings(), null))
     }
 }

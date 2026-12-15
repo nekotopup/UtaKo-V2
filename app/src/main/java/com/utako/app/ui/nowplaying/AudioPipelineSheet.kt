@@ -123,6 +123,8 @@ private fun PipelineRowItem(row: PipelineRow) {
 fun AudioPipelineHost(c: com.utako.app.AppContainer, songId: String, wholeMs: Long, trim: com.utako.app.player.Trim?, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val readings by c.audioTap.readings.collectAsStateWithLifecycle()
+    val status by c.playbackOutput.status.collectAsStateWithLifecycle()
+    val request by c.playbackOutput.request.collectAsStateWithLifecycle()
     val eqOn by c.settings.eqOn.collectAsStateWithLifecycle()
     val eqName by c.settings.eqPreset.collectAsStateWithLifecycle()
     val leveling by c.settings.sameLoudness.collectAsStateWithLifecycle()
@@ -134,7 +136,7 @@ fun AudioPipelineHost(c: com.utako.app.AppContainer, songId: String, wholeMs: Lo
     var codec by remember { mutableStateOf<com.utako.app.player.BtCodec?>(null) }
     var asked by remember { mutableStateOf(false) }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { asked = true }
-    val bluetooth = com.utako.app.player.outputInfo(context).kind == com.utako.app.player.OutputKind.Bluetooth
+    val bluetooth = status?.usbOutput == null && com.utako.app.player.outputInfo(context).kind == com.utako.app.player.OutputKind.Bluetooth
     androidx.compose.runtime.LaunchedEffect(bluetooth, asked) {
         if (!bluetooth) return@LaunchedEffect
         if (com.utako.app.player.needsBluetoothPermission(context)) { if (!asked) ask.launch(android.Manifest.permission.BLUETOOTH_CONNECT) }
@@ -147,10 +149,11 @@ fun AudioPipelineHost(c: com.utako.app.AppContainer, songId: String, wholeMs: Lo
     androidx.compose.runtime.LaunchedEffect(songId) { saved = c.db.songs().get(songId)?.filePath != null }
     val input = com.utako.app.player.PipelineInput(
             origin = com.utako.app.player.songSource(songId, saved, c.songOrigin(songId), c.resolver.knownOrigin(songId)), readings = readings, bitrateKbps = c.streamKbps(songId, wholeMs),
-            eqOn = eqOn, eqName = eqName, leveling = leveling, gainDb = c.audioTap.gainDb(), fadeSeconds = fade, speed = speed, pitch = pitch,
+            eqOn = eqOn, eqName = eqName, leveling = leveling, gainDb = c.audioTap.gainDb(),
+            fadeSeconds = if (request.mode == com.utako.app.player.OutputMode.System) fade else 0, speed = speed, pitch = pitch,
             trimText = trimText(trim), skipSilence = silence, spatial = spatial,
             mixerRateHz = com.utako.app.player.mixerRateHz(context), directSupport = com.utako.app.player.directSupport(context, readings),
-            output = com.utako.app.player.outputInfo(context, codec), tuning = !tune.neutral,
+            output = status?.usbOutput ?: com.utako.app.player.outputInfo(context, codec), route = status, tuning = !tune.neutral,
             soundSet = soundSet.takeIf { perDevice },
         )
     AudioPipelineSheet(com.utako.app.player.pipelineGroups(input), onClose, com.utako.app.player.pipelineVerdict(input))

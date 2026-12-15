@@ -93,6 +93,15 @@ class AudioPipelineTest {
         assertEquals("500 ms · 24,000 frames · AudioTrack", row(pipelineGroups(input()), "Android", "Buffer").detail)
     }
 
+    @Test fun `opened native paths replace Android mixer estimates without claiming bit perfect playback`() {
+        for (mode in listOf(OutputMode.Mixer, OutputMode.Oboe, OutputMode.Usb)) {
+            val active = input(mixer = 44100).copy(route = OutputStatus(mode, mode.label))
+            assertEquals(mode.label, row(pipelineGroups(active), "Android", "Output path").detail)
+            assertFalse(pipelineVerdict(active).contains("sample rate"))
+            assertFalse(pipelineVerdict(active).contains("Yes"))
+        }
+    }
+
     @Test fun `skip silence and spatial sound appear only when on`() {
         assertFalse(pipelineGroups(input())[1].rows.any { it.title == "Skip silence" })
         val on = pipelineGroups(input().copy(skipSilence = true, spatial = true))[1]

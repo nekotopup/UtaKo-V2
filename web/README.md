@@ -20,7 +20,9 @@ Add `c21.utako.biz.id` under Vercel → Project → Settings → Domains. Set DN
 
 ## Supabase
 
-`config.js` contains the project URL and public publishable key. The publishable key is designed to be visible in browser source; never put `service_role` or other secret keys there. Table access depends on the row-level security policies in `../supabase/migrations/0001_init.sql`.
+`config.js` contains the project URL and public publishable key. Never put `service_role` or other secret keys there.
+
+Run `supabase db push` from the repository root or run the files in [supabase/migrations](../supabase/migrations) in order in the Supabase SQL Editor. If `0001_init.sql` is already installed, continue with `0002_account_listening.sql` (history sync and streak recoveries) and `0003_data_api_access.sql` (Data API grants and playlist ownership). Only song metadata is public. The [local SQL test](../supabase/test.sql) checks two accounts and rolls back its data.
 
 Sign-in uses Google only, through Supabase OAuth with PKCE. New users get an account during Google sign-in; there is no separate registration form. Sessions and the one-time verifier stay in `sessionStorage`.
 

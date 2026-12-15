@@ -1,8 +1,5 @@
 package com.utako.app.ui.nowplaying
 
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.utako.app.MusicApp
 import com.utako.app.player.AudioReadings
 import com.utako.app.player.OutputInfo
 import com.utako.app.player.OutputKind
@@ -49,16 +46,8 @@ import com.utako.app.ui.Icons
 @Composable
 fun rememberOutput(): OutputInfo {
     val context = LocalContext.current
-    val out by produceState(outputInfo(context), context) {
-        val audio = context.getSystemService(AudioManager::class.java)
-        val callback = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) { value = outputInfo(context) }
-            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) { value = outputInfo(context) }
-        }
-        audio.registerAudioDeviceCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-        awaitDispose { audio.unregisterAudioDeviceCallback(callback) }
-    }
-    return out
+    val app = context.applicationContext as? MusicApp ?: return outputInfo(context)
+    return app.container.currentOutput.collectAsStateWithLifecycle().value
 }
 
 fun outputIcon(look: OutputLook): ImageVector = when (look) {

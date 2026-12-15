@@ -1,23 +1,25 @@
 -- Account listening only. Existing listens and guest history are retained; no ownership guesses.
-create table public.listening_recoveries (
+create table if not exists public.listening_recoveries (
     user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
     date date not null,
     recovered_at bigint not null,
     primary key (user_id, date)
 );
-create table public.account_listening_state (
+create table if not exists public.account_listening_state (
     user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
     cleared_before bigint not null default 0 check (cleared_before >= 0)
 );
 alter table public.listening_recoveries enable row level security;
 alter table public.account_listening_state enable row level security;
+drop policy if exists "recoveries own" on public.listening_recoveries;
+drop policy if exists "listening state own" on public.account_listening_state;
 create policy "recoveries own" on public.listening_recoveries for all to authenticated
     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "listening state own" on public.account_listening_state for all to authenticated
     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- One account lock serializes clear and writes, including stale offline clients.
-create function public.guard_account_listening() returns trigger
+create or replace function public.guard_account_listening() returns trigger
 language plpgsql security invoker set search_path = public as $$
 declare cutoff bigint;
 begin
@@ -36,12 +38,12 @@ begin
     end if;
     return new;
 end $$;
-create trigger account_listen_guard before insert or update on public.listens
+create or replace trigger account_listen_guard before insert or update on public.listens
     for each row execute function public.guard_account_listening();
-create trigger account_recovery_guard before insert or update on public.listening_recoveries
+create or replace trigger account_recovery_guard before insert or update on public.listening_recoveries
     for each row execute function public.guard_account_listening();
 
-create function public.merge_account_listening_state(cleared_before bigint) returns jsonb
+create or replace function public.merge_account_listening_state(cleared_before bigint) returns jsonb
 language plpgsql security invoker set search_path = public as $$
 declare owner uuid := auth.uid(); cutoff bigint;
 begin
@@ -56,7 +58,7 @@ begin
 end $$;
 
 -- Identity comes exclusively from auth.uid(), never JSON supplied by client.
-create function public.merge_account_listens(entries jsonb) returns void
+create or replace function public.merge_account_listens(entries jsonb) returns void
 language plpgsql security invoker set search_path = public as $$
 declare owner uuid := auth.uid();
 begin
@@ -71,7 +73,7 @@ begin
             skipped = case when excluded.seconds_heard >= l.seconds_heard then excluded.skipped else l.skipped end;
 end $$;
 
-create function public.merge_account_recoveries(entries jsonb) returns void
+create or replace function public.merge_account_recoveries(entries jsonb) returns void
 language plpgsql security invoker set search_path = public as $$
 declare owner uuid := auth.uid();
 begin

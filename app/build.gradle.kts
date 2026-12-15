@@ -34,12 +34,18 @@ if (providers.gradleProperty("requireReleaseSigning").orNull == "true") {
 android {
     namespace = "com.utako.app"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild.cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+        version = "3.22.1"
+    }
     defaultConfig {
+        externalNativeBuild.cmake { arguments += "-DANDROID_STL=c++_shared" }
         applicationId = "com.utako.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 47
-        versionName = "1.6.2"
+        versionCode = 48
+        versionName = "1.6.3"
         // shown under Settings > About, so it is clear when the YouTube reader is due an update
         buildConfigField("String", "NEWPIPE_VERSION", "\"${libs.versions.newpipe.get()}\"")
         // fanart.tv's key for this app (public on purpose: it only reads public logos); empty = listeners bring their own
@@ -66,7 +72,7 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; prefab = true }
     sourceSets.getByName("main").assets.srcDir("$rootDir/licenses")
     sourceSets.getByName("main").kotlin.directories += "$rootDir/shared/src/compose/kotlin"
     compileOptions {
@@ -110,6 +116,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
+    implementation(libs.oboe)
     implementation(libs.okhttp)
     implementation(libs.newpipe)
     implementation(libs.androidsvg)

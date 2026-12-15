@@ -37,6 +37,7 @@
 | Share | Send a song or playlist as a link, a list or a picture. |
 | Lyrics | Word by word as they are sung when [BetterLyrics](https://github.com/better-lyrics/better-lyrics) has the song, otherwise line by line from [LRCLIB](https://lrclib.net). Now playing shows the previous, current and next line. Tap them to open all the lyrics. |
 | Background playback | Keeps playing with the screen off. Control it from the lock screen, the notification or a home screen widget. When the queue ends, similar songs play. A song that can't play is skipped right away. |
+| Audio output | **Sound & playback** offers Android AudioTrack, a USB mixer preference on Android 14+, Oboe Exclusive on Android 8+, and USB direct on compatible USB hosts. Windows offers DirectSound and WinMM through OpenAL Soft, plus WDM-KS for direct playback on supported drivers. |
 | Discord status | Your Discord profile shows the song you are playing. Off until you turn it on. On a computer: Settings, with the Discord app open. On a phone: Connect Discord in Settings. The phone way is unofficial: it can stop working, and Discord could act against accounts that use it. |
 | Data saver | Lower quality on mobile data. Wi-Fi stays at high quality. |
 | 320 kbps from JioSaavn | Off by default, switch in Settings. If JioSaavn has the song (matched by title, artist and length), it plays at 320 kbps instead of YouTube's roughly 160 kbps. Unofficial: it reads JioSaavn's public website, has mostly Indian music, and may not work outside India. Without a sure match, the song plays from YouTube. |
@@ -86,6 +87,18 @@ The desktop app looks like the phone app. It has Your rotation, lyrics and the s
 
 ## Build
 
+Android builds use JDK 21, SDK 36, NDK `28.2.13676358` and CMake `3.22.1`. Install the native tools with Android Studio's SDK Manager. For account sync, apply [all Supabase migrations](supabase/migrations) in number order.
+
+For Windows, build the WDM-KS helper with CMake and the Visual Studio C++ tools. The Windows workflow packages it alongside mpv. For `:desktop:run`, add `desktop/app-resources/windows` to `PATH`.
+
+```powershell
+cmake -S desktop/src/windows -B desktop/build/ks -A x64
+cmake --build desktop/build/ks --config Release --target utako-ks
+cmake --install desktop/build/ks --config Release --prefix desktop/app-resources/windows
+```
+
+Turn down your amplifier before testing direct output. Android USB direct and Windows WDM-KS start at 5% software volume. Android USB direct accepts compatible mono or stereo 16-bit PCM. UAC2 requires an already matching device clock. WDM-KS requires a stereo driver that accepts the track rate. Quit and reopen Utako to apply Windows output changes.
+
 ```sh
 ./gradlew assembleRelease              # Android APK
 ./gradlew :desktop:run                 # desktop app (needs mpv)
@@ -98,7 +111,8 @@ On `main`, the Android workflow builds only a signed release APK, verifies its c
 ## Credits
 
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) for reading YouTube
-- [Media3 / ExoPlayer](https://github.com/androidx/media) for playback
+- [Media3 / ExoPlayer](https://github.com/androidx/media) for playback and [Google Oboe](https://github.com/google/oboe) for optional exclusive output
+- [PortAudio](https://github.com/PortAudio/portaudio) for Windows Kernel Streaming
 - [BetterLyrics](https://github.com/better-lyrics/better-lyrics) for word-timed lyrics
 - [LRCLIB](https://lrclib.net) for lyrics
 - [SimpMusic Lyrics](https://lyrics.simpmusic.org) by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic)

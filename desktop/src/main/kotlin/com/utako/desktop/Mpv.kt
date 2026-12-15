@@ -20,7 +20,7 @@ class MpvMissing(cause: Throwable) : Exception("Utako plays music through mpv, a
  * One mpv process with no window, driven over its JSON socket. [onEvent] gets every event mpv sends (property changes
  * we asked for, start-file, end-file, playback-restart) on a background thread.
  */
-class Mpv(extraArgs: List<String> = emptyList(), binary: String = Platform.tool("mpv"), private val onEvent: (name: String, event: JSONObject) -> Unit) : AutoCloseable {
+class Mpv(extraArgs: List<String> = emptyList(), binary: String = Platform.tool("mpv"), private val driver: String? = null, private val onEvent: (name: String, event: JSONObject) -> Unit) : AutoCloseable {
     private val dir = Files.createTempDirectory("utako-mpv")
     private val socket = dir.resolve("mpv.sock")
     /** mpv's control address: a socket file on Linux, a named pipe on Windows. */
@@ -78,7 +78,8 @@ class Mpv(extraArgs: List<String> = emptyList(), binary: String = Platform.tool(
             // the whole song is fetched ahead: a lossless file's server takes seconds per request, and a jump into a
             // part not yet fetched could need several (mpv has to search the file for the spot)
             "--cache=yes", "--demuxer-max-bytes=200MiB", "--demuxer-readahead-secs=3600") + extraArgs,
-    ).redirectErrorStream(true).redirectOutput(log.toFile()).start() } catch (e: java.io.IOException) { throw MpvMissing(e) }
+    ).apply { if (Platform.isWindows && driver != null) environment()["ALSOFT_DRIVERS"] = driver }
+        .redirectErrorStream(true).redirectOutput(log.toFile()).start() } catch (e: java.io.IOException) { throw MpvMissing(e) }
 
     /** mpv stopped before it opened its socket: once more a second later (an antivirus checking a new mpv.exe can stop it the first time), then the reason. */
     private fun startAgain(binary: String, extraArgs: List<String>) {

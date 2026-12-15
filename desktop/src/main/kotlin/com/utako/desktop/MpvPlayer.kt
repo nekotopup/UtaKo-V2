@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -122,11 +123,11 @@ class MpvPlayer(
     private var trim: Trim? = null
     private val startMs get() = trim?.startMs ?: 0
     private val durationMs get() = ((trim?.endMs ?: wholeMs) - startMs).coerceAtLeast(0)
-    val exclusiveOutput = audioOutput.exclusiveOn(Platform.isWindows)
-    private fun effectiveFadeSeconds() = if (exclusiveOutput) 0 else fadeSeconds()
-    internal val audioDevices = MutableStateFlow(wasapiDevices(null))
-    private val wasapi = WasapiEvidence()
-    private var volume = if (exclusiveOutput) 20 else 100
+    val directOutput = Platform.isWindows && audioOutput.engine == WindowsEngine.KernelStreaming && "--ao=null" !in mpvArgs
+    private val kernel = if (directOutput) runCatching { KernelStream(audioOutput.device) }.getOrNull() else null
+    private var kernelRate: Int? = null
+    private fun effectiveFadeSeconds() = if (directOutput) 0 else fadeSeconds()
+    private var volume = if (directOutput) 5 else 100
     private var gain = 1f
     /** The fade between songs, apart from the sleep timer's [gain]. */
     private var songGain = 1f
@@ -175,8 +176,7 @@ class MpvPlayer(
     val sound: StateFlow<MpvSound> = _sound
     private fun publishSound() {
         _sound.value = MpvSound(queue.getOrNull(index)?.id?.let(origins::get), codec, bitrate, decoded, sent, ao, fellBack, sourceBits,
-            exclusiveRequested = exclusiveOutput, exclusiveActual = wasapi.exclusive.takeIf { ao == "wasapi" && sent != null },
-            device = audioOutput.device, volumePercent = volume * gain * songGain)
+            output = audioOutput.takeIf { Platform.isWindows }, kernelRate = kernelRate, volumePercent = volume * gain * songGain)
     }
     private val listens = ListenTracker()
     private val plays = PlayCounter()
@@ -197,13 +197,13 @@ class MpvPlayer(
     private var pitchRatio = 1.0
 
     /** The mpv the listener hears; during a join the next song's mpv takes its place. */
-    private var mpv: Mpv = newMpv().also(::observeAll)
+    private var mpv: Mpv = try { newMpv().also(::observeAll) } catch (e: Exception) { kernel?.close(); throw e }
 
     private fun newMpv(): Mpv {
         var m: Mpv? = null
         // events before m is set can only be mpv starting up (its first "idle"); they are dropped
-        m = Mpv(audioOutput.args(mpvArgs, Platform.isWindows)) { name, e -> m?.let { onMpv(it, name, e) } }
-        if (exclusiveOutput) m.command("request_log_messages", "debug")
+        val args = if (directOutput && kernel == null) listOf("--ao=null") else audioOutput.args(mpvArgs, Platform.isWindows, kernel?.pipe)
+        m = Mpv(args, driver = audioOutput.engine.driver) { name, e -> m?.let { onMpv(it, name, e) } }
         m.observe(1, "time-pos")
         return m
     }
@@ -211,7 +211,6 @@ class MpvPlayer(
     /** What the screens show of a song; observing sends the value at once, so a song already playing in a voice is caught up. */
     private fun observeAll(m: Mpv) {
         m.observe(2, "duration"); m.observe(3, "paused-for-cache"); m.observe(9, "current-ao"); m.observe(10, "demuxer-cache-duration"); m.observe(11, "metadata")
-        if (Platform.isWindows) m.observe(12, "audio-device-list")
         observeFormat(m)
     }
 
@@ -226,6 +225,20 @@ class MpvPlayer(
     }
 
     init {
+        if (directOutput && kernel == null) outputFailed()
+        if (kernel != null) scope.launch(Dispatchers.IO) {
+            try {
+                kernel.events.useLines { events -> events.forEach { event ->
+                    synchronized(lock) {
+                        if (closed) return@launch
+                        kernelRate = event.removePrefix("active ").toIntOrNull()
+                        if (event == "error") outputFailed() else publishSound()
+                    }
+                } }
+            } finally {
+                synchronized(lock) { if (!closed) outputFailed() }
+            }
+        }
         lastQueueFile?.let { f -> runCatching { f.readText() }.getOrNull()?.let(LastQueue::decode) }?.let { last ->
             queue = last.songs; index = last.index; from = last.from; shuffle = last.shuffle; repeat = last.repeatMode
             val live = queue[index].isRadio
@@ -234,7 +247,7 @@ class MpvPlayer(
             order = newOrder()
             publish()
         }
-        scope.launch { while (true) { delay(10_000); if (wants) save() } }
+        scope.launch { while (!closed) { delay(10_000); if (!closed && wants) save() } }
         scope.launch {
             while (!closed) {
                 val quick = synchronized(lock) { runCatching { joinTick() }.onFailure { log("tick failed: $it") }.getOrDefault(false) }
@@ -246,6 +259,7 @@ class MpvPlayer(
             while (true) {
                 delay(1_000)
                 val (song, playing) = synchronized(lock) {
+                    if (closed) return@launch
                     // a slow server that keeps the song waiting too long: it goes on from YouTube
                     if (slowStream != null && !fellBack && wants && (!loaded || buffering) && stalls.tooLong(System.currentTimeMillis())) queue.getOrNull(index)?.let(::fallBack)
                     queue.getOrNull(index) to state.value.isPlaying
@@ -306,11 +320,13 @@ class MpvPlayer(
         if (!stays) scope.launch { delay(NOTICE_MS); synchronized(lock) { if (noticeAt == at) _notice.value = null } }
     }
     private fun outputFailed() {
+        loading?.cancel()
+        letGo("output failed")
         wants = false; failed = true; loaded = false; buffering = false
         slowStream = null
-        wasapi.clear()
+        kernelRate = null
         mpv.command("stop")
-        say("WASAPI exclusive playback failed. The device may be busy, disconnected or reject this format. Choose another output or turn exclusive mode off.", stays = true)
+        say("${audioOutput.engine.label} could not play on ${audioOutput.deviceLabel}. Check the device or select another output in Sound & playback.", stays = true)
         publish(); publishSound()
     }
 
@@ -604,6 +620,7 @@ class MpvPlayer(
         onAir = null
         wholeMs = queue[i].durationSec * 1000
         trim = if (voice != null) voice.trim else if (live) null else trimOf(queue[i].id)
+        if (directOutput && kernel?.alive != true) { outputFailed(); return }
         ranOn = voice == null && !byListener && effectiveFadeSeconds() > 0 && !queue[i].isRadio
         if (voice != null) { mpv = voice.mpv; observeAll(mpv); posNow = voice.posMs; posAt = voice.posAt; playingUrl = voice.url }
         // through a join the overlap sets the new song's volume, from silent
@@ -626,7 +643,7 @@ class MpvPlayer(
                 if (live) {
                     // the station's own stream, straight to mpv: no link lookup, no copy kept
                     synchronized(lock) {
-                        if (queue.getOrNull(index)?.id != song.id) return@launch
+                        if (!isActive || queue.getOrNull(index)?.id != song.id) return@launch
                         val url = song.streamUrl ?: throw java.io.IOException("no stream")
                         playingUrl = url; bitrate = null
                         mpv.set("pause", !wants)
@@ -640,7 +657,7 @@ class MpvPlayer(
                 val kept = if (local == null) synchronized(lock) { if (queue.getOrNull(index)?.id != song.id) return@launch; keptCopy(song.id, false) } else null
                 val stream = if (local == null && kept == null) resolver.get(song) else null
                 synchronized(lock) {
-                    if (queue.getOrNull(index)?.id != song.id) return@launch
+                    if (!isActive || queue.getOrNull(index)?.id != song.id) return@launch
                     val url = local ?: kept?.first ?: playFrom(song, stream!!, false)
                     sourceBits = stream?.bitsPerSample
                     slowStream = stream?.takeIf { it.origin != "youtube" }
@@ -690,7 +707,7 @@ class MpvPlayer(
 
     /** [gone]: YouTube has no copy of the song to play (removed, blocked), which is not the connection's fault. */
     private fun fail(song: Song, gone: Boolean = false) {
-        if (queue.getOrNull(index)?.id != song.id) return
+        if (closed || failed || queue.getOrNull(index)?.id != song.id) return
         if (++failsOfThisSong == 1) { resolver.invalidate(song.id); load(index, keepWants = true); return } // a link that went stale gets one more try
         failsOfThisSong = 0
         failed = true; buffering = false
@@ -710,22 +727,16 @@ class MpvPlayer(
     }
 
     private fun onMpv(src: Mpv, name: String, e: JSONObject): Unit = synchronized(lock) {
+        if (closed) return
         if (src !== mpv) { onOtherMpv(src, name, e); return }
         when (name) {
-            "start-file" -> if (exclusiveOutput) { wasapi.clear(); ao = null; sent = null; publishSound() }
-            "log-message" -> if (exclusiveOutput) {
-                wasapi.log(e.optString("prefix"), e.optString("text"))
-                publishSound()
-                if (wasapi.exclusive == false) outputFailed()
-            }
             "property-change" -> when (e.optString("name")) {
-                "audio-device-list" -> audioDevices.value = wasapiDevices(e.optJSONArray("data"))
                 "time-pos" -> if (!e.isNull("data")) {
                     val ms = (e.getDouble("data") * 1000).toLong() - startMs; val now = System.currentTimeMillis()
                     posNow = ms; posAt = System.nanoTime()
                     // a join sets the volume itself: the plain fade-out stays off near the join, and the new song comes in with the overlap
                     val held = stage is Fading || (stage is Waiting && durationMs - ms < effectiveFadeSeconds() * 1000L)
-                    val g = if (roomGuest || exclusiveOutput) 1f else if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, effectiveFadeSeconds() * 1000L, ranOn)
+                    val g = if (roomGuest || directOutput) 1f else if (held || queue.getOrNull(index)?.isRadio == true) songGain else fadeGain(ms, durationMs, effectiveFadeSeconds() * 1000L, ranOn)
                     if (kotlin.math.abs(g - songGain) > .01f || (g == 1f) != (songGain == 1f)) { songGain = g; applyVolume() }
                     if (now - lastTick >= 400) { lastTick = now; _position.value = ms }
                 }
@@ -743,9 +754,7 @@ class MpvPlayer(
                 "audio-out-params" -> { sent = AudioFormat.of(e.optJSONObject("data")); publishSound() }
                 "current-ao" -> {
                     ao = if (e.isNull("data")) null else e.optString("data")
-                    if (ao == null) wasapi.clear()
                     publishSound()
-                    if (exclusiveOutput && ao != null && ao != "wasapi") outputFailed()
                 }
                 "metadata" -> if (queue.getOrNull(index)?.isRadio == true) {
                     val m = e.optJSONObject("data")
@@ -754,7 +763,7 @@ class MpvPlayer(
                 }
             }
             "playback-restart" -> {
-                if (!loaded) {
+                if (!loaded && !failed) {
                     loaded = true; buffering = false; failsOfThisSong = 0
                     stalls.playing(); observeFormat(mpv)
                     failures.onSuccess(); _notice.value = null
@@ -763,7 +772,7 @@ class MpvPlayer(
                     nextIndex(automatic = true)?.takeIf { !queue[it].isRadio }?.let { n -> scope.launch { resolver.prefetch(queue[n]) }; lookUpSmartTrim(queue[n]) }
                 }
             }
-            "end-file" -> when (e.optString("reason")) {
+            "end-file" -> if (!failed) when (e.optString("reason")) {
                 "eof" -> {
                     val n = nextIndex(automatic = true)
                     // the sleep timer's "end of this song": the next one waits, paused, at its start
@@ -771,7 +780,8 @@ class MpvPlayer(
                     if (n != null) load(n, byListener = false) else { ended = true; wants = false; loaded = false; publish() }
                     stop?.invoke()
                 }
-                "error" -> if (exclusiveOutput) outputFailed() else queue.getOrNull(index)?.let { fail(it) }
+                "error" -> if (Platform.isWindows && e.optString("file_error").contains("audio output", ignoreCase = true)) outputFailed()
+                    else queue.getOrNull(index)?.let { fail(it) }
             }
         }
     }
@@ -1021,7 +1031,11 @@ class MpvPlayer(
 
     fun close() {
         save(); recorder?.listenLog?.write(listens.moved(null, byListener = false))
-        synchronized(lock) { closed = true; all().forEach { it.close() } }
+        synchronized(lock) {
+            closed = true; loading?.cancel(); slowStream = null
+            all().forEach { it.close() }; stage = Watching
+            kernel?.close()
+        }
     }
 }
 

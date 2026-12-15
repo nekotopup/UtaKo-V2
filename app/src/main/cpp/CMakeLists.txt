@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(utako_audio LANGUAGES CXX)
+find_package(oboe REQUIRED CONFIG)
+add_library(utako_audio SHARED AudioOutput.cpp)
+target_compile_features(utako_audio PRIVATE cxx_std_17)
+target_link_libraries(utako_audio PRIVATE oboe::oboe)

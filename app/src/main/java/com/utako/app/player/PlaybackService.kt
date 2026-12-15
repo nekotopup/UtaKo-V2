@@ -1,7 +1,13 @@
 package com.utako.app.player
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -89,10 +97,21 @@ class PlaybackService : MediaSessionService() {
         val tune = FineTuneProcessor()
         val sweep = SweepProcessor().also { mainSweep = it }
         val levels = LoudnessMemory(getSharedPreferences("loudness", MODE_PRIVATE))
+        val output = c.playbackOutput
+        fun disconnected(request: OutputRequest, reason: String) {
+            scope.launch {
+                if (output.request.value != request) return@launch
+                session?.player?.pause()
+                output.request.value = OutputRequest(OutputMode.System)
+                output.status.value = OutputStatus(OutputMode.System, "$reason · Switched to Android AudioTrack")
+            }
+        }
+        val provider = PlaybackOutputProvider(this, output, ::disconnected)
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
                 DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).setAudioProcessorChain(SilenceChain(soundChain(equalizer, loudness, spatial, sweep, tune)) { c.settings.silenceDb.value to c.settings.silenceCut.value }).build()
+                    .setAudioOutputProvider(provider)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams).setAudioProcessorChain(SilenceChain(soundChain(equalizer, loudness, spatial, sweep, tune)) { c.settings.silenceDb.value to c.settings.silenceCut.value }).build()
         }
         val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
@@ -106,6 +125,33 @@ class PlaybackService : MediaSessionService() {
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
         lockScreenLyrics = LockScreenLyricsOverlay(this, player, c.settings, c.lyrics::get, scope)
         c.sleepTimer.attach(player)
+        scope.launch {
+            output.request.collectLatest { request ->
+                val device = request.device ?: return@collectLatest
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) == device) {
+                            disconnected(request, "USB DAC disconnected")
+                        }
+                    }
+                }
+                ContextCompat.registerReceiver(this@PlaybackService, receiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED), ContextCompat.RECEIVER_NOT_EXPORTED)
+                try { kotlinx.coroutines.awaitCancellation() } finally { unregisterReceiver(receiver) }
+            }
+        }
+        scope.launch {
+            output.request.drop(1).collect {
+                join?.release()
+                join = null
+                c.sleepTimer.songGain = 1f
+                wakeTick.trySend(Unit)
+                // Reopen the sink at the current position without replacing the queue or media session.
+                if (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING) {
+                    player.stop()
+                    player.prepare()
+                }
+            }
+        }
         c.audioTap.attach(player)
         c.audioTap.gainDb = { if (loudness.enabled) loudness.leveler.currentGainDb else null }
         scope.launch { c.settings.sameLoudness.collect { loudness.enabled = it; tailLoudness?.enabled = it } }
@@ -134,8 +180,9 @@ class PlaybackService : MediaSessionService() {
         scope.launch(Dispatchers.Main) {
             // ponytail: polls the position 20 times a second while a fade is set and music plays; a timer per song end if battery shows it
             while (true) {
-                if (c.roomGuest.value && join != null) { join?.release(); join = null }
-                val fadeMs = if (c.roomGuest.value) 0L else c.settings.fadeSeconds.value * 1000L
+                val single = c.roomGuest.value || output.request.value.mode != OutputMode.System
+                if (single && join != null) { join?.release(); join = null }
+                val fadeMs = if (single) 0L else c.settings.fadeSeconds.value * 1000L
                 val matching = fadeMs > 0
                 if (matching && join == null) join = newJoin(player, dataSource, equalizer, loudness, levels)
                 // null with the setting off, and whenever no join is under way: the fade below goes on as always
@@ -390,7 +437,7 @@ class PlaybackService : MediaSessionService() {
                 val renderers = object : DefaultRenderersFactory(this@PlaybackService) {
                     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
                         DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
-                            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).setAudioProcessorChain(SilenceChain(soundChain(eq, level, spatial, sweep, tune)) { c.settings.silenceDb.value to c.settings.silenceCut.value }).build()
+                            .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams).setAudioProcessorChain(SilenceChain(soundChain(eq, level, spatial, sweep, tune)) { c.settings.silenceDb.value to c.settings.silenceCut.value }).build()
                 }
                 ExoPlayer.Builder(this, renderers)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))

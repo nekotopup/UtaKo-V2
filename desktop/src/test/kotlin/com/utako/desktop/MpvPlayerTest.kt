@@ -49,6 +49,87 @@ class MpvPlayerTest {
 
     @After fun tearDown() { player?.close(); dir.deleteRecursively() }
 
+    @Test fun kernelStreamKeepsQuietAudioAtStartupAndMutesAtZero() {
+        assumeTrue(Platform.isWindows)
+        val output = DesktopAudio(WindowsEngine.KernelStreaming, "Test")
+        // Write to a file instead of a device so this test never plays a tone on speakers.
+        fun peak(vararg volume: String): Float {
+            val file = File(dir, "pcm.wav")
+            val args = output.args(listOf("mpv", "--no-config", "--no-video", "--no-terminal"), true, file.path)
+            val tone = "av://lavfi:sine=frequency=440:sample_rate=48000:duration=0.2"
+            assertEquals(0, ProcessBuilder(args + volume + tone).start().waitFor())
+            val wave = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+            assertEquals(3, wave.getInt(44)) // IEEE float
+            return (68 until wave.limit() step 4).maxOf { kotlin.math.abs(wave.getFloat(it)) }
+        }
+        assertEquals(0f, peak("--volume=0"))
+        val initial = peak()
+        assertTrue(initial > 0 && initial < peak("--volume=100") * .05f)
+    }
+
+    /** Opt in with a virtual playback device. Never claim a physical DAC during ordinary test runs. */
+    @Test fun windowsEnginesOpenAndDrainSilentAudio() {
+        val ks = System.getenv("UTAKO_TEST_KS_DEVICE")
+        val shared = System.getenv("UTAKO_TEST_SHARED_DEVICE")
+        assumeTrue(Platform.isWindows && ks != null && shared != null)
+        for (engine in WindowsEngine.entries) {
+            player?.close()
+            val direct = engine == WindowsEngine.KernelStreaming
+            val device = checkNotNull(if (direct) ks else shared)
+            assertTrue(device in engine.devices())
+            val p = MpvPlayer(StreamResolver(source, scope), scope, mpvArgs = listOf("--length=1"), audioOutput = DesktopAudio(engine, device))
+            player = p
+            if (direct) assertEquals(.05f, p.volumeLevel)
+            p.setVolume(0)
+            val tracks = (if (direct) listOf(48000, 44100) else listOf(48000)).map { rate ->
+                Song("radio:$rate", "Silence", "Test", 0, null, streamUrl = "av://lavfi:anullsrc=r=$rate:cl=stereo")
+            }
+            p.playList(tracks, 0)
+            wait(engine.label) { p.sound.first { if (direct) it.kernelRate == 48000 else it.ao == "openal" && it.sent?.rate == 48000 } }
+            if (direct) wait("WDM-KS rate change") { p.sound.first { it.kernelRate == 44100 } }
+            wait("${engine.label} end") { p.state.first { it.ended } }
+            if (direct) wait("WDM-KS drain") { p.sound.first { it.kernelRate == null } }
+            assertFalse(p.state.value.failed)
+        }
+    }
+
+    @Test fun windowsMissingDeviceStopsAtTheSelectedTrack() {
+        assumeTrue(Platform.isWindows)
+        for (engine in WindowsEngine.entries) {
+            player?.close()
+            val output = DesktopAudio(engine, "Missing Utako test device")
+            val p = MpvPlayer(StreamResolver(source, scope), scope, audioOutput = output)
+            player = p
+            p.setVolume(0)
+            p.playList(songs, 1)
+            wait("${engine.label} device failure") { p.state.first { it.failed } }
+            assertEquals(1, p.state.value.currentIndex)
+            assertFalse(p.state.value.wantsPlay)
+            assertTrue(p.notice.value.orEmpty().contains(output.device))
+        }
+    }
+
+    @Test fun windowsKernelFormatFailureStopsAndAllowsAnotherTrack() {
+        val device = System.getenv("UTAKO_TEST_KS_DEVICE")
+        assumeTrue(Platform.isWindows && device != null)
+        player?.close()
+        val output = DesktopAudio(WindowsEngine.KernelStreaming, checkNotNull(device))
+        val p = MpvPlayer(StreamResolver(source, scope), scope, audioOutput = output)
+        player = p
+        p.setVolume(0)
+        // 4 kHz is below the helper's supported range, regardless of the virtual driver's limits.
+        val tracks = listOf(4000, 48000).map { rate ->
+            Song("radio:$rate", "Silence", "Test", 0, null, streamUrl = "av://lavfi:anullsrc=r=$rate:cl=stereo")
+        }
+        p.playList(tracks, 0)
+        wait("WDM-KS format rejection") { p.state.first { it.failed } }
+        assertEquals(0, p.state.value.currentIndex)
+        assertFalse(p.state.value.wantsPlay)
+        p.next()
+        wait("WDM-KS recovery") { p.sound.first { it.kernelRate == 48000 } }
+        assertFalse(p.state.value.failed)
+    }
+
     private fun silence(seconds: Int): ByteArray {
         val rate = 8000; val data = ByteArray(rate * seconds * 2)
         return ByteBuffer.allocate(44 + data.size).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -64,13 +145,14 @@ class MpvPlayerTest {
     @Test fun playsTheWholeQueueAndEnds() {
         val p = player!!
         val seen = mutableListOf<Int>()
-        val watcher = scope.let { kotlinx.coroutines.GlobalScope }.let { _ -> Thread { runBlocking { p.state.collect { if (seen.lastOrNull() != it.currentIndex) seen += it.currentIndex } } }.apply { isDaemon = true; start() } }
         p.playList(songs, 0, "Test")
-        wait("the queue to end") { p.state.first { it.ended } }
+        wait("the queue to end") { p.state.first {
+            if (seen.lastOrNull() != it.currentIndex) seen += it.currentIndex
+            it.ended
+        } }
         assertEquals(listOf(0, 1, 2), seen)
         assertFalse(p.state.value.isPlaying)
         assertEquals("Test", p.state.value.from)
-        watcher.interrupt()
     }
 
     @Test fun aStationPlaysFromItsOwnStreamWithNoLength() {

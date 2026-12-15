@@ -36,7 +36,7 @@ fun outputInfo(context: Context, codec: BtCodec? = null): OutputInfo {
     return OutputInfo(OutputKind.Phone, "Phone speaker", null, null)
 }
 
-/** All USB output types Android can route media to; no proprietary USB engine is needed. */
+/** USB output types managed by Android's mixer. USB host mode reports its own device. */
 internal fun isUsbAudioOutput(type: Int): Boolean = when (type) {
     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> true
     else -> false

@@ -46,7 +46,7 @@ compose.desktop {
             packageName = "utako"
             // the Windows installer and the macOS disk image; Linux is packed by packaging/build-appimage.sh from createDistributable
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg)
-            packageVersion = "1.6.2"
+            packageVersion = "1.6.3"
             // only what the app needs (from suggestRuntimeModules); jdk.crypto.ec keeps the HTTPS connections working
             modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.httpserver", "jdk.security.auth", "jdk.unsupported", "jdk.crypto.ec")
             // files that travel inside the installed app: mpv, ffmpeg and ffprobe, put in app-resources/windows (and app-resources/macos)

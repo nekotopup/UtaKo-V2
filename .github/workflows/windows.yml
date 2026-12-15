@@ -42,6 +42,12 @@ jobs:
           rm -f desktop/app-resources/windows/ffplay.exe
           ls -la desktop/app-resources/windows
 
+      - name: Build WDM-KS audio output
+        run: |
+          cmake -S desktop/src/windows -B desktop/build/ks -A x64
+          cmake --build desktop/build/ks --config Release --target utako-ks
+          cmake --install desktop/build/ks --config Release --prefix desktop/app-resources/windows
+
       - name: Put mpv and ffmpeg on the PATH for the tests
         shell: pwsh
         run: Add-Content $env:GITHUB_PATH "$env:GITHUB_WORKSPACE\desktop\app-resources\windows"

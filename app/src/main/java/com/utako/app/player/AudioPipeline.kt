@@ -33,6 +33,7 @@ data class PipelineInput(
     val tuning: Boolean = false,
     /** Whose sound is in use while headphones and the speaker each keep their own: [com.utako.app.data.Settings.HEADPHONES] or SPEAKER; null when they share one. */
     val soundSet: String? = null,
+    val route: OutputStatus? = null,
 )
 
 private const val DASH = "—"
@@ -62,7 +63,10 @@ fun pipelineGroups(i: PipelineInput): List<PipelineGroup> {
     })
     val rate = r.outRate
     val changed = rate != null && i.mixerRateHz != null && rate != i.mixerRateHz
-    val android = PipelineGroup("Android", changed, listOf(
+    val active = i.route?.takeIf { it.mode != OutputMode.System }
+    val android = if (active != null) PipelineGroup("Android", false, listOf(
+        PipelineRow(PipelineIcon.Direct, "Output path", active.text),
+    )) else PipelineGroup("Android", changed, listOf(
         PipelineRow(PipelineIcon.Mixer, "Phone mixer",
             if (rate == null || i.mixerRateHz == null) DASH else "${hzNumber(rate)} → ${hzText(i.mixerRateHz)}" + if (changed) "" else ", no change",
             hot = changed, note = "Android's own mixer sits between every app and the speaker. It only changes the sound when the rates differ; if it does, Android did it, not Utako."),
@@ -94,6 +98,8 @@ fun pipelineVerdict(i: PipelineInput): String {
         i.skipSilence -> "skip silence is on"
         i.spatial -> "spatial sound is on"
         i.tuning -> "sound tuning is on"
+        i.route?.mode == OutputMode.Usb -> "USB volume is applied in Utako"
+        i.route?.mode == OutputMode.Oboe || i.route?.mode == OutputMode.Mixer -> return "Bit-perfect: Not guaranteed by the output mode"
         i.readings.outRate != null && i.mixerRateHz != null && i.readings.outRate != i.mixerRateHz -> "the phone changes the sample rate"
         else -> null
     }

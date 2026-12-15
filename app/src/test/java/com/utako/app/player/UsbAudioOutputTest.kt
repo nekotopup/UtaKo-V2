@@ -57,6 +57,21 @@ class UsbAudioOutputTest {
         assertEquals(OutputKind.Phone, outputInfo(context).kind)
     }
 
+    @Test fun directUsbOverridesThePhoneRouteUntilRelease() {
+        val app = (context as com.utako.app.MusicApp).container
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        val speaker = com.utako.app.data.Settings.SPEAKER
+        app.settings.setPerDevice(true, speaker)
+        app.playbackOutput.status.value = OutputStatus(OutputMode.Usb, "48000 Hz", "Test USB DAC")
+        main.idle()
+        assertEquals("Test USB DAC", app.currentOutput.value.name)
+        assertEquals(com.utako.app.data.Settings.HEADPHONES, app.settings.soundSet.value)
+        app.playbackOutput.status.value = null
+        main.idle()
+        assertEquals(OutputKind.Phone, app.currentOutput.value.kind)
+        assertEquals(speaker, app.settings.soundSet.value)
+    }
+
     @Test @Config(sdk = [24]) fun detectsUsbAccessoryAndRemovalThroughAndroidCallbacks() {
         val audio = context.getSystemService(AudioManager::class.java)
         var kind = OutputKind.Phone

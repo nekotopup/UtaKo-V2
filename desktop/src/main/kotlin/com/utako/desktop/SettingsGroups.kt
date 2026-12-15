@@ -141,6 +141,7 @@ internal fun SoundGroup(services: Services, onEqualizer: () -> Unit) {
     val eqPreset by s.eqPreset.collectAsState()
     val keep by lib.keepInTray.collectAsState()
     val discord by lib.discord.collectAsState()
+    val direct = (services.player as? MpvPlayer)?.directOutput == true
     Section("Quality") {
         Item("Save quality", "Songs you save to this computer") { Segments(listOf("High", "Low"), if (saveLow) 1 else 0) { s.setSaveLow(it == 1) } }
         Toggle("Lossless (Monochrome)", "FLAC, 5–10× the data. Unofficial, can stop working any day.", monochrome, s::setMonochrome)
@@ -154,10 +155,11 @@ internal fun SoundGroup(services: Services, onEqualizer: () -> Unit) {
         Toggle("Smart trim", "Skips talking at the start and end of music videos.", smartTrim, s::setSmartTrim)
     }
     Section("Between songs") {
-        Item("Crossfade", "The end of a song fades out and the next fades in.") {
+        if (direct) Item("Crossfade", "Disabled while WDM-KS is active. Your settings are saved.")
+        else Item("Crossfade", "The end of a song fades out and the next fades in.") {
             Segments(FADES.map { if (it == 0) "Off" else "$it s" }, FADES.indexOf(fade).coerceAtLeast(0)) { s.setFadeSeconds(FADES[it]) }
         }
-        if (fade > 0) Item("Transition style", "How one song runs into the next. Auto picks for each pair.") { Segments(TRANSITIONS, transition) { s.setTransition(it) } }
+        if (fade > 0 && !direct) Item("Transition style", "How one song runs into the next. Auto picks for each pair.") { Segments(TRANSITIONS, transition) { s.setTransition(it) } }
     }
     Section("Headphones") {
         Toggle("Mono audio", "Left and right mixed into one. For one earbud or hearing in one ear.", mono, s::setMono)
@@ -187,40 +189,60 @@ private fun WindowsAudioSettings(services: Services) {
     val prefs = services.library.desktopAudio
     val selected by prefs.value.collectAsState()
     val player = services.player as? MpvPlayer
-    val devices by (player?.audioDevices ?: remember { kotlinx.coroutines.flow.MutableStateFlow(wasapiDevices(null)) }).collectAsState()
     val sound by services.sound.collectAsState()
+    val playback by services.player.state.collectAsState()
+    var engine by remember(selected) { mutableStateOf(selected.engine) }
     var menu by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<DesktopAudio?>(null) }
+    val direct = engine == WindowsEngine.KernelStreaming
+    val devices by produceState<List<String>?>(null, engine, menu) {
+        value = null
+        if (menu) value = kotlinx.coroutines.withContext(Dispatchers.IO) { engine.devices() }
+    }
     Section("Windows audio output") {
-        Toggle("WASAPI exclusive", "Bypass the Windows shared mixer. Other apps cannot use this device. Restart Utako to apply.", selected.exclusive) { on ->
-            if (on) confirm = true else prefs.set(selected.copy(exclusive = false))
-        }
+        Item("Audio engine", when (engine) {
+            WindowsEngine.DirectSound -> "OpenAL Soft with DirectSound. Uses the Windows shared mixer."
+            WindowsEngine.WinMM -> "OpenAL Soft with the Windows multimedia mixer."
+            WindowsEngine.KernelStreaming -> "Direct stereo PCM to a compatible driver. Choose a device to enable WDM-KS."
+        }, below = {
+            Segments(WindowsEngine.entries.map { it.label }, engine.ordinal) { index ->
+                engine = WindowsEngine.entries[index]
+                if (engine == WindowsEngine.KernelStreaming) menu = true
+                else if (selected.engine != engine) prefs.set(DesktopAudio(engine))
+            }
+        })
         Box {
-            Item("Output device", devices.firstOrNull { it.name == selected.device }?.description ?: selected.device,
+            Item("Output device or USB DAC", if (selected.engine == engine) selected.deviceLabel else "Select an output",
                 onClick = { menu = true }) { Action("Choose") }
-            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                devices.forEach { device ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(device.description) }, onClick = {
-                        prefs.set(selected.copy(device = device.name)); menu = false
+            androidx.compose.material3.DropdownMenu(menu, { menu = false; engine = selected.engine }) {
+                if (!direct) androidx.compose.material3.DropdownMenuItem(text = { Text("Windows default output") }, onClick = {
+                    prefs.set(DesktopAudio(engine)); menu = false
+                })
+                if (devices.isNullOrEmpty()) androidx.compose.material3.DropdownMenuItem(text = {
+                    Text(if (devices == null) "Finding outputs…" else "No compatible output found")
+                }, enabled = false, onClick = {})
+                devices.orEmpty().forEach { name ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = {
+                        val audio = DesktopAudio(engine, name)
+                        if (direct) confirm = audio else prefs.set(audio)
+                        menu = false
                     })
                 }
             }
         }
-        Item("Native format negotiation", "No fixed sample rate or bit depth. Unsupported formats may be converted by mpv; check Sound path. Exclusive mode disables crossfade, not EQ or software volume.")
-        if (sound.exclusiveRequested) Item("Current exclusive output", when (sound.exclusiveActual) {
-            true -> "WASAPI mixer bypass confirmed"
-            false -> "Shared output detected; playback stopped"
-            null -> "Requested, not confirmed by mpv"
-        })
+        Item("Current output", if (playback.failed) "Playback failed. Check the selected device and format." else sound.windowsStatus)
         if (player != null && selected != player.audioOutput) Item("Restart required", "Quit and reopen Utako to use the selected output settings.")
     }
-    if (confirm) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Enable exclusive output?") },
-        text = { Text("Lower your DAC/headphone amplifier volume first. Windows system volume may not control exclusive playback. Utako starts at 20% software volume; raise it carefully. EQ, effects and volume changes are not bit-perfect. Restart required.") },
-        confirmButton = { androidx.compose.material3.TextButton({ prefs.set(selected.copy(exclusive = true)); confirm = false }) { Text("Enable") } },
-        dismissButton = { androidx.compose.material3.TextButton({ confirm = false }) { Text("Cancel") } },
-    )
+    confirm?.let { choice ->
+        val cancel = { confirm = null; engine = selected.engine }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = cancel,
+            title = { Text("Use WDM-KS on ${choice.device}?") },
+            text = { Text("Turn down your DAC first. This mode can bypass Windows volume and prevent other apps from playing. Utako starts at 5% software volume and disables crossfade. Restart required.") },
+            confirmButton = { androidx.compose.material3.TextButton({ prefs.set(choice); confirm = null }) { Text("Enable") } },
+            dismissButton = { androidx.compose.material3.TextButton(cancel) { Text("Cancel") } },
+        )
+    }
 }
 
 /** A negative number with a real minus sign. */

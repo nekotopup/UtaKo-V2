@@ -1,6 +1,6 @@
 -- Utako accounts: playlists, listening log, last position.
--- Run this in Supabase → SQL Editor (or `supabase db push`). Every table is protected by RLS:
--- a signed-in user can only read and write their own rows. The publishable/anon key is safe to ship.
+-- Run all migrations in order in the Supabase SQL Editor or use `supabase db push`.
+-- Song metadata is public. Row-level security keeps each user's library private.
 
 create table if not exists public.songs (
     id text primary key,
@@ -55,15 +55,24 @@ alter table public.resume enable row level security;
 
 -- songs: shared metadata. Anyone may read it (a shared song page needs it without an account); only signed-in
 -- listeners write it.
+drop policy if exists "songs public read" on public.songs;
+drop policy if exists "songs insert" on public.songs;
+drop policy if exists "songs update" on public.songs;
 create policy "songs public read" on public.songs for select to anon, authenticated using (true);
 create policy "songs insert" on public.songs for insert to authenticated with check (true);
 create policy "songs update" on public.songs for update to authenticated using (true) with check (true);
 
 -- everything else: only your own rows
+drop policy if exists "playlists own" on public.playlists;
+drop policy if exists "playlist_songs own" on public.playlist_songs;
+drop policy if exists "listens own" on public.listens;
+drop policy if exists "resume own" on public.resume;
 create policy "playlists own" on public.playlists for all to authenticated
     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "playlist_songs own" on public.playlist_songs for all to authenticated
-    using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+    using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and exists (
+        select 1 from public.playlists p where p.id = playlist_id and p.user_id = (select auth.uid())
+    ));
 create policy "listens own" on public.listens for all to authenticated
     using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "resume own" on public.resume for all to authenticated
