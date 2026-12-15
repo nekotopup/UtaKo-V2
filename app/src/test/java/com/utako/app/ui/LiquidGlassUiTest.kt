@@ -15,8 +15,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,12 +52,11 @@ class LiquidGlassUiTest {
 
     @Test fun appearanceTextFollowsDarkLightBlackAndPaperThemes() {
         var mode by mutableStateOf(ThemeMode.DARK)
-        var paper by mutableStateOf(false)
         var black by mutableStateOf(false)
         var expected = Color.Unspecified
         val settings = Settings(MemoryPrefs())
         compose.setContent {
-            MusicTheme(mode = mode, black = black, paperStyle = paper) {
+            MusicTheme(mode = mode, black = black, paperStyle = settings.paperStyle.collectAsState().value) {
                 expected = androidx.compose.material3.MaterialTheme.colorScheme.onBackground
                 AppearancePage(settings, {}, 0.dp)
             }
@@ -64,8 +65,9 @@ class LiquidGlassUiTest {
             Triple(ThemeMode.DARK, false, false), Triple(ThemeMode.LIGHT, false, false),
             Triple(ThemeMode.DARK, true, false), Triple(ThemeMode.DARK, false, true),
         ).forEach { (theme, pureBlack, paperStyle) ->
-            compose.runOnIdle { mode = theme; black = pureBlack; paper = paperStyle }
-            listOf("Theme & colours" to 0, "Style" to 1, "Paper style" to 1, "Theme mode" to 2).forEach { (label, index) ->
+            compose.runOnIdle { mode = theme; black = pureBlack; settings.setPaperStyle(paperStyle) }
+            val option = if (paperStyle) "App icon" else "Theme mode"
+            listOf("Theme & colours" to 0, "Style" to 1, "Paper style" to 1, option to 2).forEach { (label, index) ->
                 compose.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
                 val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
@@ -84,16 +86,36 @@ class LiquidGlassUiTest {
             val paper by settings.paperStyle.collectAsState()
             MusicTheme(mode = ThemeMode.LIGHT, sakugaStyle = sakuga, paperStyle = paper) { AppearancePage(settings, {}, 0.dp) }
         }
+        val list = compose.onNode(hasScrollToIndexAction())
+        fun checkPreset(paper: Boolean) {
+            list.performScrollToIndex(2)
+            if (paper) compose.onNodeWithText("Colours").assertDoesNotExist()
+            else compose.onNodeWithText("Theme mode").assertIsDisplayed()
+            for (label in listOf("Liquid Glass", "Ambient colours", "Glass lens effect", "Glass blur effect")) {
+                compose.onNodeWithText(label).assertDoesNotExist()
+            }
+            list.performScrollToIndex(if (paper) 2 else 3)
+            compose.onNodeWithText("App icon").assertIsDisplayed()
+            compose.onNodeWithText("Shading effect").assertDoesNotExist()
+            list.performScrollToIndex(1)
+        }
         compose.onNodeWithContentDescription("Sakuga VFX").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(true, Settings(prefs).sakugaStyle.value)
             assertEquals(false, Settings(prefs).paperStyle.value)
         }
+        checkPreset(paper = false)
         compose.onNodeWithContentDescription("Paper style").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(false, Settings(prefs).sakugaStyle.value)
             assertEquals(true, Settings(prefs).paperStyle.value)
         }
+        checkPreset(paper = true)
+        compose.onNodeWithContentDescription("Paper style").performScrollTo().performClick()
+        list.performScrollToIndex(2)
+        compose.onNodeWithText("Liquid Glass").performScrollTo().assertIsDisplayed()
+        list.performScrollToIndex(4)
+        compose.onNodeWithText("Shading effect").assertIsDisplayed()
     }
 
     @Test fun appearanceControlsPersistGlassAndThemeChoices() {
@@ -130,6 +152,8 @@ class LiquidGlassUiTest {
         compose.runOnIdle { assertEquals(EffectLevel.STRONG, settings.glassBlur.value) }
     }
 
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w411dp-h891dp-xhdpi")
     @Test fun appIconPickerReplacesIconStyleAndPaperSwitchPersists() {
         val prefs = MemoryPrefs()
         val settings = Settings(prefs)
@@ -141,7 +165,13 @@ class LiquidGlassUiTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Icon style").assertDoesNotExist()
-        compose.onNodeWithText("Default").performScrollTo().performClick()
+        compose.onNode(hasText("Default") and hasClickAction()).performScrollTo().performClick()
+        compose.runOnIdle {
+            val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+            val shot = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+            view.draw(android.graphics.Canvas(shot))
+            java.io.File("build/utako-picker-check.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
         com.utako.app.ui.settings.LauncherIcon.entries.drop(1).forEach { icon ->
             compose.onNodeWithText(icon.label).performScrollTo().assertIsDisplayed()
         }

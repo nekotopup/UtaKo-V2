@@ -65,7 +65,8 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (email == null) {
-            GoogleEmailSignIn(c.supabase)
+            YouTubeBrowser()
+            if (c.supabase.configured) TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Sync Utako account") }
         } else {
             YouTubeProfile(c.youtube, email.orEmpty())
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -78,6 +79,17 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         }
         message?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
     }
+}
+
+@Composable
+internal fun YouTubeBrowser() {
+    val context = LocalContext.current
+    var error by remember { mutableStateOf<String?>(null) }
+    Text("YouTube", style = MaterialTheme.typography.titleLarge)
+    Text("Sign in to YouTube in Chromium. Your login stays in the browser. To import a playlist, paste its link in Utako under “Import a playlist”.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(onClick = { error = AccountBrowser.openYouTube(context) }, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable
@@ -99,7 +111,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
     val scheme = MaterialTheme.colorScheme
     if (expanded) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (currentEmail == null) Text("Connect YouTube", style = MaterialTheme.typography.titleLarge)
+            if (currentEmail == null) Text("Sync Utako account", style = MaterialTheme.typography.titleLarge)
             Text("Verify your email with Google to sync your library and allow read-only access to your YouTube profile and playlists.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             OutlinedTextField(
@@ -111,7 +123,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
                 keyboardActions = KeyboardActions(onGo = { submit() }),
             )
             Button(onClick = ::submit, enabled = email.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("Continue with Google")
+                Text("Authorize sync")
             }
         }
     } else TextButton({ expanded = true }) { Text("Reconnect YouTube") }

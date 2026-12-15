@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -118,9 +119,9 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when switched off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
-            item {
+            if (!paper) item {
                 AppearanceCard("Colours") {
-                    if (sakuga) Text("Sakuga uses its own palette and opaque panels. Colour, glass and ambient choices below are saved for when Sakuga is off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you turn it off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
                     val labels = listOf("Phone", "Light", "Dark", "Pure black")
                     val selected = if (theme == ThemeMode.DARK && black) 3 else theme.ordinal
@@ -165,20 +166,26 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             }
                         }
                     }
-                    AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
-                    AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
-                    AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
-                    AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass,
-                        descriptions = listOf("Tinted surfaces without blur.", "Gentle blur behind glass surfaces.", "Stronger blur behind glass surfaces.")) {
-                        settings.setGlassBlur(EffectLevel.entries[it])
-                    }
-                    Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
-                        val size = with(androidx.compose.ui.platform.LocalDensity.current) { 38.dp.roundToPx() }
-                        val icon = remember(context, i, size) {
-                            context.getDrawable(LauncherIcon.entries[i].preview)!!.toBitmap(size, size).asImageBitmap()
+                    if (!sakuga) {
+                        AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
+                        AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
+                        AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
+                        AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass,
+                            descriptions = listOf("Tinted surfaces without blur.", "Gentle blur behind glass surfaces.", "Stronger blur behind glass surfaces.")) {
+                            settings.setGlassBlur(EffectLevel.entries[it])
                         }
-                        Image(icon, null, Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)))
+                        Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item {
+                AppearanceCard("Home screen") {
+                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
+                        val style = LauncherIcon.entries[i]
+                        // Draw fixed-size layers at 108dp before shrinking. Glass has extra padding around its mark.
+                        val icon = remember(context, style) { context.getDrawable(style.preview)!!.toBitmap().asImageBitmap() }
+                        Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                            .scale(if (style == LauncherIcon.GLASS) .85f / .6f else 1f))
                     }) { i ->
                         launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
                         launcher = currentLauncherIcon(context)
@@ -186,7 +193,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
-            item {
+            if (!paper && !sakuga) item {
                 AppearanceCard("Shading effect") {
                     val dark = isDark()
                     OptionRow(EffectLevel.entries.map { it.label }, glow.ordinal, preview = { i ->

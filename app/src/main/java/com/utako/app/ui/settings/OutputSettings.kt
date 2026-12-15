@@ -9,8 +9,9 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +33,8 @@ import com.utako.app.player.OutputMode
 import com.utako.app.player.OutputRequest
 import com.utako.app.player.PlaybackOutput
 import com.utako.app.player.audioInterfaces
+import com.utako.app.ui.Icon
+import com.utako.app.ui.Icons
 import kotlin.math.roundToInt
 
 @Composable
@@ -39,6 +44,7 @@ internal fun OutputSettings(output: PlaybackOutput) {
     val action = "${context.packageName}.USB_AUDIO_PERMISSION"
     val request by output.request.collectAsStateWithLifecycle()
     val status by output.status.collectAsStateWithLifecycle()
+    var expanded by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<OutputMode?>(null) }
     var pending by remember { mutableStateOf<UsbDevice?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -69,18 +75,25 @@ internal fun OutputSettings(output: PlaybackOutput) {
         if (usb != null) add(OutputMode.Usb)
     }
     Group("Audio output") {
-        Item(request.mode.label, message ?: status?.text ?: if (request.mode == OutputMode.System) "Media3 · Android controls volume and routing."
-            else "Waiting for playback", below = true) {
-            Segments(modes.map { when (it) {
-                OutputMode.System -> "Android"
-                OutputMode.Oboe -> "Oboe"
-                else -> it.label
-            } }, modes.indexOf(request.mode), Modifier.fillMaxWidth(), fill = true) {
-                val mode = modes[it]
-                if (mode == OutputMode.System) {
-                    if (request.mode != mode) select(mode) else { pending = null; message = null; output.status.value = null }
+        Column {
+            Item(request.mode.label, message ?: status?.text ?: if (request.mode == OutputMode.System) "Media3 · Android controls volume and routing."
+                else "Waiting for playback", onClick = { expanded = true }, role = Role.DropdownList) {
+                Icon(Icons.Down, null)
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                modes.forEach { mode ->
+                    val current = mode == request.mode
+                    DropdownMenuItem(
+                        text = { Text(mode.label) }, modifier = Modifier.semantics { selected = current },
+                        trailingIcon = { if (current) Icon(Icons.Check, null) },
+                        onClick = {
+                            expanded = false
+                            if (mode == OutputMode.System) {
+                                if (!current) select(mode) else { pending = null; message = null; output.status.value = null }
+                            } else if (!current || status?.mode == OutputMode.System) confirm = mode
+                        },
+                    )
                 }
-                else if (mode != request.mode || status?.mode == OutputMode.System) confirm = mode
             }
         }
         if (request.mode == OutputMode.Usb) {

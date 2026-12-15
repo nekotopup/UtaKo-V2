@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -20,10 +22,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -192,6 +197,7 @@ private fun WindowsAudioSettings(services: Services) {
     val sound by services.sound.collectAsState()
     val playback by services.player.state.collectAsState()
     var engine by remember(selected) { mutableStateOf(selected.engine) }
+    var engineMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<DesktopAudio?>(null) }
     val direct = engine == WindowsEngine.KernelStreaming
@@ -204,25 +210,37 @@ private fun WindowsAudioSettings(services: Services) {
             WindowsEngine.DirectSound -> "OpenAL Soft with DirectSound. Uses the Windows shared mixer."
             WindowsEngine.WinMM -> "OpenAL Soft with the Windows multimedia mixer."
             WindowsEngine.KernelStreaming -> "Direct stereo PCM to a compatible driver. Choose a device to enable WDM-KS."
-        }, below = {
-            Segments(WindowsEngine.entries.map { it.label }, engine.ordinal) { index ->
-                engine = WindowsEngine.entries[index]
-                if (engine == WindowsEngine.KernelStreaming) menu = true
-                else if (selected.engine != engine) prefs.set(DesktopAudio(engine))
+        }, onClick = { engineMenu = true }) {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Action(engine.label)
+                    Icon(Icons.Chevron, null, Modifier.size(20.dp).rotate(90f), tint = Palette.accent)
+                }
+                DropdownMenu(engineMenu, { engineMenu = false }) {
+                    WindowsEngine.entries.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice.label) }, modifier = Modifier.semantics { this.selected = choice == engine },
+                            trailingIcon = { if (choice == engine) Icon(Icons.Check, null) }, onClick = {
+                                engineMenu = false
+                                engine = choice
+                                if (choice == WindowsEngine.KernelStreaming) menu = true
+                                else if (selected.engine != choice) prefs.set(DesktopAudio(choice))
+                            })
+                    }
+                }
             }
-        })
+        }
         Box {
             Item("Output device or USB DAC", if (selected.engine == engine) selected.deviceLabel else "Select an output",
                 onClick = { menu = true }) { Action("Choose") }
-            androidx.compose.material3.DropdownMenu(menu, { menu = false; engine = selected.engine }) {
-                if (!direct) androidx.compose.material3.DropdownMenuItem(text = { Text("Windows default output") }, onClick = {
+            DropdownMenu(menu, { menu = false; engine = selected.engine }) {
+                if (!direct) DropdownMenuItem(text = { Text("Windows default output") }, onClick = {
                     prefs.set(DesktopAudio(engine)); menu = false
                 })
-                if (devices.isNullOrEmpty()) androidx.compose.material3.DropdownMenuItem(text = {
+                if (devices.isNullOrEmpty()) DropdownMenuItem(text = {
                     Text(if (devices == null) "Finding outputs…" else "No compatible output found")
                 }, enabled = false, onClick = {})
                 devices.orEmpty().forEach { name ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = {
+                    DropdownMenuItem(text = { Text(name) }, onClick = {
                         val audio = DesktopAudio(engine, name)
                         if (direct) confirm = audio else prefs.set(audio)
                         menu = false
@@ -299,12 +317,14 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         Toggle("Sakuga VFX", "Play bursts into smoke, crystals and manga lettering. Switches splash and fast seeks leave a trail.", sakuga, settings::setSakugaStyle)
         if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when switched off.")
     }
-    Section("Colours") {
+    if (!paper) Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
-        Item("Shading effect", "Colour glow behind the app, separate from Liquid Glass.") {
-            Segments(EffectLevel.entries.map { it.label }, glow.ordinal) { settings.setThemeGlow(EffectLevel.entries[it]) }
+        if (!sakuga) {
+            Item("Shading effect", "Colour glow behind the app, separate from Liquid Glass.") {
+                Segments(EffectLevel.entries.map { it.label }, glow.ordinal) { settings.setThemeGlow(EffectLevel.entries[it]) }
+            }
+            Toggle("Liquid Glass", "Translucent surfaces with a soft sheen", liquidGlass, settings::setLiquidGlass)
         }
-        Toggle("Liquid Glass", "Translucent surfaces with a soft sheen", liquidGlass, settings::setLiquidGlass)
         Item("Accent colour", AccentChoice.of(accent).label) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AccentChoice.entries.forEach { c ->

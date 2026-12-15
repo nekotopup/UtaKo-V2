@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Patterns
 
-/** Google OAuth stays in a real Chromium browser; never an embedded WebView. */
+/** YouTube browsing and optional account sync both use browser-owned tabs. */
 internal object AccountBrowser {
     private const val CUSTOM_TABS = "android.support.customtabs.action.CustomTabsService"
     private val chromium = listOf("org.chromium.chrome", "com.android.chrome", "com.brave.browser",
@@ -16,15 +16,23 @@ internal object AccountBrowser {
 
     fun validEmail(email: String): Boolean = email.length <= 254 && Patterns.EMAIL_ADDRESS.matcher(email).matches()
 
-    fun open(context: Context, supabase: Supabase, email: String): String? = try {
+    fun openYouTube(context: Context): String? = openTab(context) {
+        Uri.parse("https://www.youtube.com/signin?next=%2Ffeed%2Fplaylists")
+    }
+
+    fun open(context: Context, supabase: Supabase, email: String): String? = openTab(context) {
         val address = email.trim()
         require(validEmail(address))
+        Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, loginHint = address))
+    }
+
+    private fun openTab(context: Context, destination: () -> Uri): String? = try {
         val available = context.packageManager.queryIntentServices(Intent(CUSTOM_TABS), 0)
             .mapNotNull { it.serviceInfo?.takeIf { service -> service.exported }?.packageName }
         val browser = chromium.firstOrNull { it in available }
             ?: throw ActivityNotFoundException()
-        val uri = Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, loginHint = address))
-        require(uri.scheme == "https" && !uri.host.isNullOrBlank()) { "Google sign-in requires HTTPS." }
+        val uri = destination()
+        require(uri.scheme == "https" && !uri.host.isNullOrBlank())
         // Native Custom Tabs protocol: null session binder requests a browser-owned tab.
         val extras = Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(browser).putExtras(extras)
@@ -33,6 +41,6 @@ internal object AccountBrowser {
     } catch (_: ActivityNotFoundException) {
         "Install or enable Chromium, Chrome, Brave or another supported Chromium browser to sign in."
     } catch (_: Exception) {
-        "Couldn't start sign-in. Check account configuration and your Chromium browser."
+        "Couldn't start sign-in. Check your Chromium browser and try again."
     }
 }

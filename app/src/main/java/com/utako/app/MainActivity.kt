@@ -522,7 +522,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                             PlaylistsScreen(
                                 plVm, importVm, { nav.navigate(Routes.playlist(it)) }, { q -> home.onQueryChanged(q); goTo(Routes.SEARCH) }, inset,
                                 onScrollProgress = { barScrollProgress = it }, onShared = { incoming = it },
-                                onSignIn = if (account) null else ({ nav.navigate(Routes.SETTINGS) }),
+                                onSignIn = if (account || !c.supabase.configured) null else ({ nav.navigate(Routes.ACCOUNT) }),
                             )
                         }
                         composable(Routes.PLAYLIST, listOf(navArgument("id") { type = NavType.LongType })) { e ->

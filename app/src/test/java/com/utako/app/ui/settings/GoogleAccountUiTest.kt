@@ -23,11 +23,18 @@ import org.robolectric.annotation.Config
 class GoogleAccountUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun emailRequiredBeforeOpeningGoogle() {
+    @Test fun continueNeedsNoAccountConfigurationOrEmail() {
+        compose.setContent { MusicTheme { Column { YouTubeBrowser() } } }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Continue").assertIsEnabled().performClick()
+        compose.onNodeWithText("Install or enable Chromium", substring = true).assertExists()
+    }
+
+    @Test fun emailRequiredForOptionalSync() {
         val store = MemorySessionStore()
         val api = Supabase(OkHttpClient(), "https://example.supabase.co", "test", store)
         compose.setContent { MusicTheme { Column { GoogleEmailSignIn(api) } } }
-        val button = compose.onNodeWithText("Continue with Google")
+        val button = compose.onNodeWithText("Authorize sync")
         button.assertIsNotEnabled()
         val input = compose.onNode(hasSetTextAction())
         input.performTextInput("listener")

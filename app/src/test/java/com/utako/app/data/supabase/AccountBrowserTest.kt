@@ -29,11 +29,18 @@ class AccountBrowserTest {
         val api = Supabase(OkHttpClient(), "https://example.supabase.co", "test", store)
         val email = "listener+music@example.com"
         install("org.mozilla.firefox")
+        assertNotNull(AccountBrowser.openYouTube(activity))
         assertNotNull(AccountBrowser.open(activity, api, email))
         assertNull(store.read())
         assertNull(shadowOf(activity).nextStartedActivity)
         install("com.android.chrome")
         install("org.chromium.chrome")
+        assertNull(AccountBrowser.openYouTube(activity))
+        val youtube = shadowOf(activity).nextStartedActivity
+        assertEquals("org.chromium.chrome", youtube.`package`)
+        assertTrue(youtube.hasExtra("android.support.customtabs.extra.SESSION"))
+        assertEquals("https://www.youtube.com/signin?next=%2Ffeed%2Fplaylists", youtube.dataString)
+        assertNull(store.read())
         for (invalid in listOf("", "listener", "@gmail.com", "one@example.com&prompt=none", "a".repeat(255) + "@example.com")) {
             assertNotNull(AccountBrowser.open(activity, api, invalid))
             assertNull(store.read())

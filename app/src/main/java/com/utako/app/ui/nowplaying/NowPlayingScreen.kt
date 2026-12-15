@@ -85,6 +85,7 @@ import com.utako.app.data.source.isLocal
 import com.utako.app.data.source.isRadio
 import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.LocalPaperStyle
 import com.utako.app.ui.theme.LocalSakugaStyle
 import com.utako.app.ui.theme.sakugaPanel
 import com.utako.app.ui.theme.sakugaPress
@@ -171,7 +172,7 @@ fun NowPlayingContent(
     val sung = remember(trimStart, position, lyricsShift) { { position() + trimStart + lyricsShift } }
     val blur by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id, client) { value = com.utako.app.ui.components.coverBlur(client, song.thumbnailUrl, song.localThumbPath, files) }
     val ambientColors = remember(blur) { blur?.let { image -> ambientPalette(image) } }
-    val ambientVisible = !sakuga && ambient && ambientShownIn(mode)
+    val ambientVisible = !sakuga && !LocalPaperStyle.current && ambient && ambientShownIn(mode)
     // pure black keeps a near-black page; otherwise the veil is the cover colour, deep or pale
     val black = dark && MaterialTheme.colorScheme.background == Color.Black
     val veilTop = if (black) Color(0xFF0B0B0C) else top
