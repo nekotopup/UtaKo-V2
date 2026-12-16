@@ -1,2 +1,5 @@
 README.md
 check.html
+.env*
+.vercel/
+.gitignore
