@@ -5,20 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Utako — akun, playlist, dan riwayat yang disinkronkan dari aplikasi Utako.">
 <meta name="application-version" content="1.6.4">
+<meta name="theme-color" content="#f7f1e8">
 <title>Utako · Akun</title>
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
+<script src="/icons.js"></script>
 <script src="/i18n.js"></script>
 <script src="/config.js"></script>
 </head>
 <body class="music-shell" data-page="account">
 <header class="topbar">
-  <a class="brand" href="/library" aria-label="Utako beranda"><span class="brand-mark" aria-hidden="true">U</span>Utako<span class="web-label">WEB PLAYER</span></a>
-  <form id="search-form" class="search" action="https://www.youtube.com/results" target="_blank" rel="noopener">
-    <span aria-hidden="true">⌕</span><input id="search" name="search_query" type="search" placeholder="Mau dengar apa hari ini?" aria-label="Cari lagu atau playlist di halaman ini" autocomplete="off" maxlength="200">
-    <button type="submit" class="search-go" aria-label="Cari di YouTube" title="Cari di YouTube">↗</button>
+  <a class="brand" href="/library" aria-label="Utako beranda"><img class="brand-mark" src="/icon.png" alt="" width="38" height="38"><span class="brand-word" data-no-i18n>Utako<i>.</i></span><span class="web-label">WEB PLAYER</span></a>
+  <form id="search-form" class="search" role="search">
+    <span class="search-icon" data-icon="search" aria-hidden="true"></span><input id="search" name="q" type="search" placeholder="Mau dengar apa hari ini?" aria-label="Cari lagu di YouTube Music" autocomplete="off" maxlength="120">
+    <button type="submit" class="search-go" aria-label="Cari di YouTube Music" title="Cari di YouTube Music" data-icon="arrowUpRight"></button>
   </form>
-  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
+  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener"><span data-icon="download" aria-hidden="true"></span>Download Utako</a>
   <nav class="main-nav" aria-label="Navigasi utama">
     <a class="nav-link" href="/music" aria-label="Library">Library</a>
     <a class="nav-link" href="/account" aria-label="Akun Utako" aria-current="page">Akun</a>
@@ -27,10 +31,10 @@
 </header>
 <div class="workspace">
   <aside class="library-rail" aria-label="Library musik">
-    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="/account">Hubungkan ↗</a></div>
+    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="/account">Hubungkan <span data-icon="arrowUpRight" aria-hidden="true"></span></a></div>
     <nav class="rail-tabs" aria-label="Bagian library"><a class="chip" href="/library">Playlist</a><a class="chip" href="/library#recent-heading">Terakhir diputar</a><a class="chip" href="/music">Semua musik</a></nav>
     <p class="rail-label">KOLEKSI &amp; FAVORIT</p>
-    <a class="rail-item" href="/library#recent-heading"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
+    <a class="rail-item" href="/library#recent-heading"><span class="art liked-art" data-icon="history" aria-hidden="true"></span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
     <div id="sidebar-playlists"><p class="empty-rail">Playlist dari aplikasi muncul setelah akun Utako tersambung.</p></div>
     <p class="rail-footnote">Musik dari YouTube. Tidak berafiliasi dengan Spotify atau Google.</p>
   </aside>
@@ -40,10 +44,14 @@
       <h1>Akun &amp; sinkronisasi</h1>
       <p>Masuk dengan Google untuk menyinkronkan playlist, riwayat, dan posisi terakhir dari aplikasi Utako. Login ini terpisah dari akun YouTube dan hanya menyimpan sesi di tab ini.</p>
     </header>
+    <section id="search-results" class="discover" hidden aria-labelledby="search-heading">
+      <div class="section-heading"><div><p class="eyebrow">HASIL PENCARIAN</p><h2 id="search-heading" data-no-i18n></h2></div><button id="search-clear" class="secondary" type="button"><span data-icon="close" aria-hidden="true"></span>Hapus</button></div>
+      <div id="search-grid" class="discovery-grid"></div>
+    </section>
     <section id="auth" class="account-panel" aria-labelledby="signin-heading">
       <h2 id="signin-heading">Masuk ke Utako</h2>
       <p id="auth-copy">Utako hanya memakai akun ini untuk sinkronisasi library. Tidak ada unggahan ke YouTube dan tidak ada perubahan pada playlist YouTube.</p>
-      <button id="googleSignIn" type="button">Lanjutkan dengan Google</button>
+      <button id="googleSignIn" type="button"><span data-icon="user" aria-hidden="true"></span>Lanjutkan dengan Google</button>
       <p id="status" role="status" aria-live="polite"></p>
       <noscript>Aktifkan JavaScript untuk menghubungkan akun.</noscript>
     </section>
@@ -52,9 +60,9 @@
       <p class="account-email" id="accountEmail" data-no-i18n></p>
       <p>Playlist, riwayat, dan posisi terakhir tersinkron lewat akun ini.</p>
       <div class="account-actions">
-        <button id="sync" type="button">Muat ulang library</button>
-        <a id="openApp" class="button secondary" href="utako://library">Buka Utako</a>
-        <button id="signOut" class="secondary" type="button">Keluar</button>
+        <button id="sync" type="button"><span data-icon="refresh" aria-hidden="true"></span>Muat ulang library</button>
+        <a id="openApp" class="button secondary" href="utako://library"><span data-icon="external" aria-hidden="true"></span>Buka Utako</a>
+        <button id="signOut" class="secondary" type="button"><span data-icon="logout" aria-hidden="true"></span>Keluar</button>
       </div>
       <div class="section-heading"><h2>Playlist kamu</h2></div>
       <div id="playlists" class="playlist-grid"></div>

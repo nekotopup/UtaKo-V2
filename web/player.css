@@ -16,7 +16,7 @@
   display: grid; place-items: center; background: linear-gradient(135deg, #3a1d0b, #c2410c);
   color: #fff4e8; font-size: 19px; box-shadow: 0 0 0 2px #ffffff14;
 }
-.ut-thumb::before { content: '♫'; }
+.ut-thumb::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17.5V6.2l10-2v11.3'/%3E%3Ccircle cx='6.5' cy='17.5' r='2.5'/%3E%3Ccircle cx='16.5' cy='15.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17.5V6.2l10-2v11.3'/%3E%3Ccircle cx='6.5' cy='17.5' r='2.5'/%3E%3Ccircle cx='16.5' cy='15.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ut-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; }
 .ut-thumb.loaded img { opacity: 1; }
 #utako-player.playing .ut-thumb { animation: ut-spin 8s linear infinite; }
@@ -38,8 +38,11 @@
 }
 .ut-buttons button:hover { background: #2d2e35; }
 #ut-play { background: #ff8a3d; color: #1c1008; font-weight: 600; }
-.ut-volume { justify-self: end; display: flex; align-items: center; gap: 10px; font: 12px system-ui, sans-serif; color: #a59c94; }
+.ut-volume { justify-self: end; display: flex; align-items: center; gap: 8px; font: 12px system-ui, sans-serif; color: #a59c94; }
+.ut-volume-icon .ic { width: 17px; height: 17px; }
 .ut-volume input { width: 95px; accent-color: #ff8a3d; }
+.ut-buttons .ic { width: 18px; height: 18px; }
+#ut-play .ic { width: 19px; height: 19px; }
 #utako-player button:disabled { opacity: .35; cursor: not-allowed; }
 #utako-player :focus-visible { outline: 2px solid #ff8a3d; outline-offset: 3px; }
 body.has-player { padding-bottom: 132px; }

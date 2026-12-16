@@ -26,14 +26,15 @@
         <div class="ut-text"><strong id="ut-title">Pilih lagu untuk diputar</strong><span id="ut-artist">Musik dari YouTube · Utako Web</span></div>
       </div>
       <div class="ut-buttons">
-        <button id="ut-prev" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">⏮</button>
-        <button id="ut-play" type="button" title="Putar atau jeda" aria-label="Putar atau jeda">▶</button>
-        <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">⏭</button>
+        <button id="ut-prev" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya" data-icon="prev"></button>
+        <button id="ut-play" type="button" title="Putar atau jeda" aria-label="Putar atau jeda" data-icon="play"></button>
+        <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya" data-icon="next"></button>
       </div>
-      <label class="ut-volume">Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>
+      <label class="ut-volume"><span class="ut-volume-icon" data-icon="volume" aria-hidden="true"></span>Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>
     </div>
     <div id="ut-video"></div>`;
   window.UtakoI18n?.apply(bar);
+  window.UtakoIcons?.apply(bar);
   if (document.body.classList.contains('music-shell')) {
     bar.hidden = false;
     bar.querySelectorAll('.ut-buttons button').forEach(button => { button.disabled = true; });
@@ -78,7 +79,7 @@
 
   function setActive(active) {
     bar.classList.toggle('playing', active);
-    bar.querySelector('#ut-play').textContent = active ? '⏸' : '▶';
+    bar.querySelector('#ut-play').innerHTML = window.UtakoIcons?.get(active ? 'pause' : 'play') || '';
     clearInterval(ticker);
     ticker = null;
     if (active) { tick(); ticker = setInterval(tick, 500); }

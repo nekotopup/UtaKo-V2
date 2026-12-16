@@ -106,9 +106,10 @@ async function loadLibraryData() {
       window.utakoSongs[p.id] = songs.map(({ id, title, artist }) => ({ id, title, artist }));
       const rows = songs.map((s) => songButton(s, `<img alt="" loading="lazy" src="${esc(s.thumb)}">`)).join('');
       return `<div class="playlist">${songs[0] ? `<img class="playlist-cover" alt="" loading="lazy" src="${esc(songs[0].thumb)}">` : ''}<h3 data-no-i18n>${esc(p.name)}</h3><p class="muted">${esc(songCount(songs.length))}</p>`
-        + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">${esc(t('Putar semua'))}</button></div>`
+        + `<div class="row"><button type="button" data-play-list="${esc(p.id)}"><span data-icon="play" aria-hidden="true"></span>${esc(t('Putar semua'))}</button></div>`
         + `<details><summary class="muted">${esc(t('Lihat lagu'))}</summary>${rows}</details></div>`;
     }).join('') : `<p class="muted">${esc(t('Belum ada playlist. Buat di aplikasi, lalu sinkronkan.'))}</p>`;
+    window.UtakoIcons?.apply(list);
   }
 
   // listens.song_id has no foreign key to songs, so the names are fetched in a second call
@@ -152,8 +153,9 @@ async function loadLibraryData() {
   const summary = $('#library-summary');
   if (summary) {
     const link = (path) => (window.UtakoI18n?.href(path) || path);
-    summary.innerHTML = `<a class="rail-item" href="${esc(link('/library'))}"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>${esc(t('Playlist'))}</strong><small>${esc(playlistCount(playlists.length))}</small></span></a>`
-      + `<a class="rail-item" href="${esc(link('/music'))}"><span class="art mix-art" aria-hidden="true">U</span><span><strong>${esc(t('Semua lagu'))}</strong><small>${esc(songCount(totalSongs))}</small></span></a>`;
+    summary.innerHTML = `<a class="rail-item" href="${esc(link('/library'))}"><span class="art liked-art" data-icon="library" aria-hidden="true"></span><span><strong>${esc(t('Playlist'))}</strong><small>${esc(playlistCount(playlists.length))}</small></span></a>`
+      + `<a class="rail-item" href="${esc(link('/music'))}"><span class="art mix-art" data-icon="music" aria-hidden="true"></span><span><strong>${esc(t('Semua lagu'))}</strong><small>${esc(songCount(totalSongs))}</small></span></a>`;
+    window.UtakoIcons?.apply(summary);
   }
 
   document.dispatchEvent(new CustomEvent('utako:library', { detail: playlists }));

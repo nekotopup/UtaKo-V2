@@ -49,6 +49,19 @@ assert.doesNotMatch(html, /background:\s*#101114/);
 assert.doesNotMatch(html, /id="youtube"|Buka YouTube/);
 assert.doesNotMatch(html + lib, /Utako 1\.6\.4\. Musik/);
 assert.match(html, /\/i18n\.js/);
+assert.match(html, /\/icons\.js/);
+assert.match(html, /youtube\.com\/oembed/, 'the shared song page reads the real video title from YouTube');
+for (const page of [lib, music, account]) {
+  assert.match(page, /id="search"/, 'search lives in the page, not an external YouTube redirect');
+  assert.match(page, /id="search-results"/, 'search results render on the page');
+  assert.match(page, /id="search-clear"/);
+}
+for (const page of [html, lib, music, account]) {
+  assert.match(page, /\/icon\.png/, 'the Utako app icon is the favicon and brand mark');
+  assert.match(page, /class="brand-word"/, 'wordmark uses the bold Utako. logo type');
+  assert.match(page, /\/icons\.js/);
+  assert.doesNotMatch(page, /brand-mark[^>]*>U</, 'no letter tile instead of the real icon');
+}
 assert.match(lib, /id="language"/);
 assert.equal(vercel.trailingSlash, true);
 const localeRedirect = redirects.find(r => r.source === '/:lang(id|en|ja)/');
@@ -107,6 +120,20 @@ assert.match(html, /\/player\.js/);
 assert.match(html, /id="play"/);
 assert.match(js, /UtakoPlay|UtakoPlayList/);
 assert.match(lib, /\/player\.js/);
+assert.match(lib, /\/icons\.js/);
+const icons = await readFile(new URL('icons.js', root), 'utf8');
+const appCss = await readFile(new URL('app.css', root), 'utf8');
+assert.match(icons, /window\.UtakoIcons/, 'one shared icon set');
+for (const name of ['search', 'play', 'pause', 'prev', 'next', 'music', 'history', 'refresh', 'logout', 'download', 'external', 'user', 'library']) {
+  assert.match(icons, new RegExp(`\\b${name}:`), `icon ${name} exists`);
+}
+assert.match(appCss, /\.brand-word\s*\{[^}]*font-family:\s*"Manrope"/, 'wordmark uses the bold Utako. typeface');
+assert.match(appCss, /\.brand-word i\s*\{[^}]*color:\s*var\(--accent\)/, 'the dot in Utako. is Ember orange');
+assert.match(player, /data-icon="prev"/);
+assert.match(player, /data-icon="play"/);
+assert.match(player, /data-icon="next"/);
+assert.match(player, /window\.UtakoIcons\?\.get/);
+assert.doesNotMatch(lib + music + account + html, /[♫▶⏮⏭⏸⌕↗]/, 'no emoji glyphs as icons in the pages');
 // the player uses YouTube's own embed, and never a proxy or a key
 assert.match(player, /youtube\.com\/iframe_api/);
 assert.match(player, /UtakoPlayList/);
@@ -157,6 +184,10 @@ const sample = {
 };
 const parsed = ytmusic.parseSongs(sample);
 assert.deepEqual(parsed, [{ id: 'BLQPNaBklGA', title: 'Negoro Angin', artist: 'Denny Caknan', thumb: 'https://yt3.googleusercontent.com/a=w60-h60' }]);
+const apiSource = await readFile(new URL('api/ytmusic.js', root), 'utf8');
+assert.match(apiSource, /youtubei\/v1\/search/, 'search uses YouTube Music search');
+assert.match(apiSource, /EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D/, 'search asks for songs only');
+assert.match(apiSource, /url\.searchParams\.get\('q'\)/, 'the API accepts a search query');
 // Google is the only sign-in option; callbacks use a one-time PKCE verifier.
 assert.match(lib, /id="googleSignIn"/);
 assert.doesNotMatch(lib, /authForm|id="(?:email|password|switch)"/);

@@ -1,6 +1,8 @@
-// YouTube Music home recommendations, proxied because the browser cannot call YouTube's inner API directly.
+// YouTube Music home recommendations and search, proxied because the browser cannot call YouTube's inner API directly.
 const HOME = 'https://music.youtube.com/';
 const BROWSE = 'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false';
+const SEARCH = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
+const SONG_FILTER = 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D';
 const CLIENT_NAME = 'WEB_REMIX';
 const CLIENT_NAME_HEADER = '67';
 const FALLBACK_VERSION = '1.20261213.16.00';
@@ -72,20 +74,39 @@ function send(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
+function headers(hl, version) {
+  return {
+    'Content-Type': 'application/json',
+    'User-Agent': UA,
+    'Accept-Language': hl === 'ja' ? 'ja-JP,ja;q=0.9' : hl === 'en' ? 'en-US,en;q=0.9' : 'id-ID,id;q=0.9',
+    'X-YouTube-Client-Name': CLIENT_NAME_HEADER,
+    'X-YouTube-Client-Version': version,
+    'Origin': 'https://music.youtube.com',
+  };
+}
+
 async function browse(hl, version) {
   const response = await fetch(BROWSE, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent': UA,
-      'Accept-Language': hl === 'ja' ? 'ja-JP,ja;q=0.9' : hl === 'en' ? 'en-US,en;q=0.9' : 'id-ID,id;q=0.9',
-      'X-YouTube-Client-Name': CLIENT_NAME_HEADER,
-      'X-YouTube-Client-Version': version,
-      'Origin': 'https://music.youtube.com',
-    },
+    headers: headers(hl, version),
     body: JSON.stringify({
       context: { client: { clientName: CLIENT_NAME, clientVersion: version, hl, gl: 'ID' } },
       browseId: 'FEmusic_home',
+    }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(`YouTube Music HTTP ${response.status}`);
+  return parseSongs(await response.json());
+}
+
+async function search(query, hl, version) {
+  const response = await fetch(SEARCH, {
+    method: 'POST',
+    headers: headers(hl, version),
+    body: JSON.stringify({
+      context: { client: { clientName: CLIENT_NAME, clientVersion: version, hl, gl: 'ID' } },
+      query,
+      params: SONG_FILTER,
     }),
     signal: AbortSignal.timeout(9000),
   });
@@ -99,15 +120,16 @@ async function handler(req, res) {
     const requested = url.searchParams.get('hl');
     const hl = ['id', 'en', 'ja'].includes(requested) ? requested : 'id';
     const version = await clientVersion();
+    const query = (url.searchParams.get('q') || '').trim().slice(0, 120);
     // YouTube Music sometimes returns an empty home for one locale on a cold edge; retry, then fall back to English.
     let songs = [];
     for (const locale of [hl, hl, 'en']) {
       try {
-        songs = await browse(locale, version);
+        songs = query ? await search(query, locale, version) : await browse(locale, version);
         if (songs.length) break;
       } catch { /* try the next attempt */ }
     }
-    if (!songs.length) throw new Error('No recommendations');
+    if (!songs.length) throw new Error(query ? 'No search results' : 'No recommendations');
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
     send(res, 200, { songs });
   } catch {

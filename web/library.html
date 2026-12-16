@@ -5,20 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Utako — semua musik, playlist, dan riwayat yang kamu simpan di rak Utako.">
 <meta name="application-version" content="1.6.4">
+<meta name="theme-color" content="#f7f1e8">
 <title>Utako · Library musik</title>
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
+<script src="/icons.js"></script>
 <script src="/i18n.js"></script>
 <script src="/config.js"></script>
 </head>
 <body class="music-shell">
 <header class="topbar">
-  <a class="brand" href="/library" aria-label="Utako beranda"><span class="brand-mark" aria-hidden="true">U</span>Utako<span class="web-label">WEB PLAYER</span></a>
-  <form id="search-form" class="search" action="https://www.youtube.com/results" target="_blank" rel="noopener">
-    <span aria-hidden="true">⌕</span><input id="search" name="search_query" type="search" placeholder="Mau dengar apa hari ini?" aria-label="Cari lagu atau playlist di halaman ini" autocomplete="off" maxlength="200">
-    <button type="submit" class="search-go" aria-label="Cari di YouTube" title="Cari di YouTube">↗</button>
+  <a class="brand" href="/library" aria-label="Utako beranda"><img class="brand-mark" src="/icon.png" alt="" width="38" height="38"><span class="brand-word" data-no-i18n>Utako<i>.</i></span><span class="web-label">WEB PLAYER</span></a>
+  <form id="search-form" class="search" role="search">
+    <span class="search-icon" data-icon="search" aria-hidden="true"></span><input id="search" name="q" type="search" placeholder="Mau dengar apa hari ini?" aria-label="Cari lagu di YouTube Music" autocomplete="off" maxlength="120">
+    <button type="submit" class="search-go" aria-label="Cari di YouTube Music" title="Cari di YouTube Music" data-icon="arrowUpRight"></button>
   </form>
-  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
+  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener"><span data-icon="download" aria-hidden="true"></span>Download Utako</a>
   <nav class="main-nav" aria-label="Navigasi utama">
     <a class="nav-link" href="/music" aria-label="Library">Library</a>
     <a class="nav-link" href="/account" aria-label="Akun Utako">Akun</a>
@@ -27,15 +31,15 @@
 </header>
 <div class="workspace">
   <aside class="library-rail" aria-label="Library musik">
-    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="/account">Hubungkan ↗</a></div>
+    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="/account">Hubungkan <span data-icon="arrowUpRight" aria-hidden="true"></span></a></div>
     <nav class="rail-tabs" aria-label="Bagian library"><a class="chip active" href="/library">Playlist</a><a class="chip" href="/library#recent-heading">Terakhir diputar</a><a class="chip" href="/music">Semua musik</a></nav>
     <p class="rail-label">KOLEKSI &amp; FAVORIT</p>
-    <a class="rail-item" href="/library#recent-heading"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
+    <a class="rail-item" href="/library#recent-heading"><span class="art liked-art" data-icon="history" aria-hidden="true"></span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
     <div id="sidebar-playlists"><p class="empty-rail">Playlist dari aplikasi muncul setelah akun Utako tersambung.</p></div>
     <section id="auth" class="auth-card">
       <span class="eyebrow">LIBRARY, DI MANA SAJA</span><h2>Musikmu punya tempat.</h2>
       <p class="muted">Masuk untuk melihat playlist dan riwayat yang disinkronkan dari Utako. Login ini terpisah dari akun YouTube.</p>
-      <button id="googleSignIn" type="button">Lanjutkan dengan Google</button>
+      <button id="googleSignIn" type="button"><span data-icon="user" aria-hidden="true"></span>Lanjutkan dengan Google</button>
       <p id="status" role="status" aria-live="polite"></p>
       <noscript>Aktifkan JavaScript untuk menghubungkan akun.</noscript>
     </section>
@@ -45,15 +49,19 @@
     <nav class="browse-tabs" aria-label="Jelajahi musik"><a class="chip active" href="#discover-heading">Rekomendasi</a><a class="chip" href="#recent-heading">Terakhir diputar</a><a class="chip" href="#playlists-heading">Playlist</a></nav>
     <section class="welcome">
       <div class="welcome-copy"><p class="eyebrow">UTAKO · RUANG UNTUK SELERAMU</p><h1>Hari ini,<br>nadamu.</h1><p>Singgah di lagu yang kamu suka.<br>Atau beri ruang untuk suara baru.</p></div>
-      <div id="quick-playlists" class="quick-grid"><a class="quick-card" href="#recent-heading"><span class="liked-art" aria-hidden="true">♫</span><span class="quick-copy"><small>LANJUTKAN</small>Jejak musikmu</span></a><a class="quick-card" href="#discover-heading"><span class="mix-art" aria-hidden="true">U</span><span class="quick-copy"><small>JELAJAHI</small>Dari rak Utako</span></a></div>
+      <div id="quick-playlists" class="quick-grid"><a class="quick-card" href="#recent-heading"><span class="liked-art" data-icon="history" aria-hidden="true"></span><span class="quick-copy"><small>LANJUTKAN</small>Jejak musikmu</span></a><a class="quick-card" href="#discover-heading"><span class="mix-art" data-icon="compass" aria-hidden="true"></span><span class="quick-copy"><small>JELAJAHI</small>Dari rak Utako</span></a></div>
+    </section>
+    <section id="search-results" class="discover" hidden aria-labelledby="search-heading">
+      <div class="section-heading"><div><p class="eyebrow">HASIL PENCARIAN</p><h2 id="search-heading" data-no-i18n></h2></div><button id="search-clear" class="secondary" type="button"><span data-icon="close" aria-hidden="true"></span>Hapus</button></div>
+      <div id="search-grid" class="discovery-grid"></div>
     </section>
     <section class="discover" aria-labelledby="discover-heading">
-      <div class="section-heading"><div><p class="eyebrow" id="discover-eyebrow">REKOMENDASI YOUTUBE MUSIC</p><h2 id="discover-heading">Untukmu hari ini</h2></div><a href="https://music.youtube.com" target="_blank" rel="noopener">Buka YouTube Music ↗</a></div>
+      <div class="section-heading"><div><p class="eyebrow" id="discover-eyebrow">REKOMENDASI YOUTUBE MUSIC</p><h2 id="discover-heading">Untukmu hari ini</h2></div><a href="https://music.youtube.com" target="_blank" rel="noopener">Buka YouTube Music <span data-icon="external" aria-hidden="true"></span></a></div>
       <div id="ytm-recommendations" class="discovery-grid"><p class="empty-state" id="ytm-status">Memuat rekomendasi…</p></div>
     </section>
     <section aria-labelledby="recent-heading"><div class="section-heading"><div><p class="eyebrow">LANJUTKAN SUASANANYA</p><h2 id="recent-heading">Terakhir diputar</h2></div><span class="muted">Di browser ini</span></div><div id="local-recents" class="discovery-grid"><p class="empty-state">Putar lagu. Favorit yang baru kamu dengar akan muncul di sini.</p></div></section>
     <section id="library" hidden>
-      <div class="section-heading"><div><p class="eyebrow">DARI APLIKASI UTAKO</p><h2 id="playlists-heading">Playlist kamu</h2></div><div class="row"><button id="sync" class="secondary" type="button">Muat ulang</button><button id="signOut" class="secondary" type="button">Keluar</button><a id="openApp" class="button" href="utako://library">Buka Utako</a></div></div>
+      <div class="section-heading"><div><p class="eyebrow">DARI APLIKASI UTAKO</p><h2 id="playlists-heading">Playlist kamu</h2></div><div class="row"><button id="sync" class="secondary" type="button"><span data-icon="refresh" aria-hidden="true"></span>Muat ulang</button><button id="signOut" class="secondary" type="button"><span data-icon="logout" aria-hidden="true"></span>Keluar</button><a id="openApp" class="button" href="utako://library"><span data-icon="external" aria-hidden="true"></span>Buka Utako</a></div></div>
       <div id="playlists" class="playlist-grid"></div>
       <div class="section-heading"><h2>Riwayat tersinkron</h2></div><div id="listens" class="listen-list muted">Belum ada.</div>
     </section>
