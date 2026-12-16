@@ -79,7 +79,7 @@
             },
             onError: () => {
               const notice = document.querySelector('#notice');
-              if (notice) notice.textContent = 'Lagu ini tidak bisa diputar di sini. Buka di YouTube.';
+              if (notice) notice.textContent = 'Lagu ini tidak bisa diputar di browser. Coba buka aplikasi Utako.';
               bar.querySelector('#ut-play').textContent = '▶';
               // a removed or blocked video: move on instead of stopping the whole list
               if (queue.length > 1) setTimeout(next, 800);

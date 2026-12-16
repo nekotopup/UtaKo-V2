@@ -38,6 +38,7 @@ assert.match(html, /id="title"/);
 assert.match(html, /class="music-shell song-shell"/);
 assert.match(html, /\/app\.css/);
 assert.doesNotMatch(html, /background:\s*#101114/);
+assert.doesNotMatch(html, /id="youtube"|Buka YouTube/);
 // the song page plays here: the player is loaded, and the bar's button calls it
 assert.match(html, /\/player\.js/);
 assert.match(html, /id="play"/);

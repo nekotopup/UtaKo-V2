@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Dengar lagu kiriman di Utako, buka YouTube, atau lanjutkan di aplikasi.">
+<meta name="description" content="Dengar lagu kiriman di browser atau lanjutkan di aplikasi Utako.">
 <meta name="application-version" content="1.6.4">
 <title>Utako · Lagu kiriman</title>
 <link rel="stylesheet" href="/app.css">
@@ -32,7 +32,7 @@
       <span class="song-badge">DIBAGIKAN UNTUKMU</span>
       <h1 id="title">Lagu Utako</h1>
       <p id="artist">Putar di sini, atau buka di aplikasi Utako.</p>
-      <div class="song-actions"><button id="play" type="button">▶ Putar di sini</button><a id="youtube" class="button secondary" target="_blank" rel="noopener">Buka YouTube ↗</a><a id="app" class="button secondary" href="#">Buka Utako</a></div>
+      <div class="song-actions"><button id="play" type="button">▶ Putar di sini</button><a id="app" class="button secondary" href="#">Buka Utako</a></div>
       <p id="notice" role="status" aria-live="polite"></p>
     </div>
   </section>
@@ -49,7 +49,6 @@
   const title = document.querySelector('#title');
   const artist = document.querySelector('#artist');
   const cover = document.querySelector('#cover');
-  const youtube = document.querySelector('#youtube');
   const app = document.querySelector('#app');
   const play = document.querySelector('#play');
   const notice = document.querySelector('#notice');
@@ -58,14 +57,13 @@
   if (!valid) {
     title.textContent = 'Link lagu tidak valid';
     artist.textContent = 'Pakai link lagu Utako yang benar.';
-    youtube.hidden = app.hidden = play.hidden = cover.hidden = true;
+    app.hidden = play.hidden = cover.hidden = true;
     return;
   }
-  youtube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   app.href = `utako://song/${encodeURIComponent(id)}`;
   // Try APK first when browser permits custom schemes; keep page usable when it does not.
   app.addEventListener('click', () => {
-    const fallback = setTimeout(() => { if (!document.hidden) notice.textContent = 'Utako belum terpasang. Putar lagu di browser atau YouTube.'; }, 900);
+    const fallback = setTimeout(() => { if (!document.hidden) notice.textContent = 'Utako belum terpasang. Putar lagu di browser.'; }, 900);
     window.addEventListener('pagehide', () => clearTimeout(fallback), { once: true });
   });
   cover.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
@@ -76,14 +74,14 @@
   }).then(async r => {
     if (!r.ok) throw new Error(`Metadata: HTTP ${r.status}`);
     const rows = await r.json();
-    if (!rows.length) { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; return; }
+    if (!rows.length) { notice.textContent = 'Putar lagu di sini atau buka aplikasi Utako.'; return; }
     title.textContent = rows[0].title || 'Lagu Utako';
     artist.textContent = rows[0].artist || 'YouTube';
     song.title = title.textContent;
     song.artist = artist.textContent;
     if (rows[0].thumbnail_url) cover.src = rows[0].thumbnail_url;
     document.title = `${title.textContent} · Utako`;
-  }).catch(() => { notice.textContent = 'Buka lagu di YouTube atau aplikasi Utako.'; });
+  }).catch(() => { notice.textContent = 'Putar lagu di sini atau buka aplikasi Utako.'; });
 })();
 </script>
 </body>
