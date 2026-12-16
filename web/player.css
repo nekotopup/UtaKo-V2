@@ -22,10 +22,12 @@
 #utako-player.playing .ut-thumb { animation: ut-spin 8s linear infinite; }
 @keyframes ut-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #utako-player.playing .ut-thumb { animation: none; } }
-#ut-video, #ut-video iframe {
-  width: 144px; height: 81px; flex: 0 0 auto; border: 0; border-radius: 10px; overflow: hidden; background: #282a30;
+/* Kept in the page so YouTube's embedded player can serve the audio, but never shown: the bar has its own round cover. */
+#ut-video {
+  position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden;
+  opacity: 0; pointer-events: none; border: 0;
 }
-#ut-video iframe { display: block; }
+#ut-video iframe { width: 1px; height: 1px; border: 0; display: block; }
 .ut-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ut-text strong { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ut-text span { font-size: .8rem; color: #aaaeb8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -43,17 +45,12 @@
 .music-shell .ut-buttons button { background: #493023; color: #fff4e8; }
 .music-shell #ut-play { background: #ff943f; color: #29170c; }
 .music-shell .ut-volume input, .music-shell .ut-progress input { accent-color: #ff943f; }
-.music-shell #ut-video:empty { display: none; }
-.music-shell #ut-video:not(:empty) { position: fixed; bottom: 112px; right: 24px; width: 240px; height: 200px; box-shadow: 0 6px 30px #0009; }
-.music-shell #ut-video iframe { width: 240px; height: 200px; }
 #utako-player button:disabled { opacity: .35; cursor: not-allowed; }
 #utako-player :focus-visible { outline: 2px solid #ff9b64; outline-offset: 3px; }
 body.has-player { padding-bottom: 132px; }
 @media (max-width: 520px) {
   .ut-volume { display: none; }
   .music-shell #utako-player { padding-inline: 12px; }
-  .music-shell #ut-video:not(:empty) { right: 12px; bottom: 108px; }
   .ut-thumb { width: 40px; height: 40px; }
-  #ut-video, #ut-video iframe { width: 96px; height: 54px; }
   .ut-buttons button { width: 36px; height: 36px; }
 }

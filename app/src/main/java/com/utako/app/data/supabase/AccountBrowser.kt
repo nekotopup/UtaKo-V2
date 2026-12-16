@@ -17,7 +17,8 @@ internal object AccountBrowser {
     fun validEmail(email: String): Boolean = email.length <= 254 && Patterns.EMAIL_ADDRESS.matcher(email).matches()
 
     fun openYouTube(context: Context): String? = openTab(context) {
-        Uri.parse("https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Fnext%3D%252Ffeed%252Fplaylists")
+        // Google's own email/phone form, forced to ask for credentials instead of listing accounts saved in the browser.
+        Uri.parse("https://accounts.google.com/v3/signin/identifier?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F&flowName=GlifWebSignIn&flowEntry=ServiceLogin&prompt=login")
     }
 
     fun open(context: Context, supabase: Supabase, email: String): String? = openTab(context) {
@@ -34,7 +35,11 @@ internal object AccountBrowser {
         val uri = destination()
         require(uri.scheme == "https" && !uri.host.isNullOrBlank())
         // Native Custom Tabs protocol: null session binder requests a browser-owned tab.
-        val extras = Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }
+        // Ephemeral browsing asks Chromium for a tab that shares no cookies with the device's signed-in accounts.
+        val extras = Bundle().apply {
+            putBinder("android.support.customtabs.extra.SESSION", null)
+            putBoolean("androidx.browser.customtabs.extra.ENABLE_EPHEMERAL_BROWSING", true)
+        }
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(browser).putExtras(extras)
             .putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1))
         null

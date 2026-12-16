@@ -90,6 +90,8 @@ assert.match(player, /UtakoPlayList/);
 assert.doesNotMatch(player, /service_role|api_key=|proxy/);
 // the bar shows a round spinning cover, centred transport controls and a progress bar above them
 const playerCss = await readFile(new URL('player.css', root), 'utf8');
+assert.match(lib, /id="ytm-recommendations"/);
+assert.doesNotMatch(lib, /夜に駆ける|うっせぇわ|PILIHAN EDITORIAL/, 'no hard-coded recommendation cards');
 assert.match(player, /id="ut-thumb"/);
 assert.match(player, /id="ut-seek"/);
 assert.match(player, /i\.ytimg\.com\/vi\//);
@@ -99,6 +101,39 @@ assert.match(playerCss, /\.playing\s+\.ut-thumb\s*\{[^}]*animation:\s*ut-spin/);
 assert.match(playerCss, /\.ut-buttons\s*\{[^}]*justify-content:\s*center/);
 assert.match(playerCss, /\.ut-progress\s*\{/);
 assert.match(playerCss, /\.ut-bar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+minmax\(0,\s*1fr\)/);
+assert.match(playerCss, /#ut-video\s*\{[^}]*opacity:\s*0/, 'the floating YouTube video box stays hidden');
+assert.doesNotMatch(playerCss, /#ut-video:not\(:empty\)/, 'no visible floating video frame');
+const ytmusic = await import('../web/api/ytmusic.js');
+const sample = {
+  contents: {
+    singleColumnBrowseResultsRenderer: {
+      tabs: [{
+        tabRenderer: {
+          content: {
+            sectionListRenderer: {
+              contents: [{
+                musicCarouselShelfRenderer: {
+                  contents: [{
+                    musicResponsiveListItemRenderer: {
+                      playlistItemData: { videoId: 'BLQPNaBklGA' },
+                      flexColumns: [
+                        { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Negoro Angin' }] } } },
+                        { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Denny Caknan' }, { text: ' • ' }, { text: '174 jt pemutaran' }] } } },
+                      ],
+                      thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails: [{ url: 'https://yt3.googleusercontent.com/a=w60-h60' }] } } },
+                    },
+                  }],
+                },
+              }],
+            },
+          },
+        },
+      }],
+    },
+  },
+};
+const parsed = ytmusic.parseSongs(sample);
+assert.deepEqual(parsed, [{ id: 'BLQPNaBklGA', title: 'Negoro Angin', artist: 'Denny Caknan', thumb: 'https://yt3.googleusercontent.com/a=w60-h60' }]);
 // Google is the only sign-in option; callbacks use a one-time PKCE verifier.
 assert.match(lib, /id="googleSignIn"/);
 assert.doesNotMatch(lib, /authForm|id="(?:email|password|switch)"/);

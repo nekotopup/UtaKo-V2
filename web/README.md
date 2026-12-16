@@ -12,7 +12,7 @@ No build step, bundler, package install, or server function required.
 
 `vercel.json` rewrites valid 11-character YouTube IDs (`/<video_id>/`) to `/`, the canonical song page. With `cleanUrls`, `/library` serves `library.html` automatically; rewrite destinations must not end in `.html`. Because `trailingSlash` is true, every rewrite source ends with `/` (the incoming URL has been normalized with a trailing slash before rewrites run), and locale roots redirect to `/{lang}/library/`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`. Redeploy after changing routing; APK updates do not update this website.
 
-The song page plays through YouTube's visible IFrame player, so browser playback needs no server audio proxy. `Buka Utako` opens the custom APK scheme; Android App Links can open the HTTPS link directly only after the release certificate is published in `/.well-known/assetlinks.json`.
+The song page plays through YouTube's embedded IFrame player, so browser playback needs no server audio proxy. The IFrame stays in the page to serve audio but is visually hidden; the playback bar shows a round cover instead. `Buka Utako` opens the custom APK scheme; Android App Links can open the HTTPS link directly only after the release certificate is published in `/.well-known/assetlinks.json`.
 
 ## Domain
 
@@ -42,9 +42,11 @@ node scripts/web.test.mjs
 Then deploy the `web/` root in Vercel Preview and verify `/library`, a valid `/dQ7xk2LmPa0` route, and static assets load without 404s.
 ## Player layout
 
-`/` opens `/id/library/`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar with a round spinning cover, centred previous/play/next controls and a progress bar above them. The YouTube IFrame remains visible while playing. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
+`/` opens `/id/library/`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar with a round spinning cover, centred previous/play/next controls and a progress bar above them. The “For you today” shelf is fetched at runtime from `/api/ytmusic`, which asks YouTube Music's home page for its recommendations; nothing is hard-coded. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
 
 Run the existing static server or Vercel preview and open `/check.html` for the runnable UI check. Browser-local listening history is separate from Supabase's synced listening. Google account sync is unchanged; the Android/Windows local YouTube session is not transferred to this website.
+
+`/api/ytmusic` is a Vercel serverless function (`web/api/ytmusic.js`). It fetches `https://music.youtube.com/` to read the current `INNERTUBE_CLIENT_VERSION`, then calls YouTube Music's `browse` endpoint for `FEmusic_home` and returns the first songs as `{ id, title, artist, thumb }`. Responses are cached for 30 minutes. It sends no cookies and no account data, and needs no API key. On a plain static server without `/api`, the shelf shows a retry message instead.
 
 ## Languages
 

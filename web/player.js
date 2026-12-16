@@ -1,6 +1,6 @@
 /*
  * The web player: YouTube's embedded IFrame player, so a song link plays here instead of opening a new tab.
- * The video is shown small above the bar (YouTube's terms want the player visible, not hidden).
+ * The player stays in the page to serve audio, never shown; the bar shows a round spinning cover instead.
  * Nothing is extracted or proxied: YouTube itself serves the audio, as it does on youtube.com.
  */
 (() => {

@@ -68,7 +68,7 @@ internal fun YouTubeBrowser() {
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
     Text("YouTube", style = MaterialTheme.typography.titleLarge)
-    Text("Choose a Google account, or select “Use another account” to enter your email and password on Google's page. This signs in your browser only, not Utako. Import public or unlisted playlists under “Import a playlist”.",
+    Text("Enter your Google email and password on Google's page in a separate browser tab. It does not use accounts already signed in on this phone, and does not sign in to Utako.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = { error = AccountBrowser.openYouTube(context) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to YouTube") }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

@@ -22,7 +22,7 @@ internal class YouTubeLogin : AutoCloseable {
             .flatMap { base -> listOf(File(base, "Microsoft/Edge/Application/msedge.exe"), File(base, "Google/Chrome/Application/chrome.exe")) }
             .firstOrNull(File::isFile) ?: throw IllegalStateException("Install Chrome or enable Microsoft Edge to sign in.")
         process = ProcessBuilder(browser.path, "--user-data-dir=$profile", "--no-first-run", "--no-default-browser-check", "--new-window",
-            "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Fnext%3Dhttps%253A%252F%252Fmusic.youtube.com%252F")
+            "https://accounts.google.com/v3/signin/identifier?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F&flowName=GlifWebSignIn&flowEntry=ServiceLogin&prompt=login")
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     }
     fun cookies(): String {

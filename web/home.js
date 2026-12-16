@@ -10,22 +10,54 @@
     if (Array.isArray(saved)) recent = saved.filter(valid).slice(0, 12);
   } catch { /* Storage can be disabled; playback remains available. */ }
   const recents = document.querySelector('#local-recents');
-  function renderRecent() {
-    if (!recent.length) return;
-    recents.replaceChildren(...recent.map(song => {
+  const recommendations = document.querySelector('#ytm-recommendations');
+  function renderCards(container, songs) {
+    container.replaceChildren(...songs.map(song => {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'music-card song';
       Object.assign(button.dataset, song);
       const art = document.createElement('span'); art.className = 'card-art';
-      const image = document.createElement('img'); image.alt = ''; image.loading = 'lazy'; image.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
-      art.append(image);
+      const image = document.createElement('img'); image.alt = ''; image.loading = 'lazy';
+      image.src = song.thumb || `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`;
+      image.addEventListener('error', () => { image.src = `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`; }, { once: true });
+      const play = document.createElement('span'); play.className = 'card-play'; play.setAttribute('aria-hidden', 'true'); play.textContent = '▶';
+      art.append(image, play);
       const title = document.createElement('strong'); title.textContent = song.title;
       const artist = document.createElement('small'); artist.textContent = song.artist;
       title.dataset.noI18n = ''; artist.dataset.noI18n = '';
       button.append(art, title, artist); return button;
     }));
   }
+  function renderRecent() {
+    if (!recent.length) return;
+    renderCards(recents, recent);
+  }
+  async function loadRecommendations() {
+    if (!recommendations) return;
+    const loading = document.createElement('p');
+    loading.className = 'empty-state'; loading.textContent = window.UtakoI18n?.t('Memuat rekomendasi…') || 'Memuat rekomendasi…';
+    recommendations.replaceChildren(loading);
+    try {
+      const response = await fetch(`/api/ytmusic?hl=${encodeURIComponent(lang)}`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const songs = (Array.isArray(data.songs) ? data.songs : []).filter(valid).slice(0, 12);
+      if (!songs.length) throw new Error('Empty');
+      renderCards(recommendations, songs);
+    } catch {
+      const message = document.createElement('p');
+      message.className = 'empty-state';
+      message.textContent = window.UtakoI18n?.t('Rekomendasi YouTube Music belum bisa dimuat.') || 'Rekomendasi YouTube Music belum bisa dimuat.';
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'secondary';
+      retry.textContent = window.UtakoI18n?.t('Coba lagi') || 'Coba lagi';
+      retry.addEventListener('click', loadRecommendations);
+      message.append(' ', retry);
+      recommendations.replaceChildren(message);
+    }
+  }
   renderRecent();
+  loadRecommendations();
   document.addEventListener('utako:play', event => {
     const song = event.detail;
     if (!valid(song)) return;
