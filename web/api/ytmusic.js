@@ -66,6 +66,12 @@ function parseSongs(root) {
   return songs.slice(0, 12);
 }
 
+function send(res, code, body) {
+  if (typeof res.status === 'function' && typeof res.json === 'function') return res.status(code).json(body);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
+
 async function handler(req, res) {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
@@ -91,10 +97,10 @@ async function handler(req, res) {
     const songs = parseSongs(await response.json());
     if (!songs.length) throw new Error('No recommendations');
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
-    res.status(200).json({ songs });
+    send(res, 200, { songs });
   } catch {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(502).json({ songs: [] });
+    send(res, 502, { songs: [] });
   }
 }
 

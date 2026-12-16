@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Utako — tempat musik, playlist, dan lagu favoritmu.">
+<meta name="description" content="Utako — semua musik, playlist, dan riwayat yang kamu simpan di rak Utako.">
 <meta name="application-version" content="1.6.4">
-<title>Utako · Musik untuk harimu</title>
+<title>Utako · Library musik</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
 <script src="/i18n.js"></script>
@@ -19,15 +19,18 @@
     <button type="submit" class="search-go" aria-label="Cari di YouTube" title="Cari di YouTube">↗</button>
   </form>
   <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
-  <a class="account-link" href="#auth" aria-label="Akun Utako">Akun</a>
+  <nav class="main-nav" aria-label="Navigasi utama">
+    <a class="nav-link" href="/music" aria-label="Library">Library</a>
+    <a class="nav-link" href="/account" aria-label="Akun Utako">Akun</a>
+  </nav>
   <label class="language-select"><span class="sr-only">Bahasa</span><select id="language" aria-label="Bahasa"><option value="id">Indonesia</option><option value="en">English</option><option value="ja">日本語</option></select></label>
 </header>
 <div class="workspace">
   <aside class="library-rail" aria-label="Library musik">
-    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="#auth">Hubungkan ↗</a></div>
-    <nav class="rail-tabs" aria-label="Bagian library"><a class="chip active" href="#playlists-heading">Playlist</a><a class="chip" href="#recent-heading">Terakhir diputar</a></nav>
+    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="/account">Hubungkan ↗</a></div>
+    <nav class="rail-tabs" aria-label="Bagian library"><a class="chip active" href="/library">Playlist</a><a class="chip" href="/library#recent-heading">Terakhir diputar</a><a class="chip" href="/music">Semua musik</a></nav>
     <p class="rail-label">KOLEKSI &amp; FAVORIT</p>
-    <a class="rail-item" href="#recent-heading"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
+    <a class="rail-item" href="/library#recent-heading"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
     <div id="sidebar-playlists"><p class="empty-rail">Playlist dari aplikasi muncul setelah akun Utako tersambung.</p></div>
     <section id="auth" class="auth-card">
       <span class="eyebrow">LIBRARY, DI MANA SAJA</span><h2>Musikmu punya tempat.</h2>
@@ -39,7 +42,7 @@
     <p class="rail-footnote">Musik dari YouTube. Tidak berafiliasi dengan Spotify atau Google.</p>
   </aside>
   <main id="main-content" class="main-panel">
-    <nav class="browse-tabs" aria-label="Jelajahi musik"><a class="chip active" href="#main-content">Semua</a><a class="chip" href="#discover-heading">Musik</a><a class="chip" href="#playlists-heading">Playlist</a></nav>
+    <nav class="browse-tabs" aria-label="Jelajahi musik"><a class="chip active" href="#discover-heading">Rekomendasi</a><a class="chip" href="#recent-heading">Terakhir diputar</a><a class="chip" href="#playlists-heading">Playlist</a></nav>
     <section class="welcome">
       <div class="welcome-copy"><p class="eyebrow">UTAKO · RUANG UNTUK SELERAMU</p><h1>Hari ini,<br>nadamu.</h1><p>Singgah di lagu yang kamu suka.<br>Atau beri ruang untuk suara baru.</p></div>
       <div id="quick-playlists" class="quick-grid"><a class="quick-card" href="#recent-heading"><span class="liked-art" aria-hidden="true">♫</span><span class="quick-copy"><small>LANJUTKAN</small>Jejak musikmu</span></a><a class="quick-card" href="#discover-heading"><span class="mix-art" aria-hidden="true">U</span><span class="quick-copy"><small>JELAJAHI</small>Dari rak Utako</span></a></div>

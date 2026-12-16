@@ -29,7 +29,7 @@
     }));
   }
   function renderRecent() {
-    if (!recent.length) return;
+    if (!recents || !recent.length) return;
     renderCards(recents, recent);
   }
   async function loadRecommendations() {
@@ -66,7 +66,9 @@
     renderRecent();
   });
   document.addEventListener('utako:library', event => {
-    const sidebar = document.querySelector('#sidebar-playlists'); sidebar.replaceChildren();
+    const sidebar = document.querySelector('#sidebar-playlists');
+    if (!sidebar) return;
+    sidebar.replaceChildren();
     for (const playlist of event.detail) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'rail-item';
       button.dataset.playList = playlist.id;

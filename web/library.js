@@ -1,8 +1,9 @@
-// The account page: sign in, then the playlists and the last songs heard, as the phone synced them.
+// Shared account/library logic for /library, /music and /account.
 // The session lives in sessionStorage only: closing the tab signs the browser out, and nothing outlives it.
 const cfg = window.UTAKO_SUPABASE;
 const t = window.UtakoI18n?.t || (text => text);
 const songCount = window.UtakoI18n?.songCount || (count => `${count} lagu`);
+const playlistCount = window.UtakoI18n?.playlistCount || (count => `${count} playlist`);
 const KEY = 'utako.session';
 const OAUTH_KEY = 'utako.oauth';
 const $ = (s) => document.querySelector(s);
@@ -18,6 +19,7 @@ function saveSession(s) {
   try { s ? sessionStorage.setItem(KEY, JSON.stringify(s)) : sessionStorage.removeItem(KEY); } catch { /* private window */ }
 }
 function say(text, bad = false) {
+  if (!status) return;
   status.textContent = text ? t(text) : '';
   status.className = bad ? 'error' : '';
 }
@@ -86,14 +88,15 @@ document.addEventListener('click', (ev) => {
   }
 });
 
-async function showLibrary() {
-  auth.hidden = true; lib.hidden = false;
-  $('#playlists').textContent = t('Memuat…');
-  try {
-    // songs ride along through playlist_songs' own foreign key: a top-level embed would need one that doesn't exist
-    const playlists = await rest('playlists?select=id,name,playlist_songs(song_id,position,songs(id,title,artist,thumbnail_url))&order=created_at');
-    window.utakoSongs = {};
-    $('#playlists').innerHTML = playlists.length ? playlists.map((p) => {
+/** Fetches playlists and listens, then fills whichever containers exist on this page. */
+async function loadLibraryData() {
+  const playlists = await rest('playlists?select=id,name,playlist_songs(song_id,position,songs(id,title,artist,thumbnail_url))&order=created_at');
+  window.utakoSongs = {};
+  const totalSongs = playlists.reduce((sum, p) => sum + (p.playlist_songs || []).length, 0);
+
+  const list = $('#playlists');
+  if (list) {
+    list.innerHTML = playlists.length ? playlists.map((p) => {
       const songs = (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position).map((r) => ({
         id: r.song_id,
         title: r.songs?.title || t('Lagu tanpa judul'),
@@ -106,21 +109,70 @@ async function showLibrary() {
         + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">${esc(t('Putar semua'))}</button></div>`
         + `<details><summary class="muted">${esc(t('Lihat lagu'))}</summary>${rows}</details></div>`;
     }).join('') : `<p class="muted">${esc(t('Belum ada playlist. Buat di aplikasi, lalu sinkronkan.'))}</p>`;
-    document.dispatchEvent(new CustomEvent('utako:library', { detail: playlists }));
+  }
 
-    // listens.song_id has no foreign key to songs, so the names are fetched in a second call
-    const listens = await rest('listens?select=started_at,song_id&order=started_at.desc&limit=20');
-    const ids = [...new Set(listens.map((l) => l.song_id))];
-    const named = ids.length
-      ? await rest(`songs?select=id,title,artist&id=in.(${ids.map(encodeURIComponent).join(',')})`)
-      : [];
-    const byId = new Map(named.map((s) => [s.id, s]));
-    $('#listens').innerHTML = listens.length ? listens.map((l) => {
-      const s = byId.get(l.song_id) || { id: l.song_id };
-      return songButton(s);
-    }).join('') : t('Belum ada.');
+  // listens.song_id has no foreign key to songs, so the names are fetched in a second call
+  const listens = await rest('listens?select=started_at,song_id&order=started_at.desc&limit=20');
+  const ids = [...new Set(listens.map((l) => l.song_id))];
+  const named = ids.length
+    ? await rest(`songs?select=id,title,artist&id=in.(${ids.map(encodeURIComponent).join(',')})`)
+    : [];
+  const byId = new Map(named.map((s) => [s.id, s]));
+  const listenRows = listens.map((l) => {
+    const s = byId.get(l.song_id) || { id: l.song_id };
+    return songButton(s);
+  }).join('');
+  const listensBox = $('#listens');
+  if (listensBox) listensBox.innerHTML = listens.length ? listenRows : esc(t('Belum ada.'));
+
+  // The /music page lists every song on the shelf in one place.
+  const allSongs = $('#all-songs');
+  if (allSongs) {
+    const songs = playlists.flatMap((p) => (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position).map((r) => ({
+      id: r.song_id,
+      title: r.songs?.title || t('Lagu tanpa judul'),
+      artist: r.songs?.artist || '',
+      thumb: r.songs?.thumbnail_url || `https://i.ytimg.com/vi/${r.song_id}/default.jpg`,
+    })));
+    const seen = new Set();
+    const unique = songs.filter((s) => (seen.has(s.id) ? false : seen.add(s.id)));
+    allSongs.innerHTML = unique.length
+      ? unique.map((s) => songButton(s, `<img alt="" loading="lazy" src="${esc(s.thumb)}">`)).join('')
+      : `<p class="muted">${esc(t('Belum ada lagu. Masuk untuk memuat playlist, atau putar lagu dulu.'))}</p>`;
+  }
+
+  const stats = $('#library-stats');
+  if (stats) {
+    stats.hidden = false;
+    stats.innerHTML = `<div class="stat-card"><strong data-no-i18n>${new Intl.NumberFormat(window.UtakoI18n?.lang || 'id').format(playlists.length)}</strong><small>${esc(t('Playlist tersimpan'))}</small></div>`
+      + `<div class="stat-card"><strong data-no-i18n>${new Intl.NumberFormat(window.UtakoI18n?.lang || 'id').format(totalSongs)}</strong><small>${esc(t('Lagu di rak'))}</small></div>`
+      + `<div class="stat-card"><strong data-no-i18n>${new Intl.NumberFormat(window.UtakoI18n?.lang || 'id').format(listens.length)}</strong><small>${esc(t('Riwayat'))}</small></div>`;
+  }
+
+  const summary = $('#library-summary');
+  if (summary) {
+    const link = (path) => (window.UtakoI18n?.href(path) || path);
+    summary.innerHTML = `<a class="rail-item" href="${esc(link('/library'))}"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>${esc(t('Playlist'))}</strong><small>${esc(playlistCount(playlists.length))}</small></span></a>`
+      + `<a class="rail-item" href="${esc(link('/music'))}"><span class="art mix-art" aria-hidden="true">U</span><span><strong>${esc(t('Semua lagu'))}</strong><small>${esc(songCount(totalSongs))}</small></span></a>`;
+  }
+
+  document.dispatchEvent(new CustomEvent('utako:library', { detail: playlists }));
+}
+
+async function showLibrary() {
+  if (auth) auth.hidden = true;
+  const signedOut = $('#signed-out');
+  if (signedOut) signedOut.hidden = true;
+  if (lib) lib.hidden = false;
+  const email = $('#accountEmail');
+  if (email) email.textContent = session?.email || '';
+  const list = $('#playlists');
+  if (list) list.textContent = t('Memuat…');
+  try {
+    await loadLibraryData();
   } catch (e) {
-    $('#playlists').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    if (list) list.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    else say(e.message, true);
   }
 }
 
@@ -166,16 +218,16 @@ async function finishGoogleSignIn() {
   keep(result);
 }
 
-google.addEventListener('click', async () => {
+if (google) google.addEventListener('click', async () => {
   google.disabled = true;
   say('');
   try { await startGoogleSignIn(); }
   catch (e) { say(e.message, true); google.disabled = false; }
 });
 
-$('#sync').addEventListener('click', showLibrary);
+if ($('#sync')) $('#sync').addEventListener('click', showLibrary);
 
-$('#signOut').addEventListener('click', async () => {
+if ($('#signOut')) $('#signOut').addEventListener('click', async () => {
   const token = session?.access_token;
   if (token) {
     try {
@@ -185,13 +237,16 @@ $('#signOut').addEventListener('click', async () => {
   saveSession(null);
   window.utakoSongs = {};
   document.dispatchEvent(new CustomEvent('utako:library', { detail: [] }));
-  lib.hidden = true; auth.hidden = false;
-  google.disabled = false;
+  if (lib) lib.hidden = true;
+  if (auth) auth.hidden = false;
+  const signedOut = $('#signed-out');
+  if (signedOut) signedOut.hidden = false;
+  if (google) google.disabled = false;
   say('');
 });
 
 // bfcache restores the disabled button when returning from a cancelled provider page.
-window.addEventListener('pageshow', () => { google.disabled = false; });
+window.addEventListener('pageshow', () => { if (google) google.disabled = false; });
 
 try { await finishGoogleSignIn(); }
 catch (e) { say(e.message, true); }

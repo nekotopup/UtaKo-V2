@@ -8,6 +8,8 @@
   ],
   "rewrites": [
     { "source": "/:lang(id|en|ja)/library/", "destination": "/library" },
+    { "source": "/:lang(id|en|ja)/music/", "destination": "/music" },
+    { "source": "/:lang(id|en|ja)/account/", "destination": "/account" },
     { "source": "/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/", "destination": "/" },
     { "source": "/:id([A-Za-z0-9_-]{11})/", "destination": "/" }
   ]

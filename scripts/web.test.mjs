@@ -6,6 +6,8 @@ import { webcrypto } from 'node:crypto';
 const root = new URL('../web/', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
 const lib = await readFile(new URL('library.html', root), 'utf8');
+const music = await readFile(new URL('music.html', root), 'utf8');
+const account = await readFile(new URL('account.html', root), 'utf8');
 const js = await readFile(new URL('library.js', root), 'utf8');
 const player = await readFile(new URL('player.js', root), 'utf8');
 const i18n = await readFile(new URL('i18n.js', root), 'utf8');
@@ -53,6 +55,10 @@ const localeRedirect = redirects.find(r => r.source === '/:lang(id|en|ja)/');
 assert.equal(localeRedirect?.destination, '/:lang/library/', 'locale roots open the library');
 const localeRoute = rewrites.find(r => r.source === '/:lang(id|en|ja)/library/');
 assert.equal(localeRoute?.destination, '/library');
+const localeMusic = rewrites.find(r => r.source === '/:lang(id|en|ja)/music/');
+assert.equal(localeMusic?.destination, '/music', 'localized music library page');
+const localeAccount = rewrites.find(r => r.source === '/:lang(id|en|ja)/account/');
+assert.equal(localeAccount?.destination, '/account', 'localized account page');
 const localeSong = rewrites.find(r => r.source === '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/');
 assert.equal(localeSong?.destination, '/');
 assert.equal(localeSong.source, '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/');
@@ -60,6 +66,20 @@ const localeSongPath = /^\/(?:id|en|ja)\/[A-Za-z0-9_-]{11}\/$/;
 for (const lang of ['id', 'en', 'ja']) assert.ok(localeSongPath.test(`/${lang}/FMs5j-EWd58/`));
 assert.ok(!localeSongPath.test('/fr/FMs5j-EWd58/'));
 assert.ok(!localeSongPath.test('/en/invalid/'));
+// every top-level nav link points at a real page with its own job
+for (const page of [lib, music, account]) {
+  assert.match(page, /class="main-nav"/);
+  assert.match(page, /href="\/music"[^>]*>Library</);
+  assert.match(page, /href="\/account"[^>]*>Akun</);
+  assert.match(page, /id="language"/);
+}
+assert.match(music, /data-page="music"/);
+assert.match(account, /data-page="account"/);
+assert.match(music, /id="library-stats"/, 'music page shows library stats');
+assert.match(music, /id="all-songs"/, 'music page lists every song');
+assert.match(account, /id="accountEmail"/, 'account page shows the signed-in email');
+assert.match(account, /id="googleSignIn"/, 'account page owns sign-in');
+assert.doesNotMatch(music, /id="googleSignIn"/, 'music page does not duplicate sign-in');
 
 function languagePage(path) {
   const context = createContext({ location: new URL(path, 'https://c21.utako.biz.id'), URL, window: {}, document: { documentElement: {}, addEventListener() {} } });
@@ -72,7 +92,10 @@ for (const [lang, label, count] of [['id', 'Buka Utako', '1 lagu'], ['en', 'Open
   assert.equal(page.route[0], 'FMs5j-EWd58');
   assert.equal(page.t('Buka Utako'), label);
   assert.equal(page.songCount(1), count);
+  assert.equal(page.playlistCount(2), lang === 'id' ? '2 playlist' : lang === 'en' ? '2 playlists' : '2プレイリスト');
   assert.equal(page.href('/library#auth'), `/${lang}/library/#auth`);
+  assert.equal(page.href('/music#recommend-heading'), `/${lang}/music/#recommend-heading`);
+  assert.equal(page.href('/account'), `/${lang}/account/`);
   assert.equal(page.href('/FMs5j-EWd58'), `/${lang}/FMs5j-EWd58/`);
   assert.equal(page.href('https://example.com'), 'https://example.com');
 }

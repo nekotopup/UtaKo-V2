@@ -4,6 +4,9 @@
   const parts = location.pathname.split('/').filter(Boolean);
   const lang = locales.includes(parts[0]) ? parts.shift() : 'id';
   const home = `/${lang}/library/`;
+  const library = `/${lang}/library/`;
+  const music = `/${lang}/music/`;
+  const account = `/${lang}/account/`;
   const base = `/${lang}/`;
   const translations = {
     'Bahasa': ['Language', '言語'],
@@ -11,14 +14,46 @@
     'Utako beranda': ['Utako home', 'Utako ホーム'],
     'WEB PLAYER': ['WEB PLAYER', 'ウェブプレーヤー'],
     'Utako · Musik untuk harimu': ['Utako · Music for your day', 'Utako · 今日の音楽'],
+    'Utako · Library musik': ['Utako · Music library', 'Utako · 音楽ライブラリ'],
+    'Utako · Akun': ['Utako · Account', 'Utako · アカウント'],
     'Utako · Lagu kiriman': ['Utako · A song for you', 'Utako · あなたへ届いた曲'],
     'Download Utako': ['Download Utako', 'Utakoをダウンロード'],
     'Akun': ['Account', 'アカウント'],
     'Akun Utako': ['Utako account', 'Utakoアカウント'],
+    'Beranda': ['Home', 'ホーム'],
+    'Library': ['Library', 'ライブラリ'],
+    'Navigasi utama': ['Main navigation', 'メインナビゲーション'],
     'Library musik': ['Music library', '音楽ライブラリ'],
     'Rak musik': ['Your music shelf', '音楽の棚'],
     'Hubungkan ↗': ['Connect ↗', '接続する ↗'],
     'Bagian library': ['Library sections', 'ライブラリの項目'],
+    'Semua musik': ['All music', 'すべての音楽'],
+    'Semua lagu': ['All songs', 'すべての曲'],
+    'Rekomendasi': ['Recommendations', 'おすすめ'],
+    'Riwayat': ['History', '履歴'],
+    'Ringkasan library': ['Library summary', 'ライブラリの概要'],
+    'Hubungkan akun': ['Connect account', 'アカウントを接続'],
+    'Muat playlist & riwayat': ['Load playlists & history', 'プレイリストと履歴を読み込む'],
+    'Library, di mana saja': ['Your library, anywhere', 'どこでも、あなたのライブラリ'],
+    'LIBRARY MUSIK': ['MUSIC LIBRARY', '音楽ライブラリ'],
+    'Semua musikmu': ['All your music', 'あなたのすべての音楽'],
+    'Semua playlist dan lagu yang tersinkron dari aplikasi Utako, plus riwayat dan rekomendasi YouTube Music. Pilih satu lagu untuk diputar di bar bawah.': ['Every playlist and song synced from the Utako app, plus listening history and YouTube Music recommendations. Pick a song to play in the bar below.', 'Utakoアプリから同期したすべてのプレイリストと曲、再生履歴、YouTube Musicのおすすめ。下のバーで曲を選んで再生できます。'],
+    'Playlist tersimpan': ['Saved playlists', '保存したプレイリスト'],
+    'Lagu di rak': ['Songs on your shelf', '棚の曲'],
+    'Belum ada lagu. Masuk untuk memuat playlist, atau putar lagu dulu.': ['No songs yet. Sign in to load your playlists, or play a song first.', 'まだ曲がありません。ログインしてプレイリストを読み込むか、まず曲を再生してください。'],
+    'Masuk untuk melihat rak musikmu': ['Sign in to see your music shelf', '音楽の棚を見るにはログイン'],
+    'AKUN UTAKO': ['UTAKO ACCOUNT', 'UTAKOアカウント'],
+    'Akun & sinkronisasi': ['Account & sync', 'アカウントと同期'],
+    'Masuk dengan Google untuk menyinkronkan playlist, riwayat, dan posisi terakhir dari aplikasi Utako. Login ini terpisah dari akun YouTube dan hanya menyimpan sesi di tab ini.': ['Sign in with Google to sync playlists, history and last position from the Utako app. This login is separate from your YouTube account and only keeps a session in this tab.', 'Googleでログインすると、Utakoアプリのプレイリスト、再生履歴、最後の再生位置を同期できます。このログインはYouTubeアカウントとは別で、このタブにのみセッションを保存します。'],
+    'Masuk ke Utako': ['Sign in to Utako', 'Utakoにログイン'],
+    'Utako hanya memakai akun ini untuk sinkronisasi library. Tidak ada unggahan ke YouTube dan tidak ada perubahan pada playlist YouTube.': ['Utako only uses this account to sync your library. Nothing is uploaded to YouTube and no YouTube playlist is changed.', 'Utakoはこのアカウントをライブラリの同期にのみ使用します。YouTubeへのアップロードやYouTubeプレイリストの変更は行いません。'],
+    'Tersambung': ['Connected', '接続済み'],
+    'Playlist, riwayat, dan posisi terakhir tersinkron lewat akun ini.': ['Playlists, history and last position sync through this account.', 'プレイリスト、再生履歴、最後の再生位置はこのアカウントで同期されます。'],
+    'Coba lagi': ['Try again', 'もう一度'],
+    'Buka library': ['Open library', 'ライブラリを開く'],
+    'Buka library musik ↗': ['Open music library ↗', '音楽ライブラリを開く ↗'],
+    'Tutup': ['Close', '閉じる'],
+    'Muat ulang library': ['Reload library', 'ライブラリを再読み込み'],
     'Playlist': ['Playlists', 'プレイリスト'],
     'Terakhir diputar': ['Recently played', '最近再生した曲'],
     'KOLEKSI & FAVORIT': ['COLLECTIONS & FAVORITES', 'コレクションとお気に入り'],
@@ -50,7 +85,6 @@
     'Buka YouTube Music ↗': ['Open YouTube Music ↗', 'YouTube Musicを開く ↗'],
     'Memuat rekomendasi…': ['Loading recommendations…', 'おすすめを読み込み中…'],
     'Rekomendasi YouTube Music belum bisa dimuat.': ['YouTube Music recommendations could not load.', 'YouTube Musicのおすすめを読み込めませんでした。'],
-    'Coba lagi': ['Try again', 'もう一度'],
     'Jelajahi YouTube Music ↗': ['Explore YouTube Music ↗', 'YouTube Musicで探す ↗'],
     'Temukan favorit baru': ['Find a new favorite', '新しいお気に入りを見つけよう'],
     'Jelajahi langsung di YouTube Music ↗': ['Explore on YouTube Music ↗', 'YouTube Musicで音楽を探す ↗'],
@@ -114,7 +148,11 @@
   };
   const t = source => lang === 'id' ? String(source) : translations[source]?.[lang === 'en' ? 0 : 1] ?? String(source);
   const songCount = count => `${new Intl.NumberFormat(lang).format(count)}${lang === 'ja' ? '曲' : lang === 'en' ? count === 1 ? ' song' : ' songs' : ' lagu'}`;
-  const href = path => path === '/' || /^\/library\/?(?:[?#].*)?$/.test(path) ? home + (path.match(/[?#].*$/)?.[0] || '')
+  const playlistCount = count => `${new Intl.NumberFormat(lang).format(count)}${lang === 'ja' ? 'プレイリスト' : lang === 'en' ? count === 1 ? ' playlist' : ' playlists' : ' playlist'}`;
+  const href = path => path === '/' ? home + (path.match(/[?#].*$/)?.[0] || '')
+    : /^\/library\/?(?:[?#].*)?$/.test(path) ? library + (path.match(/[?#].*$/)?.[0] || '')
+    : /^\/music\/?(?:[?#].*)?$/.test(path) ? music + (path.match(/[?#].*$/)?.[0] || '')
+    : /^\/account\/?(?:[?#].*)?$/.test(path) ? account + (path.match(/[?#].*$/)?.[0] || '')
     : /^\/[A-Za-z0-9_-]{11}\/?$/.test(path) ? `${base}${path.split('/')[1]}/` : path;
   function apply(root = document.body) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -129,7 +167,7 @@
     });
     root.querySelectorAll('a[href^="/"]').forEach(anchor => anchor.setAttribute('href', href(anchor.getAttribute('href'))));
   }
-  window.UtakoI18n = { lang, home, route: parts, t, songCount, href, apply };
+  window.UtakoI18n = { lang, home, library, music, account, route: parts, t, songCount, playlistCount, href, apply };
   document.documentElement.lang = lang;
   document.addEventListener('DOMContentLoaded', () => {
     apply(); document.title = t(document.title);
@@ -139,8 +177,8 @@
     select.addEventListener('change', () => {
       if (!locales.includes(select.value)) return;
       const url = new URL(location.href);
-      const route = parts[0] === 'library' ? ['library'] : parts;
-      url.pathname = `/${select.value}/${route.length ? route.join('/') + '/' : ''}`;
+      const route = parts.length ? parts.join('/') + '/' : '';
+      url.pathname = `/${select.value}/${route}`;
       location.assign(url.href);
     });
   });
