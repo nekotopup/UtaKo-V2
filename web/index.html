@@ -3,31 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Utako song link">
+<meta name="description" content="Dengar lagu kiriman di Utako, buka YouTube, atau lanjutkan di aplikasi.">
 <meta name="application-version" content="1.6.4">
-<title>Utako Song</title>
-<style>
-:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101114; color: #f5f3ef; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-main { width: min(100%, 480px); text-align: center; padding: 28px; border: 1px solid #34363c; border-radius: 24px; background: #1b1d22; box-sizing: border-box; }
-img { width: min(100%, 300px); aspect-ratio: 1; border-radius: 18px; background: #282a30; object-fit: cover; }
-h1 { font-size: 1.55rem; margin: 20px 0 4px; }
-p { color: #aaaeb8; line-height: 1.55; }
-a, button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 8px 4px 0; padding: 0 18px; border: 0; border-radius: 999px; background: #ff8a3d; color: #22150e; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
-a.secondary { background: #33363e; color: #f5f3ef; }
-#notice { min-height: 24px; }
-</style>
+<title>Utako · Lagu kiriman</title>
+<link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
 <script src="/config.js"></script>
 </head>
-<body>
-<main>
-<img id="cover" alt="Song cover">
-<h1 id="title">Song Utako</h1>
-<p id="artist">Putar di sini, atau buka di aplikasi Utako.</p>
-<div><button id="play" type="button">Putar di sini</button><a id="youtube" class="secondary" target="_blank" rel="noopener">YouTube</a><a id="app" class="secondary" href="#">Buka Utako</a></div>
-<p id="notice" role="status"></p>
+<body class="music-shell song-shell">
+<header class="topbar">
+  <a class="brand" href="/library" aria-label="Utako beranda"><span class="brand-mark" aria-hidden="true">U</span>Utako<span class="web-label">WEB PLAYER</span></a>
+  <a class="account-link" href="/library">Jelajahi musik ↗</a>
+  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
+</header>
+<div class="workspace">
+<aside class="library-rail song-rail" aria-label="Tentang lagu kiriman">
+  <p class="eyebrow">DARI SATU TELINGA KE TELINGA LAINNYA</p>
+  <h2>Sebuah lagu.<br>Sebuah cerita.</h2>
+  <p class="muted">Seseorang membagikan suara yang mereka suka. Sekarang, giliranmu mendengarkan.</p>
+  <a class="rail-item" href="/library"><span class="art mix-art" aria-hidden="true">♫</span><span><strong>Singgah di rak musik</strong><small>Playlist dan pilihan Utako</small></span></a>
+  <section class="auth-card"><h2>Dengar dengan caramu.</h2><p class="muted">Putar langsung di browser, atau buka aplikasi Utako untuk melanjutkan bersama koleksimu.</p></section>
+</aside>
+<main class="main-panel song-main">
+  <p class="eyebrow">UTAKO · LAGU KIRIMAN</p>
+  <section class="song-detail" aria-labelledby="title">
+    <img id="cover" class="song-cover" alt="Cover lagu">
+    <div class="song-copy">
+      <span class="song-badge">DIBAGIKAN UNTUKMU</span>
+      <h1 id="title">Lagu Utako</h1>
+      <p id="artist">Putar di sini, atau buka di aplikasi Utako.</p>
+      <div class="song-actions"><button id="play" type="button">▶ Putar di sini</button><a id="youtube" class="button secondary" target="_blank" rel="noopener">Buka YouTube ↗</a><a id="app" class="button secondary" href="#">Buka Utako</a></div>
+      <p id="notice" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+  <section class="song-after"><div><p class="eyebrow">MASIH ADA BANYAK SUARA</p><h2>Temukan lagu berikutnya.</h2><p class="muted">Jelajahi pilihan musik, atau kembali ke playlist yang kamu suka.</p></div><a class="button" href="/library">Buka rak musik ↗</a></section>
+  <footer class="page-footer">Utako 1.6.4. Musik untuk telingamu, ruang untuk seleramu.</footer>
 </main>
+</div>
 <script src="/player.js"></script>
 <script>
 (() => {
@@ -40,12 +52,13 @@ a.secondary { background: #33363e; color: #f5f3ef; }
   const youtube = document.querySelector('#youtube');
   const app = document.querySelector('#app');
   const play = document.querySelector('#play');
+  const notice = document.querySelector('#notice');
   const song = { id, title: 'Lagu Utako', artist: 'YouTube' };
   play.addEventListener('click', () => window.UtakoPlay?.(song));
   if (!valid) {
     title.textContent = 'Link lagu tidak valid';
     artist.textContent = 'Pakai link lagu Utako yang benar.';
-    youtube.hidden = app.hidden = play.hidden = true;
+    youtube.hidden = app.hidden = play.hidden = cover.hidden = true;
     return;
   }
   youtube.href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
@@ -57,8 +70,7 @@ a.secondary { background: #33363e; color: #f5f3ef; }
   });
   cover.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
   const cfg = window.UTAKO_SUPABASE;
-  const notice = document.querySelector('#notice');
-  if (!cfg?.url || !cfg?.key) { notice.textContent = 'Metadata needs Supabase setup.'; return; }
+  if (!cfg?.url || !cfg?.key) { notice.textContent = 'Informasi lagu belum tersedia. Musik tetap bisa diputar.'; return; }
   fetch(`${cfg.url}/rest/v1/songs?id=eq.${encodeURIComponent(id)}&select=title,artist,thumbnail_url`, {
     headers: { apikey: cfg.key, Accept: 'application/json' },
   }).then(async r => {

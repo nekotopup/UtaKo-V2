@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths-ignore:
       - site/**
+      - web/**
+      - scripts/web.test.mjs
       - .github/workflows/android.yml
       - .github/workflows/pages.yml
   workflow_dispatch:

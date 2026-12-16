@@ -100,3 +100,22 @@ summary { cursor: pointer; min-height: 32px; }
 @media (max-width: 1000px) { .workspace { grid-template-columns: 245px minmax(0, 1fr); } .web-label, .install { display: none; } .main-panel { padding-inline: 20px; } .discovery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .explore-card { display: none; } .search { width: 50vw; } }
 @media (max-width: 700px) { .music-shell { height: auto; min-height: 100dvh; display: block; padding: 0 8px 110px; } .topbar { gap: 8px; flex-wrap: wrap; padding: 12px 8px; } .brand { font-size: 22px; } .home-link { display: none; } .search { order: 2; width: 100%; } .workspace { display: flex; flex-direction: column-reverse; } .main-panel, .library-rail { overflow: visible; } .main-panel { padding: 16px; } .library-rail { margin-top: 8px; } .welcome h1 { font-size: 36px; } .quick-grid { gap: 8px; } .quick-card { font-size: 12px; gap: 9px; } .discovery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .explore-card { display: flex; } .playlist-grid { grid-template-columns: 1fr; } .section-heading h2 { font-size: 21px; } .music-card { padding: 6px; } }
 @media (prefers-reduced-motion: reduce) { .main-panel { scroll-behavior: auto; } .card-play { transition: none; } }
+.song-rail h2 { font-family: Georgia, "Times New Roman", serif; color: #ffe3c1; font-size: 30px; font-weight: 400; line-height: 1.2; margin: 20px 0; }
+.song-rail > .muted { line-height: 1.8; margin-bottom: 26px; }
+.song-main > .eyebrow { margin: 14px 0 24px; }
+.song-detail { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: center; gap: 36px; padding: 32px; border: 1px solid #ffb16826; border-radius: 22px; background: radial-gradient(ellipse at 95% 0, #be652a38, transparent 65%), #3e281b; }
+.song-cover { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: #493023; box-shadow: 0 16px 40px #140e0a66; }
+.song-copy { min-width: 0; }
+.song-badge { display: inline-block; padding: 8px 10px; color: #ffbc88; border: 1px solid #ffb16833; border-radius: 8px; font-size: 10px; letter-spacing: 1.5px; }
+.song-copy h1 { font-family: Georgia, "Times New Roman", serif; color: #ffe3c1; font-size: clamp(30px, 3.5vw, 52px); font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; margin: 20px 0 14px; }
+.song-copy > p { color: #e6c8ae; line-height: 1.7; }
+.song-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
+.song-actions .button { display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.song-actions .secondary { background: #25180fb3; color: #fff4e8; border: 1px solid #ffb16820; }
+.song-copy #notice { min-height: 22px; margin-top: 18px; font-size: 12px; }
+.song-after { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; margin: 35px 0 10px; }
+.song-after h2 { font-family: Georgia, "Times New Roman", serif; font-size: 27px; font-weight: 400; color: #ffe3c1; margin: 10px 0; }
+.song-after .button { display: inline-flex; align-items: center; font-size: 13px; }
+@media (max-width: 1100px) { .song-detail { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 24px; padding: 24px; } }
+@media (max-width: 950px) { .song-detail { grid-template-columns: 1fr; } .song-cover { max-width: 280px; } }
+@media (max-width: 700px) { .song-detail { padding: 20px; } .song-cover { max-width: 100%; } .song-copy h1 { font-size: 34px; } .song-shell .topbar { flex-wrap: nowrap; } .song-shell .account-link { font-size: 12px; } }
