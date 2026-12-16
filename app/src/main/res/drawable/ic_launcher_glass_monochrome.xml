@@ -4,7 +4,9 @@
     <group android:pivotX="54" android:pivotY="54" android:scaleX="0.6" android:scaleY="0.6">
         <path android:pathData="M36,25 H72 Q83,25 83,36 V72 Q83,83 72,83 H36 Q25,83 25,72 V36 Q25,25 36,25 Z"
             android:strokeColor="#FFFFFFFF" android:strokeWidth="3.5" />
+        <group android:pivotX="54" android:pivotY="54" android:scaleX="1.4166667" android:scaleY="1.4166667">
         <path android:pathData="M37,43 V58 C37,68 44,75 54,75 C64,75 71,68 71,58 V43 M37,41 C43,30 48,33 54,41 C60,50 65,51 71,41"
             android:strokeColor="#FFFFFFFF" android:strokeWidth="5.2" android:strokeLineCap="round" />
+        </group>
     </group>
 </vector>

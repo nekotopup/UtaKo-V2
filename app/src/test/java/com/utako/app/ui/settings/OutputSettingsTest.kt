@@ -22,15 +22,15 @@ class OutputSettingsTest {
         val output = PlaybackOutput()
         compose.setContent { MusicTheme { Column { OutputSettings(output) } } }
         compose.onNodeWithText("Oboe Exclusive").assertDoesNotExist()
-        compose.onNodeWithText("Android AudioTrack").performClick()
-        compose.onNode(hasText("Android AudioTrack") and hasAnyAncestor(isPopup())).assertIsSelected()
+        compose.onNodeWithText("Audio engine").performClick()
+        compose.onNode(hasText("Off") and hasAnyAncestor(isPopup())).assertIsSelected()
         compose.onNodeWithText("Oboe Exclusive").performClick()
         compose.onNode(isPopup()).assertDoesNotExist()
         assertEquals(OutputMode.System, output.request.value.mode)
         compose.onNodeWithText("Use for this session").performClick()
         assertEquals(OutputMode.Oboe, output.request.value.mode)
-        compose.onNodeWithText("Oboe Exclusive").performClick()
-        compose.onNodeWithText("Android AudioTrack").performClick()
+        compose.onNodeWithText("Audio engine").performClick()
+        compose.onNode(hasText("Off") and hasAnyAncestor(isPopup())).performClick()
         assertEquals(OutputMode.System, output.request.value.mode)
     }
 }

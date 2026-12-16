@@ -67,7 +67,7 @@ const songHref = (id) => `/${encodeURIComponent(id)}`;
 
 /** A song row that plays in the bar instead of leaving the page. */
 function songButton(s, extra = '') {
-  return `<button class="song" type="button" data-id="${esc(s.id)}" data-title="${esc(s.title || s.id)}" data-artist="${esc(s.artist || '')}">${extra}<span>${esc(s.title || s.id)} — ${esc(s.artist || '')}</span></button>`;
+  return `<button class="song" type="button" data-id="${esc(s.id)}" data-title="${esc(s.title || 'Lagu tanpa judul')}" data-artist="${esc(s.artist || '')}">${extra}<span>${esc(s.title || 'Lagu tanpa judul')} — ${esc(s.artist || '')}</span></button>`;
 }
 
 /** One delegated listener: any button.song plays itself, any [data-play-list] plays that playlist from the top. */
@@ -95,16 +95,17 @@ async function showLibrary() {
     $('#playlists').innerHTML = playlists.length ? playlists.map((p) => {
       const songs = (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position).map((r) => ({
         id: r.song_id,
-        title: r.songs?.title || r.song_id,
+        title: r.songs?.title || 'Lagu tanpa judul',
         artist: r.songs?.artist || '',
         thumb: r.songs?.thumbnail_url || `https://i.ytimg.com/vi/${r.song_id}/default.jpg`,
       }));
       window.utakoSongs[p.id] = songs.map(({ id, title, artist }) => ({ id, title, artist }));
       const rows = songs.map((s) => songButton(s, `<img alt="" loading="lazy" src="${esc(s.thumb)}">`)).join('');
-      return `<div class="playlist"><h3>${esc(p.name)}</h3><p class="muted">${songs.length} lagu</p>`
+      return `<div class="playlist">${songs[0] ? `<img class="playlist-cover" alt="" loading="lazy" src="${esc(songs[0].thumb)}">` : ''}<h3>${esc(p.name)}</h3><p class="muted">${songs.length} lagu</p>`
         + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">Putar semua</button></div>`
         + `<details><summary class="muted">Lihat lagu</summary>${rows}</details></div>`;
     }).join('') : '<p class="muted">Belum ada playlist. Buat di aplikasi, lalu sinkronkan.</p>';
+    document.dispatchEvent(new CustomEvent('utako:library', { detail: playlists }));
 
     // listens.song_id has no foreign key to songs, so the names are fetched in a second call
     const listens = await rest('listens?select=started_at,song_id&order=started_at.desc&limit=20');
@@ -181,6 +182,8 @@ $('#signOut').addEventListener('click', async () => {
     } catch { /* the local copy goes either way */ }
   }
   saveSession(null);
+  window.utakoSongs = {};
+  document.dispatchEvent(new CustomEvent('utako:library', { detail: [] }));
   lib.hidden = true; auth.hidden = false;
   google.disabled = false;
   say('');

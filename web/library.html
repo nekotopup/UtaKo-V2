@@ -3,61 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Utako: playlists and listening on the web">
-<title>Utako: akun dan playlist</title>
-<style>
-:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101114; color: #f5f3ef; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-header { max-width: 900px; margin: auto; padding: 28px 20px 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-h1 { font-size: 1.7rem; margin: 0; }
-main { max-width: 900px; margin: auto; padding: 0 20px 48px; }
-section { margin-top: 28px; padding: 20px; border: 1px solid #34363c; border-radius: 20px; background: #1b1d22; }
-h2 { font-size: 1.05rem; margin: 0 0 12px; }
-button, a.button { font: inherit; min-height: 44px; border-radius: 12px; }
-button, a.button { display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 0; background: #ff8a3d; color: #22150e; font-weight: 700; cursor: pointer; text-decoration: none; }
-button:disabled { cursor: wait; opacity: .6; }
-button.secondary { background: #33363e; color: #f5f3ef; }
-.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.row > a.button, .row > button { flex: 0 0 auto; }
-.playlist { padding: 14px 0; border-top: 1px solid #2c2f36; }
-.playlist:first-of-type { border-top: 0; }
-.playlist h3 { margin: 0 0 4px; font-size: 1rem; }
-.song { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 6px 0; border: 0; border-radius: 8px; background: none; color: #d8dae0; font: inherit; font-size: .95rem; text-align: left; cursor: pointer; }
-.song:hover { background: #25282f; }
-.song img { width: 40px; height: 40px; border-radius: 8px; background: #282a30; }
-.song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.muted { color: #aaaeb8; font-size: .9rem; }
-#status { min-height: 24px; margin-top: 10px; color: #aaaeb8; }
-.error { color: #ff9b9b; }
-</style>
+<meta name="description" content="Utako — tempat musik, playlist, dan lagu favoritmu.">
+<meta name="application-version" content="1.6.4">
+<title>Utako · Musik untuk harimu</title>
+<link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
 <script src="/config.js"></script>
 </head>
-<body>
-<header><h1>Utako</h1><a class="button secondary" href="/">Link lagu</a></header>
-<main>
-  <section id="auth">
-    <h2>Masuk dengan Google</h2>
-    <p class="muted">Akses playlist dan riwayat dengar. Tidak perlu membuat password Utako.</p>
-    <button id="googleSignIn" type="button">Lanjutkan dengan Google</button>
-    <p id="status" role="status"></p>
-    <noscript>Aktifkan JavaScript untuk masuk dengan Google.</noscript>
-  </section>
-
-  <section id="library" hidden>
-    <div class="row" style="margin-top:0">
-      <button id="sync" class="secondary" type="button">Muat ulang</button>
-      <button id="signOut" class="secondary" type="button">Keluar</button>
-      <a id="openApp" class="button" href="utako://library">Buka di Utako</a>
-    </div>
-    <h2 style="margin-top:20px">Playlist</h2>
-    <div id="playlists"></div>
-    <h2 style="margin-top:28px">Terakhir didengar</h2>
-    <div id="listens" class="muted">Belum ada.</div>
-  </section>
-</main>
+<body class="music-shell">
+<header class="topbar">
+  <a class="brand" href="/library" aria-label="Utako beranda"><span class="brand-mark" aria-hidden="true">U</span>Utako<span class="web-label">WEB PLAYER</span></a>
+  <form id="search-form" class="search" action="https://www.youtube.com/results" target="_blank" rel="noopener">
+    <span aria-hidden="true">⌕</span><input id="search" name="search_query" type="search" placeholder="Mau dengar apa hari ini?" aria-label="Cari lagu atau playlist di halaman ini" autocomplete="off" maxlength="200">
+    <button type="submit" class="search-go" aria-label="Cari di YouTube" title="Cari di YouTube">↗</button>
+  </form>
+  <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
+  <a class="account-link" href="#auth" aria-label="Akun Utako">Akun</a>
+</header>
+<div class="workspace">
+  <aside class="library-rail" aria-label="Library musik">
+    <div class="rail-heading"><h2>Rak musik</h2><a class="connect-link" href="#auth">Hubungkan ↗</a></div>
+    <nav class="rail-tabs" aria-label="Bagian library"><a class="chip active" href="#playlists-heading">Playlist</a><a class="chip" href="#recent-heading">Terakhir diputar</a></nav>
+    <p class="rail-label">KOLEKSI &amp; FAVORIT</p>
+    <a class="rail-item" href="#recent-heading"><span class="art liked-art" aria-hidden="true">♫</span><span><strong>Jejak musikmu</strong><small>Riwayat lokal browser</small></span></a>
+    <div id="sidebar-playlists"><p class="empty-rail">Playlist dari aplikasi muncul setelah akun Utako tersambung.</p></div>
+    <section id="auth" class="auth-card">
+      <span class="eyebrow">LIBRARY, DI MANA SAJA</span><h2>Musikmu punya tempat.</h2>
+      <p class="muted">Masuk untuk melihat playlist dan riwayat yang disinkronkan dari Utako. Login ini terpisah dari akun YouTube.</p>
+      <button id="googleSignIn" type="button">Lanjutkan dengan Google</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <noscript>Aktifkan JavaScript untuk menghubungkan akun.</noscript>
+    </section>
+    <p class="rail-footnote">Musik dari YouTube. Tidak berafiliasi dengan Spotify atau Google.</p>
+  </aside>
+  <main id="main-content" class="main-panel">
+    <nav class="browse-tabs" aria-label="Jelajahi musik"><a class="chip active" href="#main-content">Semua</a><a class="chip" href="#discover-heading">Musik</a><a class="chip" href="#playlists-heading">Playlist</a></nav>
+    <section class="welcome">
+      <div class="welcome-copy"><p class="eyebrow">UTAKO · RUANG UNTUK SELERAMU</p><h1>Hari ini,<br>nadamu.</h1><p>Singgah di lagu yang kamu suka.<br>Atau beri ruang untuk suara baru.</p></div>
+      <div id="quick-playlists" class="quick-grid"><a class="quick-card" href="#recent-heading"><span class="liked-art" aria-hidden="true">♫</span><span class="quick-copy"><small>LANJUTKAN</small>Jejak musikmu</span></a><a class="quick-card" href="#discover-heading"><span class="mix-art" aria-hidden="true">U</span><span class="quick-copy"><small>JELAJAHI</small>Dari rak Utako</span></a></div>
+    </section>
+    <section class="discover" aria-labelledby="discover-heading">
+      <div class="section-heading"><div><p class="eyebrow">PILIHAN EDITORIAL · BUKAN REKOMENDASI PERSONAL</p><h2 id="discover-heading">Mulai dari sini</h2></div><a href="https://music.youtube.com" target="_blank" rel="noopener">Jelajahi YouTube Music ↗</a></div>
+      <div class="discovery-grid">
+        <button class="music-card song" type="button" data-id="x8VYWazR5mE" data-title="夜に駆ける" data-artist="YOASOBI"><span class="card-art"><img src="https://i.ytimg.com/vi/x8VYWazR5mE/hqdefault.jpg" alt="" loading="lazy"><span class="card-play" aria-hidden="true">▶</span></span><strong>夜に駆ける</strong><small>YOASOBI · J-pop</small></button>
+        <button class="music-card song" type="button" data-id="Qp3b-RXtz4w" data-title="うっせぇわ" data-artist="Ado"><span class="card-art"><img src="https://i.ytimg.com/vi/Qp3b-RXtz4w/hqdefault.jpg" alt="" loading="lazy"><span class="card-play" aria-hidden="true">▶</span></span><strong>うっせぇわ</strong><small>Ado · J-pop</small></button>
+        <button class="music-card song" type="button" data-id="SX_ViT4Ra7k" data-title="Lemon" data-artist="Kenshi Yonezu"><span class="card-art"><img src="https://i.ytimg.com/vi/SX_ViT4Ra7k/hqdefault.jpg" alt="" loading="lazy"><span class="card-play" aria-hidden="true">▶</span></span><strong>Lemon</strong><small>Kenshi Yonezu · J-pop</small></button>
+        <a class="music-card explore-card" href="https://music.youtube.com/explore" target="_blank" rel="noopener"><span class="card-art mix-art"><span aria-hidden="true">♫</span></span><strong>Temukan favorit baru</strong><small>Jelajahi langsung di YouTube Music ↗</small></a>
+      </div>
+    </section>
+    <section aria-labelledby="recent-heading"><div class="section-heading"><div><p class="eyebrow">LANJUTKAN SUASANANYA</p><h2 id="recent-heading">Terakhir diputar</h2></div><span class="muted">Di browser ini</span></div><div id="local-recents" class="discovery-grid"><p class="empty-state">Putar lagu. Favorit yang baru kamu dengar akan muncul di sini.</p></div></section>
+    <section id="library" hidden>
+      <div class="section-heading"><div><p class="eyebrow">DARI APLIKASI UTAKO</p><h2 id="playlists-heading">Playlist kamu</h2></div><div class="row"><button id="sync" class="secondary" type="button">Muat ulang</button><button id="signOut" class="secondary" type="button">Keluar</button><a id="openApp" class="button" href="utako://library">Buka Utako</a></div></div>
+      <div id="playlists" class="playlist-grid"></div>
+      <div class="section-heading"><h2>Riwayat tersinkron</h2></div><div id="listens" class="listen-list muted">Belum ada.</div>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p><footer class="page-footer">Utako 1.6.4. Musik untuk telingamu, ruang untuk seleramu.</footer>
+  </main>
+</div>
 <script type="module" src="/library.js"></script>
 <script src="/player.js"></script>
+<script src="/home.js"></script>
 </body>
 </html>

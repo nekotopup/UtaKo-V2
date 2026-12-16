@@ -72,7 +72,7 @@ class MpvPlayerTest {
         val ks = System.getenv("UTAKO_TEST_KS_DEVICE")
         val shared = System.getenv("UTAKO_TEST_SHARED_DEVICE")
         assumeTrue(Platform.isWindows && ks != null && shared != null)
-        for (engine in WindowsEngine.entries) {
+        for (engine in WindowsEngine.entries.filter { it != WindowsEngine.Off }) {
             player?.close()
             val direct = engine == WindowsEngine.KernelStreaming
             val device = checkNotNull(if (direct) ks else shared)
@@ -95,7 +95,7 @@ class MpvPlayerTest {
 
     @Test fun windowsMissingDeviceStopsAtTheSelectedTrack() {
         assumeTrue(Platform.isWindows)
-        for (engine in WindowsEngine.entries) {
+        for (engine in WindowsEngine.entries.filter { it != WindowsEngine.Off }) {
             player?.close()
             val output = DesktopAudio(engine, "Missing Utako test device")
             val p = MpvPlayer(StreamResolver(source, scope), scope, audioOutput = output)
@@ -153,6 +153,38 @@ class MpvPlayerTest {
         assertEquals(listOf(0, 1, 2), seen)
         assertFalse(p.state.value.isPlaying)
         assertEquals("Test", p.state.value.from)
+    }
+
+    @Test fun exportsSongTitleAndArtistInsteadOfReplayFilename() {
+        player?.close()
+        val result = File(dir, "metadata.json")
+        val script = File(dir, "metadata.lua").apply { writeText("""
+            local utils = require 'mp.utils'
+            mp.add_periodic_timer(0.05, function()
+                if not mp.get_property('metadata/by-key/Artist') then return end
+                local file = assert(io.open(${org.json.JSONObject.quote(result.path.replace('\\', '/'))}, 'w'))
+                file:write(utils.format_json({title = mp.get_property('media-title'), artist = mp.get_property('metadata/by-key/Artist')}))
+                file:close()
+            end)
+        """.trimIndent()) }
+        val p = MpvPlayer(StreamResolver(source, scope), scope, mpvArgs = listOf("--ao=null", "--script=${script.path}"))
+        player = p
+        val song = songs.first().copy(title = "夜に駆ける, \"Live\"", artist = "YOASOBI")
+        p.prepareList(listOf(song), 0)
+        fun matches(song: Song) = runCatching {
+            val json = org.json.JSONObject(result.readText())
+            json.optString("title") == song.title && json.optString("artist") == song.artist
+        }.getOrDefault(false)
+        wait("exported metadata") { while (!matches(song)) kotlinx.coroutines.delay(20) }
+        val metadata = org.json.JSONObject(result.readText())
+        assertEquals(song.title, metadata.getString("title"))
+        assertEquals(song.artist, metadata.getString("artist"))
+        result.delete()
+        p.prepareList(listOf(songs[1]), 0)
+        wait("next track metadata") { while (!matches(songs[1])) kotlinx.coroutines.delay(20) }
+        val next = org.json.JSONObject(result.readText())
+        assertEquals(songs[1].title, next.getString("title"))
+        assertEquals(songs[1].artist, next.getString("artist"))
     }
 
     @Test fun aStationPlaysFromItsOwnStreamWithNoLength() {

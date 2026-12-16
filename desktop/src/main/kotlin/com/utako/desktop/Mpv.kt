@@ -107,6 +107,12 @@ class Mpv(extraArgs: List<String> = emptyList(), binary: String = Platform.tool(
     fun observe(id: Int, property: String) = command("observe_property", id, property)
     fun set(property: String, value: Any) = command("set_property", property, value)
 
+    /** SMTC reads these tags, not Utako's queue or the numeric replay URL. Set after file-loaded. */
+    fun songMetadata(song: com.utako.app.data.source.Song) {
+        set("metadata/by-key/Title", song.title)
+        set("metadata/by-key/Artist", song.artist)
+    }
+
     override fun close() {
         closing = true
         runCatching { command("quit") }

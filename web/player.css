@@ -20,8 +20,24 @@
 }
 .ut-buttons button:hover { background: #41454f; }
 #ut-play { background: #ff8a3d; color: #22150e; font-weight: 700; }
+.ut-volume { display: flex; align-items: center; gap: 10px; font: 12px system-ui, sans-serif; color: #aaaeb8; }
+.ut-volume input { width: 95px; accent-color: #ff9b64; }
+.music-shell #utako-player { min-height: 94px; padding: 14px 24px; background: #1d130d; border-color: #ffb16824; }
+.music-shell .ut-text span, .music-shell .ut-volume { color: #c0a895; }
+.music-shell .ut-buttons button { background: #493023; color: #fff4e8; }
+.music-shell #ut-play { background: #ff943f; color: #29170c; }
+.music-shell .ut-volume input { accent-color: #ff943f; }
+.music-shell #ut-video:empty { display: none; }
+.music-shell .ut-buttons { margin-inline: auto; }
+.music-shell #ut-video:not(:empty) { position: fixed; bottom: 104px; right: 24px; width: 240px; height: 200px; box-shadow: 0 6px 30px #0009; }
+.music-shell #ut-video iframe { width: 240px; height: 200px; }
+#utako-player button:disabled { opacity: .35; cursor: not-allowed; }
+#utako-player :focus-visible { outline: 2px solid #ff9b64; outline-offset: 3px; }
 body.has-player { padding-bottom: 116px; }
 @media (max-width: 520px) {
+  .ut-volume { display: none; }
+  .music-shell #utako-player { padding-inline: 12px; }
+  .music-shell #ut-video:not(:empty) { right: 12px; }
   #ut-video, #ut-video iframe { width: 96px; height: 54px; }
   .ut-buttons button { width: 36px; height: 36px; }
 }

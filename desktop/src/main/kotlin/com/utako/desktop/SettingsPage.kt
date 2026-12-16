@@ -43,7 +43,7 @@ private val SPLIT_WIDTH = 700.dp
 
 private enum class SettingsGroup(val title: String, val icon: ImageVector) {
     Sound("Sound & playback", Icons.Tune), Look("Look", Icons.Contrast), Music("Music on this computer", Icons.Computer), Lyrics("Lyrics", Icons.Lyrics),
-    Storage("Storage & backup", Icons.Database), History("History", Icons.History),
+    Account("YouTube account", Icons.Playlists), Storage("Storage & backup", Icons.Database), History("History", Icons.History),
     About("About", Icons.Info), Changes("Change log", Icons.Doc);
 
     /** The list shows a divider above these. */
@@ -88,6 +88,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
         SettingsGroup.Lyrics -> "${com.utako.app.data.Lyrics.SOURCES.count { it !in lyricsOff }} of ${com.utako.app.data.Lyrics.SOURCES.size} sources on"
         SettingsGroup.Storage -> use?.let { "${sizeText(it.total)} used by Utako" } ?: "Counting…"
         SettingsGroup.History -> "Searches and listening history"
+        SettingsGroup.Account -> "Local YouTube login and private playlist imports"
         SettingsGroup.About -> "Version $desktopVersion · " + checkedText(checked).replaceFirstChar { it.lowercase() }
         SettingsGroup.Changes -> "What's new in each version"
     }
@@ -102,6 +103,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
                 SettingsGroup.Lyrics -> LyricsGroup(settings)
                 SettingsGroup.Storage -> StorageGroup(services, flow, use) { changed++ }
                 SettingsGroup.History -> HistoryGroup(services) { clearing = true }
+                SettingsGroup.Account -> YouTubeAccountSettings(services)
                 SettingsGroup.About -> AboutGroup(services)
                 SettingsGroup.Changes -> ChangeLogGroup(lib.changeLog)
             }

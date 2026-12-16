@@ -51,6 +51,7 @@ data class MpvSound(
     val direct get() = output?.engine == WindowsEngine.KernelStreaming
     val windowsStatus get() = when {
         direct && kernelRate != null -> "WDM-KS active · ${khz(kernelRate)}"
+        output?.engine == WindowsEngine.Off && ao != null && sent != null -> "System default · $ao · ${khz(sent.rate)}"
         !direct && ao == "openal" && sent != null -> "OpenAL · ${output?.engine?.label} · ${khz(sent.rate)}"
         else -> "Play a song to check the output."
     }

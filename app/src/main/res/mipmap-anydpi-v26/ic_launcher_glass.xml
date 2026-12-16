@@ -22,6 +22,7 @@
                         <gradient android:type="linear" android:startX="38" android:startY="24" android:endX="44" android:endY="45" android:startColor="#34FFFFFF" android:endColor="#00FFFFFF" />
                     </aapt:attr>
                 </path>
+                <group android:pivotX="54" android:pivotY="54" android:scaleX="1.4166667" android:scaleY="1.4166667">
                 <path android:pathData="M37,43 V58 C37,68 44,75 54,75 C64,75 71,68 71,58 V43" android:strokeWidth="7.5" android:strokeLineCap="round">
                     <aapt:attr name="android:strokeColor">
                         <gradient android:type="linear" android:startY="40" android:endY="77" android:startColor="#FFFDFE" android:centerColor="#E0E5FF" android:endColor="#A6B7F6" />
@@ -32,6 +33,7 @@
                         <gradient android:type="linear" android:startX="36" android:startY="32" android:endX="73" android:endY="49" android:startColor="#FFE3C3" android:endColor="#EB9BB2" />
                     </aapt:attr>
                 </path>
+                </group>
             </group>
         </vector>
     </foreground>

@@ -33,6 +33,14 @@ abstract class SongDao {
 
 @Dao
 abstract class PlaylistDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertImportedSong(song: SongEntity)
+    /** A web import is all-or-nothing; existing playlists and downloaded song columns are untouched. */
+    @Transaction open suspend fun importPlaylist(name: String, songs: List<com.utako.app.data.source.Song>): Long {
+        require(name.isNotBlank() && songs.isNotEmpty())
+        val id = create(name)
+        songs.forEach { insertImportedSong(it.toEntity()); addSong(id, it.id) }
+        return id
+    }
     @Insert protected abstract suspend fun insert(p: PlaylistEntity): Long
     suspend fun create(name: String): Long = insert(PlaylistEntity(name = name, createdAt = System.currentTimeMillis()))
 

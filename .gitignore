@@ -19,3 +19,4 @@ keystore.properties
 .kotlin/
 utako-backup-*.zip
 desktop/app-resources/
+web/.vercel/

@@ -45,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 22.dp)) {
         if (title != null) Kicker(title, Modifier.padding(start = 4.dp, bottom = 10.dp))
         Column(Modifier.fillMaxWidth().clip(uiShape(14.dp)).liquidSurface(Palette.surface, uiShape(14.dp), Palette.line), content = content)
@@ -54,7 +54,7 @@ private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit)
 
 /** One row of a card: the words on the left, the control on the right. A row with [onClick] is one big button; [indent] marks the options of the row above. */
 @Composable
-private fun Item(title: String, subtitle: String? = null, danger: Boolean = false, indent: Boolean = false, onClick: (() -> Unit)? = null, below: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+internal fun Item(title: String, subtitle: String? = null, danger: Boolean = false, indent: Boolean = false, onClick: (() -> Unit)? = null, below: (@Composable () -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val src = remember { MutableInteractionSource() }
     val line = Palette.line
     Column(
@@ -81,7 +81,7 @@ private fun Toggle(title: String, subtitle: String, on: Boolean, set: (Boolean) 
 private fun Value(text: String) = Text(text, color = Palette.ink2, fontSize = 14.sp)
 
 @Composable
-private fun Action(text: String, danger: Boolean = false) = Text(text, color = if (danger) Palette.danger else Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+internal fun Action(text: String, danger: Boolean = false) = Text(text, color = if (danger) Palette.danger else Palette.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
@@ -207,6 +207,7 @@ private fun WindowsAudioSettings(services: Services) {
     }
     Section("Windows audio output") {
         Item("Audio engine", when (engine) {
+            WindowsEngine.Off -> "No custom engine. mpv uses the system default audio output; music is not muted."
             WindowsEngine.DirectSound -> "OpenAL Soft with DirectSound. Uses the Windows shared mixer."
             WindowsEngine.WinMM -> "OpenAL Soft with the Windows multimedia mixer."
             WindowsEngine.KernelStreaming -> "Direct stereo PCM to a compatible driver. Choose a device to enable WDM-KS."
@@ -229,7 +230,7 @@ private fun WindowsAudioSettings(services: Services) {
                 }
             }
         }
-        Box {
+        if (engine != WindowsEngine.Off) Box {
             Item("Output device or USB DAC", if (selected.engine == engine) selected.deviceLabel else "Select an output",
                 onClick = { menu = true }) { Action("Choose") }
             DropdownMenu(menu, { menu = false; engine = selected.engine }) {

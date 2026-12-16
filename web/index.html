@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Utako song link">
+<meta name="application-version" content="1.6.4">
 <title>Utako Song</title>
 <style>
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101114; color: #f5f3ef; }
@@ -30,7 +31,8 @@ a.secondary { background: #33363e; color: #f5f3ef; }
 <script src="/player.js"></script>
 <script>
 (() => {
-  const id = decodeURIComponent(location.pathname.slice(1).split('/')[0] || '');
+  if (location.pathname === '/') { location.replace('/library'); return; }
+  const id = location.pathname.slice(1).split('/')[0] || '';
   const valid = /^[A-Za-z0-9_-]{11}$/.test(id);
   const title = document.querySelector('#title');
   const artist = document.querySelector('#artist');

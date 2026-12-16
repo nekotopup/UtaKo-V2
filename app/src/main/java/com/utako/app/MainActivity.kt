@@ -478,7 +478,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS_CHANGELOG) { com.utako.app.ui.settings.ChangeLogSettings(c.updates, { nav.popBackStack() }, inset) }
                         composable(Routes.ACCOUNT) {
                             com.utako.app.ui.account.AccountScreen(
-                                c.supabase, c.account, c.youtube, c.deviceId, { nav.popBackStack() }, inset,
+                                c.supabase, c.account, c.deviceId, { nav.popBackStack() }, inset,
                                 accountListening = c.accountListening,
                                 guestRecoveryDates = c.prefs.getStringSet("streak_recovered_dates", emptySet()).orEmpty()
                                     .mapNotNull { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }.toSet(),

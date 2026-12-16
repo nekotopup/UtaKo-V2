@@ -17,12 +17,17 @@
   bar.hidden = true;
   bar.innerHTML = `
     <div id="ut-video"></div>
-    <div class="ut-text"><strong id="ut-title"></strong><span id="ut-artist"></span></div>
+    <div class="ut-text"><strong id="ut-title">Pilih lagu untuk diputar</strong><span id="ut-artist">Musik dari YouTube · Utako Web</span></div>
     <div class="ut-buttons">
       <button id="ut-prev" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">⏮</button>
       <button id="ut-play" type="button" title="Putar atau jeda" aria-label="Putar atau jeda">▶</button>
       <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">⏭</button>
-    </div>`;
+    </div>
+    <label class="ut-volume">Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>`;
+  if (document.body.classList.contains('music-shell')) {
+    bar.hidden = false;
+    bar.querySelectorAll('.ut-buttons button').forEach(button => { button.disabled = true; });
+  }
   const mount = () => { if (!bar.isConnected) document.body.appendChild(bar); };
   document.addEventListener('DOMContentLoaded', mount);
   if (document.readyState !== 'loading') mount();
@@ -47,6 +52,7 @@
     bar.querySelector('#ut-artist').textContent = s?.artist || 'YouTube';
     bar.querySelector('#ut-prev').disabled = index <= 0;
     bar.querySelector('#ut-next').disabled = index >= queue.length - 1;
+    document.dispatchEvent(new CustomEvent('utako:play', { detail: s }));
   }
 
   /** The player, made once and then fed new ids: a fresh one per song would pile up iframes. */
@@ -83,6 +89,9 @@
         setTimeout(() => { if (!settled) { el.remove(); reject(new Error('YouTube player tidak merespons')); } }, 12_000);
       });
       player = made;
+      made.setVolume?.(Number(bar.querySelector('#ut-volume').value));
+      bar.querySelector('#ut-volume').disabled = false;
+      bar.querySelector('#ut-play').disabled = false;
       return made;
     })().finally(() => { making = null; });
     return making;
@@ -119,9 +128,11 @@
   bar.querySelector('#ut-play').addEventListener('click', toggle);
   bar.querySelector('#ut-next').addEventListener('click', next);
   bar.querySelector('#ut-prev').addEventListener('click', prev);
+  bar.querySelector('#ut-volume').addEventListener('input', event => player?.setVolume?.(Number(event.target.value)));
 
   /** Plays one song; [song] is {id, title, artist}. */
-  window.UtakoPlay = (song) => { queue = [song]; start(0); };
+  const valid = song => song && /^[A-Za-z0-9_-]{11}$/.test(song.id);
+  window.UtakoPlay = (song) => { if (valid(song)) { queue = [song]; start(0); } };
   /** Plays a list from [at], in order; [songs] are {id, title, artist}. */
-  window.UtakoPlayList = (songs, at = 0) => { queue = songs; start(at); };
+  window.UtakoPlayList = (songs, at = 0) => { if (Array.isArray(songs)) { queue = songs.filter(valid); start(Number.isFinite(at) ? at : 0); } };
 })();

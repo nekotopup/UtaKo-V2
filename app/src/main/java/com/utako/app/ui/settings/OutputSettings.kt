@@ -9,6 +9,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -76,9 +78,12 @@ internal fun OutputSettings(output: PlaybackOutput) {
     }
     Group("Audio output") {
         Column {
-            Item(request.mode.label, message ?: status?.text ?: if (request.mode == OutputMode.System) "Media3 · Android controls volume and routing."
+            Item("Audio engine", message ?: status?.text ?: if (request.mode == OutputMode.System) "Off: no custom engine. Android AudioTrack controls volume and routing; music is not muted."
                 else "Waiting for playback", onClick = { expanded = true }, role = Role.DropdownList) {
-                Icon(Icons.Down, null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(request.mode.label)
+                    Icon(Icons.Down, null)
+                }
             }
             DropdownMenu(expanded, { expanded = false }) {
                 modes.forEach { mode ->

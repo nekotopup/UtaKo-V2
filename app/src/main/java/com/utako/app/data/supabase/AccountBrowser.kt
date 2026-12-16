@@ -23,7 +23,7 @@ internal object AccountBrowser {
     fun open(context: Context, supabase: Supabase, email: String): String? = openTab(context) {
         val address = email.trim()
         require(validEmail(address))
-        Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, loginHint = address))
+        Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, scopes = "openid email profile", loginHint = address))
     }
 
     private fun openTab(context: Context, destination: () -> Uri): String? = try {

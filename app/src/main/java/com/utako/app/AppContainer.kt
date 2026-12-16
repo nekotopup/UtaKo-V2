@@ -32,6 +32,7 @@ class AppContainer(private val context: Context) {
      * minute), and reusing a dead one costs a 10 s timeout per try, so a song took 20 s to start after a pause.
      */
     val client: OkHttpClient = OkHttpClient.Builder().connectionPool(okhttp3.ConnectionPool(5, 10, java.util.concurrent.TimeUnit.SECONDS)).build()
+    val youtubeWeb by lazy { com.utako.app.data.youtube.YouTubeWebAccount(client, com.utako.app.data.youtube.YouTubeSessionStore(context)) }
     /** Covers only: keeps up to 50 MB on disk, so a cover seen once loads instantly next time, even offline. */
     val imageClient: OkHttpClient = client.newBuilder().cache(okhttp3.Cache(java.io.File(context.cacheDir, "covers"), 50L * 1024 * 1024)).build()
     /** Songs played but not saved: up to the size chosen in Settings (1 GB at first), least recently played go first. Replays start at once and use no data. */

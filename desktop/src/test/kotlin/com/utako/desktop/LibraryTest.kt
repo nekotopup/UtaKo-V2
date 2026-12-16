@@ -27,6 +27,23 @@ class LibraryTest {
     }
     private fun open(dir: File) = Library.open(dir, OkHttpClient(), StreamResolver(source))
 
+    @Test fun webImportKeepsExistingPlaylistsAndDownloadedFiles() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("utako-web-import").toFile()
+        val library = open(dir)
+        try {
+            val first = Song("x8VYWazR5mE", "夜に駆ける", "YOASOBI", 275, null)
+            val second = Song("SX_ViT4Ra7k", "Lemon", "Kenshi Yonezu", 255, null)
+            library.db.songs().upsert(SongEntity(first.id, first.title, first.artist, first.durationSec, null, 1L, "saved.flac", "cover.jpg"))
+            val old = library.db.playlists().create("Existing playlist")
+            library.db.playlists().addSong(old, first.id)
+            val imported = library.db.playlists().importPlaylist("Private mix", listOf(first, second))
+            assertEquals(listOf(first.id, second.id), library.db.playlists().rows(imported).map { it.songId })
+            assertEquals(listOf(first.id), library.db.playlists().rows(old).map { it.songId })
+            assertEquals("saved.flac", library.db.songs().get(first.id)!!.filePath)
+            assertEquals("cover.jpg", library.db.songs().get(first.id)!!.thumbPath)
+        } finally { library.db.close(); dir.deleteRecursively() }
+    }
+
     @Test fun aRestoredBackupIsStillThereAfterReopening() = runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("utako-lib").toFile()
         val backup = BackupFile(

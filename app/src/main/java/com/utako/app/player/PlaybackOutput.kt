@@ -16,7 +16,7 @@ import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 
 enum class OutputMode(val label: String) {
-    System("Android AudioTrack"), Mixer("USB mixer"), Oboe("Oboe Exclusive"), Usb("USB direct")
+    System("Off"), Mixer("USB mixer"), Oboe("Oboe Exclusive"), Usb("USB direct")
 }
 
 // Each confirmed selection is a new attempt, even when retrying the same mode.

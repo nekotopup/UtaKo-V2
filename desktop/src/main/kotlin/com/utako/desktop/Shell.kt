@@ -155,10 +155,11 @@ fun QualityPill(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Shows [text] above the pointer after a short hover: the helper for icon-only buttons. */
+/** Icon labels use native tooltip placement, never a clickable overlay. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun Tip(text: String, content: @Composable () -> Unit) = androidx.compose.foundation.TooltipArea(
+fun Tip(text: String, below: Boolean = false, content: @Composable () -> Unit) = androidx.compose.foundation.TooltipArea(
     tooltip = { Text(text, fontSize = 12.sp, color = Palette.ink, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Palette.surface).border(1.dp, Palette.ink.copy(alpha = 0.15f), RoundedCornerShape(6.dp)).padding(horizontal = 9.dp, vertical = 5.dp)) },
-    delayMillis = 450, tooltipPlacement = androidx.compose.foundation.TooltipPlacement.CursorPoint(offset = androidx.compose.ui.unit.DpOffset(0.dp, (-44).dp)), content = content,
+    delayMillis = 450, tooltipPlacement = if (below) androidx.compose.foundation.TooltipPlacement.ComponentRect(offset = androidx.compose.ui.unit.DpOffset(0.dp, 4.dp))
+        else androidx.compose.foundation.TooltipPlacement.CursorPoint(offset = androidx.compose.ui.unit.DpOffset(0.dp, (-44).dp)), content = content,
 )

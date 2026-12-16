@@ -26,6 +26,8 @@
     <application
         android:networkSecurityConfig="@xml/network_security_config"
         android:name=".MusicApp"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Utako"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -117,6 +119,7 @@
             </intent-filter>
         </activity>
         <!-- Shared Google account and read-only YouTube sign-in through Supabase. -->
+        <activity android:name=".data.youtube.YouTubeLoginActivity" android:exported="false"/>
         <activity android:name=".data.supabase.AccountRedirectActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

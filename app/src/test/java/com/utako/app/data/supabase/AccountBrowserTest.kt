@@ -55,7 +55,8 @@ class AccountBrowserTest {
         assertEquals("https", url.scheme)
         assertEquals("google", url.getQueryParameter("provider"))
         assertEquals(email, url.getQueryParameter("login_hint"))
-        assertEquals("consent", url.getQueryParameter("prompt"))
+        assertNull(url.getQueryParameter("prompt"))
+        assertEquals("openid email profile", url.getQueryParameter("scopes"))
         assertEquals("s256", url.getQueryParameter("code_challenge_method"))
         assertTrue(url.getQueryParameter("redirect_to")!!.startsWith(AccountRedirectActivity.REDIRECT + "?state="))
     }

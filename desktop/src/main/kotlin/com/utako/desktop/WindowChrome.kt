@@ -24,19 +24,19 @@ internal fun WindowScope.WindowChrome(state: WindowState, onClose: () -> Unit) {
                 Text("Utako", color = Palette.ink, fontSize = 14.sp)
             }
         }
-        Tip("Minimize") {
+        Tip("Minimize", below = true) {
             IconButton(onClick = { state.isMinimized = true }) {
                 WindowMark("Minimize")
             }
         }
         val expanded = state.placement != WindowPlacement.Floating
         val label = if (expanded) "Restore" else "Maximize"
-        Tip(label) {
+        Tip(label, below = true) {
             IconButton(onClick = { toggleMaximized(state) }) {
                 WindowMark(label)
             }
         }
-        Tip("Close") {
+        Tip("Close", below = true) {
             IconButton(onClick = onClose) { WindowMark("Close") }
         }
     }

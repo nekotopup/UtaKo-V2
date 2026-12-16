@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><title>Utako web check</title><h1 id="result">Memeriksa…</h1><iframe src="/library" title="Halaman yang diuji" style="width:100%;height:700px"></iframe><script>
+document.querySelector('iframe').addEventListener('load', async function () {
+  try {
+    const doc = this.contentDocument, win = this.contentWindow;
+    const check = (condition, message) => { if (!condition) throw new Error(message); };
+    check(doc.querySelector('.library-rail') && doc.querySelector('.main-panel'), 'Sidebar dan panel utama harus ada');
+    check(doc.querySelector('#googleSignIn') && doc.querySelector('#signOut'), 'Kontrol akun harus tetap ada');
+    check(doc.querySelector('#utako-player') && !doc.querySelector('#utako-player').hidden, 'Player kosong harus terlihat');
+    const saved = win.localStorage.getItem('utako.recents');
+    const song = {id: 'x8VYWazR5mE', title: 'Judul pengujian', artist: 'Artis pengujian'};
+    doc.dispatchEvent(new win.CustomEvent('utako:play', {detail: song}));
+    check(doc.querySelector('#local-recents').textContent.includes(song.title), 'Riwayat lokal harus dirender');
+    const search = doc.querySelector('#search'); search.value = 'tidak ditemukan'; search.dispatchEvent(new win.Event('input'));
+    check([...doc.querySelectorAll('.music-card.song')].every(card => card.hidden), 'Search harus menyaring kartu');
+    search.value = ''; search.dispatchEvent(new win.Event('input'));
+    check([...doc.querySelectorAll('.music-card.song')].every(card => !card.hidden), 'Search kosong harus memulihkan kartu');
+    this.style.width = '375px';
+    await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+    check(doc.documentElement.scrollWidth <= win.innerWidth + 1, 'Layout mobile tidak boleh melebar ke samping');
+    this.style.width = '100%';
+    saved === null ? win.localStorage.removeItem('utako.recents') : win.localStorage.setItem('utako.recents', saved);
+    document.querySelector('#result').textContent = 'PASS — layout, akun, player, riwayat, dan search';
+  } catch (error) { document.querySelector('#result').textContent = 'FAIL — ' + error.message; }
+});
+</script></html>

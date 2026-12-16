@@ -26,6 +26,26 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [32], application = Application::class)
 class LauncherIconTest {
     @Test
+    @Config(sdk = [32], qualifiers = "mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun defaultAndGlassMarksHaveComparableSizeWithoutClipping() {
+        val context = RuntimeEnvironment.getApplication()
+        val widths = listOf(LauncherIcon.DEFAULT, LauncherIcon.GLASS).map { style ->
+            val bitmap = Bitmap.createBitmap(108, 108, Bitmap.Config.ARGB_8888)
+            val icon = context.getDrawable(style.preview)!!
+            icon.setBounds(0, 0, 108, 108); icon.draw(Canvas(bitmap))
+            val xs = (0 until 108).filter { x -> (0 until 108).any { y ->
+                val color = bitmap.getPixel(x, y)
+                Color.alpha(color) > 180 && Color.red(color) > 180 && Color.green(color) > 180 && Color.blue(color) > 180
+            } }
+            assertTrue(style.label, xs.isNotEmpty())
+            val width = xs.last() - xs.first() + 1
+            assertTrue("${style.label} mark too small or too large: $width", width in 22..55)
+            bitmap.recycle(); width
+        }
+        assertTrue("Default/Glass size mismatch: $widths", widths[0].toFloat() / widths[1] in .65f..1.5f)
+    }
+    @Test
     @Config(sdk = [24])
     fun everyLauncherKeepsItsLegacyFallbackAndPreview() {
         val context = RuntimeEnvironment.getApplication()

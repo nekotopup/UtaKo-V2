@@ -20,7 +20,21 @@ class DesktopAudioTest {
             assertFalse(args.any { it in extra })
             assertTrue("--audio-device=openal/${if (engine == WindowsEngine.WinMM) dac.take(31) else dac}" in args)
         }
-        assertEquals(listOf("dsound", "winmm", null), WindowsEngine.entries.map { it.driver })
+        assertEquals(listOf("dsound", "winmm", null, null), WindowsEngine.entries.map { it.driver })
+    }
+
+    @Test fun offUsesSystemOutputWithoutMutingOrCustomDevice() {
+        val prefs = MemoryPrefs()
+        val output = DesktopAudio(WindowsEngine.Off)
+        DesktopAudioPrefs(prefs).set(output)
+        assertEquals(output, DesktopAudioPrefs(prefs).value.value)
+        val args = output.args(listOf("--ao=openal", "--audio-device=old", "--audio-exclusive=yes", "--volume=70"), true)
+        assertEquals(listOf("--volume=70", "--audio-fallback-to-null=no", "--audio-device=auto"), args)
+        assertNull(output.engine.driver)
+        assertTrue(output.engine.devices().isEmpty())
+        val sound = MpvSound(ao = "wasapi", sent = AudioFormat(48000, "float", 2), output = output)
+        assertTrue(sound.windowsStatus.startsWith("System default · wasapi"))
+        assertFalse(sound.direct)
     }
 
     @Test fun directOutputNeedsADriverConfirmationAndDisablesOverlap() {

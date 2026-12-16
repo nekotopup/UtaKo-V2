@@ -56,6 +56,7 @@ import kotlinx.coroutines.CancellationException
 internal fun ProfileCard(onOpen: (String) -> Unit) {
     val c = (LocalContext.current.applicationContext as MusicApp).container
     val email by c.account.email.collectAsStateWithLifecycle()
+    val youtubeProfile by c.youtubeWeb.profile.collectAsStateWithLifecycle()
     var message by remember(email) { mutableStateOf<String?>(null) }
     val scheme = MaterialTheme.colorScheme
     val frame = if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
@@ -64,11 +65,13 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
             .background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, frame).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        YouTubeBrowser()
+        youtubeProfile?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
+        TextButton({ onOpen(Routes.ACCOUNT) }) { Text("YouTube account and private playlists") }
         if (email == null) {
-            YouTubeBrowser()
             if (c.supabase.configured) TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Sync Utako account") }
         } else {
-            YouTubeProfile(c.youtube, email.orEmpty())
+            Text(email.orEmpty(), style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Manage account") }
                 TextButton({
@@ -86,9 +89,9 @@ internal fun YouTubeBrowser() {
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
     Text("YouTube", style = MaterialTheme.typography.titleLarge)
-    Text("Sign in to YouTube in Chromium. Your login stays in the browser. To import a playlist, paste its link in Utako under “Import a playlist”.",
+    Text("Sign in directly on YouTube. No Google Cloud configuration is needed. Your browser may keep you signed in; choose another account on YouTube to enter a different email. Import public or unlisted playlists by pasting their links under “Import a playlist”. Private playlists and Utako account sync are not connected by this login.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Button(onClick = { error = AccountBrowser.openYouTube(context) }, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+    Button(onClick = { error = AccountBrowser.openYouTube(context) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to YouTube") }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
@@ -112,7 +115,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
     if (expanded) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (currentEmail == null) Text("Sync Utako account", style = MaterialTheme.typography.titleLarge)
-            Text("Verify your email with Google to sync your library and allow read-only access to your YouTube profile and playlists.",
+            Text("Verify your email with Google to sync your Utako library. Your YouTube web account is connected separately.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             OutlinedTextField(
                 value = email, onValueChange = { email = it; invalid = false; error = null },
@@ -126,7 +129,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
                 Text("Authorize sync")
             }
         }
-    } else TextButton({ expanded = true }) { Text("Reconnect YouTube") }
+    } else TextButton({ expanded = true }) { Text("Reconnect Utako sync") }
     (error ?: authMessage)?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 

@@ -9,10 +9,10 @@ import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.SourceDataLine
 
 enum class WindowsEngine(val label: String, val driver: String?) {
-    DirectSound("DirectSound", "dsound"), WinMM("WinMM", "winmm"), KernelStreaming("WDM-KS", null);
+    DirectSound("DirectSound", "dsound"), WinMM("WinMM", "winmm"), KernelStreaming("WDM-KS", null), Off("Off", null);
 
     fun devices(): List<String> = runCatching {
-        if (this == KernelStreaming) {
+        if (this == Off) emptyList() else if (this == KernelStreaming) {
             val p = ProcessBuilder(Platform.tool("utako-ks")).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             try {
                 check(p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0)
@@ -33,6 +33,7 @@ data class DesktopAudio(val engine: WindowsEngine = WindowsEngine.DirectSound, v
         if (!windows || "--ao=null" in extra) return extra
         val options = extra.filterNot { it.startsWith("--ao=") || it.startsWith("--audio-device=") || it.startsWith("--audio-exclusive") } +
             "--audio-fallback-to-null=no"
+        if (engine == WindowsEngine.Off) return options + "--audio-device=auto"
         if (engine == WindowsEngine.KernelStreaming) {
             require(!pipe.isNullOrBlank() && device.isNotBlank())
             // mpv rounds the gain for integer PCM to 1/256 steps, silencing the 5% starting volume.

@@ -26,7 +26,7 @@ class GoogleAccountUiTest {
     @Test fun continueNeedsNoAccountConfigurationOrEmail() {
         compose.setContent { MusicTheme { Column { YouTubeBrowser() } } }
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
-        compose.onNodeWithText("Continue").assertIsEnabled().performClick()
+        compose.onNodeWithText("Sign in to YouTube").assertIsEnabled().performClick()
         compose.onNodeWithText("Install or enable Chromium", substring = true).assertExists()
     }
 

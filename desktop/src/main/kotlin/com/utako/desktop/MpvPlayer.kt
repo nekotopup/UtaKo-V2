@@ -622,7 +622,12 @@ class MpvPlayer(
         trim = if (voice != null) voice.trim else if (live) null else trimOf(queue[i].id)
         if (directOutput && kernel?.alive != true) { outputFailed(); return }
         ranOn = voice == null && !byListener && effectiveFadeSeconds() > 0 && !queue[i].isRadio
-        if (voice != null) { mpv = voice.mpv; observeAll(mpv); posNow = voice.posMs; posAt = voice.posAt; playingUrl = voice.url }
+        if (voice != null) {
+            if (Platform.isWindows) mpv.set("media-controls", false)
+            mpv = voice.mpv
+            if (Platform.isWindows) mpv.set("media-controls", true)
+            observeAll(mpv); posNow = voice.posMs; posAt = voice.posAt; playingUrl = voice.url
+        }
         // through a join the overlap sets the new song's volume, from silent
         songGain = if (ranOn || voice != null) 0f else 1f; applyVolume()
         if (filtersWaiting) applyFilters()
@@ -647,6 +652,7 @@ class MpvPlayer(
                         val url = song.streamUrl ?: throw java.io.IOException("no stream")
                         playingUrl = url; bitrate = null
                         mpv.set("pause", !wants)
+                        mpv.set("force-media-title", "")
                         mpv.command("loadfile", url, "replace")
                     }
                     return@launch
@@ -669,6 +675,7 @@ class MpvPlayer(
                         ?: kept?.let { File(it.first).length() * 8.0 / song.durationSec }?.takeIf { song.durationSec > 0 }
                     originOf(song.id, local != null, kept?.second ?: stream?.origin)?.let { origins[song.id] = it }; publishSound()
                     mpv.set("pause", !wants)
+                    mpv.set("force-media-title", song.title)
                     val at = pendingStart; seekOnStart = null
                     val opts = listOfNotNull(
                         (at + startMs).takeIf { it > 0 }?.let { "start=${it / 1000.0}" },
@@ -730,6 +737,7 @@ class MpvPlayer(
         if (closed) return
         if (src !== mpv) { onOtherMpv(src, name, e); return }
         when (name) {
+            "file-loaded" -> queue.getOrNull(index)?.takeUnless { it.isRadio }?.let { mpv.songMetadata(it) }
             "property-change" -> when (e.optString("name")) {
                 "time-pos" -> if (!e.isNull("data")) {
                     val ms = (e.getDouble("data") * 1000).toLong() - startMs; val now = System.currentTimeMillis()
@@ -947,6 +955,8 @@ class MpvPlayer(
                 if (stage !== s) { m.close(); return@launch }
                 val v = Voice(m, s.trim, s.url, s.bitrate, s.sourceBits)
                 s.voice = v
+                if (Platform.isWindows) m.set("media-controls", false)
+                m.set("force-media-title", s.song.title)
                 m.set("volume", 0); m.set("pause", true); m.set("speed", speed.toDouble()); m.set("pitch", pitchRatio); m.set("af", chain())
                 val at = (s.plan.cueMs - s.plan.leadMs).coerceAtLeast(0) + v.startMs
                 val opts = listOfNotNull("start=${at / 1000.0}", s.trim?.endMs?.let { "end=${it / 1000.0}" })
@@ -987,6 +997,7 @@ class MpvPlayer(
         val s = stage
         (s as? Waiting)?.voice?.takeIf { it.mpv === src }?.let { v ->
             when (name) {
+                "file-loaded" -> src.songMetadata(s.song)
                 "property-change" -> if (e.optString("name") == "time-pos" && !e.isNull("data")) {
                     v.posMs = (e.getDouble("data") * 1000).toLong() - v.startMs; v.posAt = System.nanoTime()
                 }

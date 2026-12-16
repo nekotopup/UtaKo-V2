@@ -75,6 +75,7 @@ class Services(
     val getVolume: () -> Float = { 1f },
 ) {
     internal val volume = PlaybackVolume((getVolume() * 100).toInt(), setVolume)
+    val youtubeWeb by lazy { com.utako.app.data.youtube.YouTubeWebAccount(library.client, YouTubeSessionStore(File(library.dir, "private/youtube-web.session"))) }
     val setVolume: (Int) -> Unit = volume::set
 
     private val listeningRoom = lazy {

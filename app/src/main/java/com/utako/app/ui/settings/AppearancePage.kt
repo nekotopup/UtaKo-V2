@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -182,10 +181,12 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                 AppearanceCard("Home screen") {
                     AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
                         val style = LauncherIcon.entries[i]
-                        // Draw fixed-size layers at 108dp before shrinking. Glass has extra padding around its mark.
-                        val icon = remember(context, style) { context.getDrawable(style.preview)!!.toBitmap().asImageBitmap() }
-                        Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                            .scale(if (style == LauncherIcon.GLASS) .85f / .6f else 1f))
+                        // Layer-list dimensions are in dp; render all styles on the same density-correct canvas.
+                        val icon = remember(context, style) {
+                            val size = (108 * context.resources.displayMetrics.density).toInt()
+                            context.getDrawable(style.preview)!!.toBitmap(size, size).asImageBitmap()
+                        }
+                        Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
                     }) { i ->
                         launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
                         launcher = currentLauncherIcon(context)

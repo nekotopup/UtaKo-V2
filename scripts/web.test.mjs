@@ -57,7 +57,7 @@ async function accountPage({ href = 'https://music.example/library', pending, bl
   let assigned;
   location.assign = (url) => { assigned = url; };
   const context = createContext({
-    URL, URLSearchParams, TextEncoder, Uint8Array, crypto: webcrypto, btoa,
+    URL, URLSearchParams, TextEncoder, Uint8Array, CustomEvent, crypto: webcrypto, btoa,
     window: { UTAKO_SUPABASE: { url: 'https://auth.example', key: 'public-key' }, addEventListener() {} },
     document: {
       querySelector(selector) {
@@ -65,6 +65,7 @@ async function accountPage({ href = 'https://music.example/library', pending, bl
         return nodes.get(selector);
       },
       addEventListener() {},
+      dispatchEvent() {},
     },
     location,
     history: { replaceState(_state, _title, path) { location.href = new URL(path, location).href; } },
