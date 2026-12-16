@@ -72,29 +72,41 @@ function send(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
+async function browse(hl, version) {
+  const response = await fetch(BROWSE, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': UA,
+      'Accept-Language': hl === 'ja' ? 'ja-JP,ja;q=0.9' : hl === 'en' ? 'en-US,en;q=0.9' : 'id-ID,id;q=0.9',
+      'X-YouTube-Client-Name': CLIENT_NAME_HEADER,
+      'X-YouTube-Client-Version': version,
+      'Origin': 'https://music.youtube.com',
+    },
+    body: JSON.stringify({
+      context: { client: { clientName: CLIENT_NAME, clientVersion: version, hl, gl: 'ID' } },
+      browseId: 'FEmusic_home',
+    }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(`YouTube Music HTTP ${response.status}`);
+  return parseSongs(await response.json());
+}
+
 async function handler(req, res) {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     const requested = url.searchParams.get('hl');
     const hl = ['id', 'en', 'ja'].includes(requested) ? requested : 'id';
     const version = await clientVersion();
-    const response = await fetch(BROWSE, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': UA,
-        'Accept-Language': hl === 'ja' ? 'ja-JP,ja;q=0.9' : hl === 'en' ? 'en-US,en;q=0.9' : 'id-ID,id;q=0.9',
-        'X-YouTube-Client-Name': CLIENT_NAME_HEADER,
-        'X-YouTube-Client-Version': version,
-        'Origin': 'https://music.youtube.com',
-      },
-      body: JSON.stringify({
-        context: { client: { clientName: CLIENT_NAME, clientVersion: version, hl, gl: 'ID' } },
-        browseId: 'FEmusic_home',
-      }),
-    });
-    if (!response.ok) throw new Error(`YouTube Music HTTP ${response.status}`);
-    const songs = parseSongs(await response.json());
+    // YouTube Music sometimes returns an empty home for one locale on a cold edge; retry, then fall back to English.
+    let songs = [];
+    for (const locale of [hl, hl, 'en']) {
+      try {
+        songs = await browse(locale, version);
+        if (songs.length) break;
+      } catch { /* try the next attempt */ }
+    }
     if (!songs.length) throw new Error('No recommendations');
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
     send(res, 200, { songs });
