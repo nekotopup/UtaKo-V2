@@ -17,7 +17,7 @@ internal object AccountBrowser {
     fun validEmail(email: String): Boolean = email.length <= 254 && Patterns.EMAIL_ADDRESS.matcher(email).matches()
 
     fun openYouTube(context: Context): String? = openTab(context) {
-        Uri.parse("https://www.youtube.com/signin?next=%2Ffeed%2Fplaylists")
+        Uri.parse("https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Fnext%3D%252Ffeed%252Fplaylists")
     }
 
     fun open(context: Context, supabase: Supabase, email: String): String? = openTab(context) {

@@ -39,7 +39,10 @@ class AccountBrowserTest {
         val youtube = shadowOf(activity).nextStartedActivity
         assertEquals("org.chromium.chrome", youtube.`package`)
         assertTrue(youtube.hasExtra("android.support.customtabs.extra.SESSION"))
-        assertEquals("https://www.youtube.com/signin?next=%2Ffeed%2Fplaylists", youtube.dataString)
+        assertEquals("accounts.google.com", youtube.data!!.host)
+        assertEquals("/AccountChooser", youtube.data!!.path)
+        assertEquals("youtube", youtube.data!!.getQueryParameter("service"))
+        assertEquals("https://www.youtube.com/signin?next=%2Ffeed%2Fplaylists", youtube.data!!.getQueryParameter("continue"))
         assertNull(store.read())
         for (invalid in listOf("", "listener", "@gmail.com", "one@example.com&prompt=none", "a".repeat(255) + "@example.com")) {
             assertNotNull(AccountBrowser.open(activity, api, invalid))

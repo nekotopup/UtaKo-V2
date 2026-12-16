@@ -41,8 +41,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.utako.app.MusicApp
-import com.utako.app.Routes
 import com.utako.app.data.supabase.AccountBrowser
 import com.utako.app.data.supabase.AuthError
 import com.utako.app.data.supabase.Supabase
@@ -53,11 +51,7 @@ import com.utako.app.ui.components.Cover
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun ProfileCard(onOpen: (String) -> Unit) {
-    val c = (LocalContext.current.applicationContext as MusicApp).container
-    val email by c.account.email.collectAsStateWithLifecycle()
-    val youtubeProfile by c.youtubeWeb.profile.collectAsStateWithLifecycle()
-    var message by remember(email) { mutableStateOf<String?>(null) }
+internal fun ProfileCard() {
     val scheme = MaterialTheme.colorScheme
     val frame = if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
@@ -66,21 +60,6 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         YouTubeBrowser()
-        youtubeProfile?.let { Text(it.name, style = MaterialTheme.typography.titleMedium) }
-        TextButton({ onOpen(Routes.ACCOUNT) }) { Text("YouTube account and private playlists") }
-        if (email == null) {
-            if (c.supabase.configured) TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Sync Utako account") }
-        } else {
-            Text(email.orEmpty(), style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton({ onOpen(Routes.ACCOUNT) }) { Text("Manage account") }
-                TextButton({
-                    runCatching { c.supabase.signOut(); c.account.refreshAccount(); message = null }
-                        .onFailure { message = "Couldn't save sign-out. Please try again." }
-                }) { Text("Sign out") }
-            }
-        }
-        message?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -89,7 +68,7 @@ internal fun YouTubeBrowser() {
     val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
     Text("YouTube", style = MaterialTheme.typography.titleLarge)
-    Text("Sign in directly on YouTube. No Google Cloud configuration is needed. Your browser may keep you signed in; choose another account on YouTube to enter a different email. Import public or unlisted playlists by pasting their links under “Import a playlist”. Private playlists and Utako account sync are not connected by this login.",
+    Text("Choose a Google account, or select “Use another account” to enter your email and password on Google's page. This signs in your browser only, not Utako. Import public or unlisted playlists under “Import a playlist”.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = { error = AccountBrowser.openYouTube(context) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to YouTube") }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

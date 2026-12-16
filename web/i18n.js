@@ -1,0 +1,139 @@
+// ponytail: client-side UI translations; pre-render locale pages when translated SEO/no-JS content is needed.
+(() => {
+  const locales = ['id', 'en', 'ja'];
+  const parts = location.pathname.split('/').filter(Boolean);
+  const lang = locales.includes(parts[0]) ? parts.shift() : 'id';
+  const home = `/${lang}/`;
+  const translations = {
+    'Bahasa': ['Language', '言語'],
+    'Cover lagu': ['Song cover', '曲のジャケット'],
+    'Utako beranda': ['Utako home', 'Utako ホーム'],
+    'WEB PLAYER': ['WEB PLAYER', 'ウェブプレーヤー'],
+    'Utako · Musik untuk harimu': ['Utako · Music for your day', 'Utako · 今日の音楽'],
+    'Utako · Lagu kiriman': ['Utako · A song for you', 'Utako · あなたへ届いた曲'],
+    'Download Utako': ['Download Utako', 'Utakoをダウンロード'],
+    'Akun': ['Account', 'アカウント'],
+    'Akun Utako': ['Utako account', 'Utakoアカウント'],
+    'Library musik': ['Music library', '音楽ライブラリ'],
+    'Rak musik': ['Your music shelf', '音楽の棚'],
+    'Hubungkan ↗': ['Connect ↗', '接続する ↗'],
+    'Bagian library': ['Library sections', 'ライブラリの項目'],
+    'Playlist': ['Playlists', 'プレイリスト'],
+    'Terakhir diputar': ['Recently played', '最近再生した曲'],
+    'KOLEKSI & FAVORIT': ['COLLECTIONS & FAVORITES', 'コレクションとお気に入り'],
+    'Jejak musikmu': ['Your listening trail', 'あなたの音楽の足跡'],
+    'Riwayat lokal browser': ['History in this browser', 'このブラウザーの履歴'],
+    'Playlist dari aplikasi muncul setelah akun Utako tersambung.': ['Connect your Utako account to see playlists from the app.', 'Utakoアカウントを接続すると、アプリのプレイリストが表示されます。'],
+    'LIBRARY, DI MANA SAJA': ['YOUR LIBRARY, ANYWHERE', 'どこでも、あなたのライブラリ'],
+    'Musikmu punya tempat.': ['A home for your music.', 'あなたの音楽に、居場所を。'],
+    'Masuk untuk melihat playlist dan riwayat yang disinkronkan dari Utako. Login ini terpisah dari akun YouTube.': ['Sign in to see playlists and listening synced from Utako. This login is separate from your YouTube account.', 'ログインすると、Utakoから同期したプレイリストと再生履歴を確認できます。YouTubeアカウントとは別のログインです。'],
+    'Lanjutkan dengan Google': ['Continue with Google', 'Googleで続ける'],
+    'Aktifkan JavaScript untuk menghubungkan akun.': ['Enable JavaScript to connect your account.', 'アカウントを接続するにはJavaScriptを有効にしてください。'],
+    'Musik dari YouTube. Tidak berafiliasi dengan Spotify atau Google.': ['Music from YouTube. Not affiliated with Spotify or Google.', '音楽はYouTubeから提供されます。SpotifyやGoogleとの提携はありません。'],
+    'Jelajahi musik': ['Explore music', '音楽を探す'],
+    'Jelajahi musik ↗': ['Explore music ↗', '音楽を探す ↗'],
+    'Semua': ['All', 'すべて'],
+    'Musik': ['Music', '音楽'],
+    'UTAKO · RUANG UNTUK SELERAMU': ['UTAKO · ROOM FOR YOUR TASTE', 'UTAKO · あなたの好みのための場所'],
+    'Hari ini,': ['Today,', '今日の、'],
+    'nadamu.': ['your sound.', 'あなたの音。'],
+    'Singgah di lagu yang kamu suka.': ['Stay with a song you love.', '好きな曲に、ひと休み。'],
+    'Atau beri ruang untuk suara baru.': ['Or make room for something new.', '新しい音にも、場所をあけよう。'],
+    'LANJUTKAN': ['KEEP LISTENING', '続きを聴く'],
+    'JELAJAHI': ['EXPLORE', '探す'],
+    'Dari rak Utako': ['From the Utako shelf', 'Utakoの棚から'],
+    'PILIHAN EDITORIAL · BUKAN REKOMENDASI PERSONAL': ['EDITORIAL PICKS · NOT PERSONAL RECOMMENDATIONS', '編集部の選曲 · 個人向けのおすすめではありません'],
+    'Mulai dari sini': ['Start here', 'ここから聴こう'],
+    'Jelajahi YouTube Music ↗': ['Explore YouTube Music ↗', 'YouTube Musicで探す ↗'],
+    'Temukan favorit baru': ['Find a new favorite', '新しいお気に入りを見つけよう'],
+    'Jelajahi langsung di YouTube Music ↗': ['Explore on YouTube Music ↗', 'YouTube Musicで音楽を探す ↗'],
+    'LANJUTKAN SUASANANYA': ['KEEP THE MOMENT GOING', 'この気分のまま、続きを'],
+    'Di browser ini': ['In this browser', 'このブラウザーで'],
+    'Putar lagu. Favorit yang baru kamu dengar akan muncul di sini.': ['Play a song. Your recent listening will appear here.', '曲を再生すると、最近聴いた音楽がここに表示されます。'],
+    'DARI APLIKASI UTAKO': ['FROM THE UTAKO APP', 'UTAKOアプリから'],
+    'Playlist kamu': ['Your playlists', 'あなたのプレイリスト'],
+    'Muat ulang': ['Refresh', '再読み込み'],
+    'Keluar': ['Sign out', 'ログアウト'],
+    'Buka Utako': ['Open Utako', 'Utakoで開く'],
+    'Riwayat tersinkron': ['Synced listening', '同期した再生履歴'],
+    'Belum ada.': ['Nothing here yet.', 'まだありません。'],
+    'Musik untuk telingamu, ruang untuk seleramu.': ['Music for your ears. Room for your taste.', '耳には音楽を。好みには自由を。'],
+    'Mau dengar apa hari ini?': ['What would you like to hear?', '今日は何を聴きたい？'],
+    'Cari lagu atau playlist di halaman ini': ['Search songs or playlists on this page', 'このページの曲やプレイリストを検索'],
+    'Cari di YouTube': ['Search YouTube', 'YouTubeで検索'],
+    'Tentang lagu kiriman': ['About this shared song', '共有された曲について'],
+    'DARI SATU TELINGA KE TELINGA LAINNYA': ['FROM ONE LISTENER TO ANOTHER', 'ひとりのリスナーから、もうひとりへ'],
+    'Sebuah lagu.': ['One song.', 'ひとつの曲。'],
+    'Sebuah cerita.': ['One story.', 'ひとつの物語。'],
+    'Seseorang membagikan suara yang mereka suka. Sekarang, giliranmu mendengarkan.': ['Someone shared a sound they love. Now it is your turn to listen.', '誰かが好きな音楽を共有しました。今度は、あなたが聴く番です。'],
+    'Singgah di rak musik': ['Visit your music shelf', '音楽の棚へ'],
+    'Playlist dan pilihan Utako': ['Playlists and Utako picks', 'プレイリストとUtakoの選曲'],
+    'Dengar dengan caramu.': ['Listen your way.', '自分のスタイルで聴こう。'],
+    'Putar langsung di browser, atau buka aplikasi Utako untuk melanjutkan bersama koleksimu.': ['Play in your browser, or open Utako to continue with your collection.', 'ブラウザーで再生するか、Utakoアプリでコレクションと一緒に聴き続けよう。'],
+    'UTAKO · LAGU KIRIMAN': ['UTAKO · A SONG FOR YOU', 'UTAKO · あなたへ届いた曲'],
+    'DIBAGIKAN UNTUKMU': ['SHARED WITH YOU', 'あなたに共有された曲'],
+    'Lagu Utako': ['Utako song', 'Utakoの曲'],
+    'Putar di sini, atau buka di aplikasi Utako.': ['Play here, or open the Utako app.', 'ここで再生するか、Utakoアプリで開いてください。'],
+    '▶ Putar di sini': ['▶ Play here', '▶ ここで再生'],
+    'MASIH ADA BANYAK SUARA': ['THERE IS MORE TO HEAR', 'まだ、たくさんの音楽がある'],
+    'Temukan lagu berikutnya.': ['Find your next song.', '次に聴く曲を見つけよう。'],
+    'Jelajahi pilihan musik, atau kembali ke playlist yang kamu suka.': ['Explore our music picks, or return to a playlist you love.', '選曲をチェックしたり、好きなプレイリストに戻ったりしよう。'],
+    'Buka rak musik ↗': ['Open your music shelf ↗', '音楽の棚を開く ↗'],
+    'Link lagu tidak valid': ['Invalid song link', '曲のリンクが無効です'],
+    'Pakai link lagu Utako yang benar.': ['Use a valid Utako song link.', '有効なUtakoの曲リンクを使用してください。'],
+    'Utako belum terpasang. Putar lagu di browser.': ['Utako is not installed. Play the song in your browser.', 'Utakoがインストールされていません。ブラウザーで曲を再生してください。'],
+    'Informasi lagu belum tersedia. Musik tetap bisa diputar.': ['Song details are unavailable. You can still play the music.', '曲の情報はまだありませんが、音楽は再生できます。'],
+    'Putar lagu di sini atau buka aplikasi Utako.': ['Play the song here or open Utako.', 'ここで曲を再生するか、Utakoアプリを開いてください。'],
+    'Pilih lagu untuk diputar': ['Choose a song to play', '再生する曲を選んでください'],
+    'Musik dari YouTube · Utako Web': ['Music from YouTube · Utako Web', 'YouTubeの音楽 · Utako Web'],
+    'Lagu sebelumnya': ['Previous song', '前の曲'],
+    'Putar atau jeda': ['Play or pause', '再生または一時停止'],
+    'Lagu berikutnya': ['Next song', '次の曲'],
+    'Volume': ['Volume', '音量'],
+    'Volume musik': ['Music volume', '音楽の音量'],
+    'YouTube player tidak bisa dimuat': ['The YouTube player could not load', 'YouTubeプレーヤーを読み込めませんでした'],
+    'YouTube player tidak merespons': ['The YouTube player is not responding', 'YouTubeプレーヤーが応答しません'],
+    'Lagu ini tidak bisa diputar di browser. Coba buka aplikasi Utako.': ['This song cannot play in your browser. Try the Utako app.', 'この曲はブラウザーで再生できません。Utakoアプリをお試しください。'],
+    'Lagu tanpa judul': ['Untitled song', 'タイトルのない曲'],
+    'Memuat…': ['Loading…', '読み込み中…'],
+    'Putar semua': ['Play all', 'すべて再生'],
+    'Lihat lagu': ['Show songs', '曲を表示'],
+    'Belum ada playlist. Buat di aplikasi, lalu sinkronkan.': ['No playlists yet. Create one in the app, then sync it.', 'まだプレイリストがありません。アプリで作成して同期してください。'],
+    'Sesi berakhir. Masuk lagi.': ['Your session expired. Sign in again.', 'セッションが切れました。もう一度ログインしてください。'],
+    'Sesi masuk tidak valid atau kedaluwarsa. Coba lagi.': ['This sign-in session is invalid or expired. Try again.', 'ログインセッションが無効か期限切れです。もう一度お試しください。'],
+    'Google tidak mengembalikan kode masuk. Coba lagi.': ['Google did not return a sign-in code. Try again.', 'Googleからログインコードが返されませんでした。もう一度お試しください。'],
+    'Respons masuk tidak valid.': ['Invalid sign-in response.', 'ログインの応答が無効です。'],
+  };
+  const t = source => lang === 'id' ? String(source) : translations[source]?.[lang === 'en' ? 0 : 1] ?? String(source);
+  const songCount = count => `${new Intl.NumberFormat(lang).format(count)}${lang === 'ja' ? '曲' : lang === 'en' ? count === 1 ? ' song' : ' songs' : ' lagu'}`;
+  const href = path => path === '/' || /^\/library\/?(?:[?#].*)?$/.test(path) ? home + (path.match(/[?#].*$/)?.[0] || '')
+    : /^\/[A-Za-z0-9_-]{11}\/?$/.test(path) ? `${home}${path.split('/')[1]}/` : path;
+  function apply(root = document.body) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest('script, style, [data-no-i18n], .music-card.song strong')) continue;
+      const source = node.nodeValue.trim();
+      if (source && translations[source]) node.nodeValue = node.nodeValue.replace(source, t(source));
+    }
+    root.querySelectorAll('[aria-label], [title], [placeholder], [alt]').forEach(element => {
+      for (const attribute of ['aria-label', 'title', 'placeholder', 'alt']) if (element.hasAttribute(attribute)) element.setAttribute(attribute, t(element.getAttribute(attribute)));
+    });
+    root.querySelectorAll('a[href^="/"]').forEach(anchor => anchor.setAttribute('href', href(anchor.getAttribute('href'))));
+  }
+  window.UtakoI18n = { lang, home, route: parts, t, songCount, href, apply };
+  document.documentElement.lang = lang;
+  document.addEventListener('DOMContentLoaded', () => {
+    apply(); document.title = t(document.title);
+    const select = document.querySelector('#language');
+    if (!select) return;
+    select.value = lang;
+    select.addEventListener('change', () => {
+      if (!locales.includes(select.value)) return;
+      const url = new URL(location.href);
+      const route = parts[0] === 'library' ? [] : parts;
+      url.pathname = `/${select.value}/${route.length ? route.join('/') + '/' : ''}`;
+      location.assign(url.href);
+    });
+  });
+})();

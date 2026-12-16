@@ -4,6 +4,7 @@
  * Nothing is extracted or proxied: YouTube itself serves the audio, as it does on youtube.com.
  */
 (() => {
+  const t = window.UtakoI18n?.t || (text => text);
   const API_SRC = 'https://www.youtube.com/iframe_api';
   let apiPromise = null;
   /** The player once it is ready; while it is being made, the promise of it, so a second tap doesn't make another. */
@@ -24,6 +25,7 @@
       <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">⏭</button>
     </div>
     <label class="ut-volume">Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>`;
+  window.UtakoI18n?.apply(bar);
   if (document.body.classList.contains('music-shell')) {
     bar.hidden = false;
     bar.querySelectorAll('.ut-buttons button').forEach(button => { button.disabled = true; });
@@ -38,17 +40,17 @@
       if (window.YT && window.YT.Player) return resolve(window.YT);
       const script = document.createElement('script');
       script.src = API_SRC;
-      script.onerror = () => reject(new Error('YouTube player tidak bisa dimuat'));
+      script.onerror = () => reject(new Error(t('YouTube player tidak bisa dimuat')));
       window.onYouTubeIframeAPIReady = () => resolve(window.YT);
       document.head.appendChild(script);
-      setTimeout(() => { if (!window.YT?.Player) reject(new Error('YouTube player tidak merespons')); }, 12_000);
+      setTimeout(() => { if (!window.YT?.Player) reject(new Error(t('YouTube player tidak merespons'))); }, 12_000);
     });
     return apiPromise;
   }
 
   function label() {
     const s = queue[index];
-    bar.querySelector('#ut-title').textContent = s?.title || 'Lagu Utako';
+    bar.querySelector('#ut-title').textContent = s?.title || t('Lagu Utako');
     bar.querySelector('#ut-artist').textContent = s?.artist || 'YouTube';
     bar.querySelector('#ut-prev').disabled = index <= 0;
     bar.querySelector('#ut-next').disabled = index >= queue.length - 1;
@@ -79,14 +81,14 @@
             },
             onError: () => {
               const notice = document.querySelector('#notice');
-              if (notice) notice.textContent = 'Lagu ini tidak bisa diputar di browser. Coba buka aplikasi Utako.';
+              if (notice) notice.textContent = t('Lagu ini tidak bisa diputar di browser. Coba buka aplikasi Utako.');
               bar.querySelector('#ut-play').textContent = '▶';
               // a removed or blocked video: move on instead of stopping the whole list
               if (queue.length > 1) setTimeout(next, 800);
             },
           },
         });
-        setTimeout(() => { if (!settled) { el.remove(); reject(new Error('YouTube player tidak merespons')); } }, 12_000);
+        setTimeout(() => { if (!settled) { el.remove(); reject(new Error(t('YouTube player tidak merespons'))); } }, 12_000);
       });
       player = made;
       made.setVolume?.(Number(bar.querySelector('#ut-volume').value));

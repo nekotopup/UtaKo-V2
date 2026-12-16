@@ -8,6 +8,7 @@ const html = await readFile(new URL('index.html', root), 'utf8');
 const lib = await readFile(new URL('library.html', root), 'utf8');
 const js = await readFile(new URL('library.js', root), 'utf8');
 const player = await readFile(new URL('player.js', root), 'utf8');
+const i18n = await readFile(new URL('i18n.js', root), 'utf8');
 const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 
 // cleanUrls serves library.html at /library; rewrite targets must use canonical URLs, not .html files.
@@ -39,6 +40,36 @@ assert.match(html, /class="music-shell song-shell"/);
 assert.match(html, /\/app\.css/);
 assert.doesNotMatch(html, /background:\s*#101114/);
 assert.doesNotMatch(html, /id="youtube"|Buka YouTube/);
+assert.doesNotMatch(html + lib, /Utako 1\.6\.4\. Musik/);
+assert.match(html, /\/i18n\.js/);
+assert.match(lib, /id="language"/);
+assert.equal(vercel.trailingSlash, true);
+const localeRoute = rewrites.find(r => r.source === '/:lang(id|en|ja)');
+assert.equal(localeRoute?.destination, '/library');
+const localeSong = rewrites.find(r => r.source === '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})');
+assert.equal(localeSong?.destination, '/');
+const localeSongPath = new RegExp(`^${localeSong.source.replace(':lang', '').replace(':id', '')}/?$`);
+for (const lang of ['id', 'en', 'ja']) assert.ok(localeSongPath.test(`/${lang}/FMs5j-EWd58/`));
+assert.ok(!localeSongPath.test('/fr/FMs5j-EWd58/'));
+assert.ok(!localeSongPath.test('/en/invalid/'));
+
+function languagePage(path) {
+  const context = createContext({ location: new URL(path, 'https://c21.utako.biz.id'), URL, window: {}, document: { documentElement: {}, addEventListener() {} } });
+  runInContext(i18n, context);
+  return context.window.UtakoI18n;
+}
+for (const [lang, label, count] of [['id', 'Buka Utako', '1 lagu'], ['en', 'Open Utako', '1 song'], ['ja', 'Utakoで開く', '1曲']]) {
+  const page = languagePage(`/${lang}/FMs5j-EWd58/`);
+  assert.equal(page.lang, lang);
+  assert.equal(page.route[0], 'FMs5j-EWd58');
+  assert.equal(page.t('Buka Utako'), label);
+  assert.equal(page.songCount(1), count);
+  assert.equal(page.href('/library#auth'), `/${lang}/#auth`);
+  assert.equal(page.href('/FMs5j-EWd58'), `/${lang}/FMs5j-EWd58/`);
+  assert.equal(page.href('https://example.com'), 'https://example.com');
+}
+assert.equal(languagePage('/FMs5j-EWd58').lang, 'id');
+assert.equal(languagePage('/ja/').route.length, 0);
 // the song page plays here: the player is loaded, and the bar's button calls it
 assert.match(html, /\/player\.js/);
 assert.match(html, /id="play"/);
@@ -64,6 +95,7 @@ async function accountPage({ href = 'https://music.example/library', pending, bl
     URL, URLSearchParams, TextEncoder, Uint8Array, CustomEvent, crypto: webcrypto, btoa,
     window: { UTAKO_SUPABASE: { url: 'https://auth.example', key: 'public-key' }, addEventListener() {} },
     document: {
+      documentElement: {},
       querySelector(selector) {
         if (!nodes.has(selector)) nodes.set(selector, { addEventListener(type, listener) { this[type] = listener; } });
         return nodes.get(selector);
@@ -90,6 +122,7 @@ async function accountPage({ href = 'https://music.example/library', pending, bl
       return { ok: true, json: async () => [] };
     },
   });
+  runInContext(i18n, context);
   await runInContext(`(async () => { ${js}\n })()`, context);
   return { values, nodes, requests, location, get assigned() { return assigned; } };
 }
@@ -107,6 +140,12 @@ assert.equal(authorize.searchParams.get('code_challenge'), challenge);
 const redirect = new URL(authorize.searchParams.get('redirect_to'));
 assert.equal(redirect.pathname, '/library');
 assert.equal(redirect.searchParams.get('oauth_state'), attempt.state);
+for (const lang of ['id', 'en', 'ja']) {
+  const localized = await accountPage({ href: `https://music.example/${lang}/` });
+  await localized.nodes.get('#googleSignIn').click();
+  const destination = new URL(new URL(localized.assigned).searchParams.get('redirect_to'));
+  assert.equal(destination.pathname, `/${lang}/`, 'Google callback must keep its language path');
+}
 redirect.searchParams.set('code', 'auth-code');
 const signedIn = await accountPage({ href: redirect.href, pending });
 assert.equal(signedIn.location.search, '');
@@ -147,4 +186,4 @@ await blocked.nodes.get('#googleSignIn').click();
 assert.equal(blocked.assigned, undefined);
 assert.equal(blocked.nodes.get('#googleSignIn').disabled, false);
 assert.equal(blocked.nodes.get('#status').textContent, 'Storage blocked');
-console.log('web ok (Google PKCE, callback validation, cancellation, storage failure)');
+console.log('web ok (id/en/ja routes, translations, Google PKCE, callback validation, cancellation, storage failure)');

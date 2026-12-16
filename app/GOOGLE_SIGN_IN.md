@@ -2,9 +2,9 @@
 
 ## Local YouTube Music account and private library (no Data API v3)
 
-Android: Settings → **YouTube account and private playlists** → **Sign in to YouTube Music**. Read the session disclosure, finish login on Google's own page, then tap **Connect this account**. **Load my YouTube library** lists liked songs and saved playlists; **Import** creates a local Utako playlist. The account name is shown in Settings. Google may refuse Android WebView login: no user-agent spoofing or SSL bypass is used, and this flow cannot promise to work for every account/device.
+Android Settings now shows only **Sign in to YouTube**. The **Sync Utako account** and **YouTube account and private playlists** shortcuts are temporarily hidden; stored accounts and libraries are not deleted. The remaining button opens Google's account chooser in a browser-owned tab. Choose **Use another account** to enter email and password on Google's page. This signs in the browser, not Utako; private playlist connection is not offered by this button.
 
-Windows: Settings → **YouTube account** → **Sign in**. A separate, fresh Chrome/Edge app window opens; existing browser accounts are not read. Finish Google's verification, then click **Connect** in Utako. No Google Cloud project, OAuth client or YouTube Data API v3 is needed. An installed Chrome or Edge browser is required.
+Windows: Settings → **YouTube account** → **Sign in**. A separate, fresh normal Chrome/Edge window opens Google's account chooser without remote debugging; existing browser accounts are not read. Finish Google's verification, wait for YouTube Music, **close that separate browser window**, then click **Connect** in Utako. Only then does Utako reopen its temporary profile headlessly with a local debugging connection to read the session. Google can still reject sign-in for account/browser policy reasons; no bypass is used. No Google Cloud project, OAuth client or YouTube Data API v3 is needed. An installed Chrome or Edge browser is required.
 
 This uses YouTube Music's unofficial read-only web endpoints, not Google OAuth. It can break when YouTube changes. Profile, liked songs and private playlists belong to the locally connected web account. Utako does not send likes or playlist edits back to YouTube. Multiple-account switching and automatic cookie renewal are not supported: reconnect when the session expires.
 
@@ -14,7 +14,7 @@ Supabase account sync remains separate. Android's optional **Authorize sync** as
 
 ## YouTube in the browser (no Google Cloud Console)
 
-Settings → **Sign in to YouTube** opens YouTube's own sign-in page in a supported Chromium browser. No Google OAuth client, API key, Supabase project or Google Cloud Console setup is needed. Utako never receives your Google password or browser cookies.
+Settings → **Sign in to YouTube** opens Google's account chooser for YouTube in a supported Chromium browser. No Google OAuth client, API key, Supabase project or Google Cloud Console setup is needed. This Android browser-only flow never gives Utako your Google password or browser cookies.
 
 The project settings below are only for optional Utako sync, not YouTube web login. For a build without sync, leave both values empty in root `local.properties` and keep your existing `sdk.dir`:
 

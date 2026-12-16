@@ -1,6 +1,8 @@
 // The account page: sign in, then the playlists and the last songs heard, as the phone synced them.
 // The session lives in sessionStorage only: closing the tab signs the browser out, and nothing outlives it.
 const cfg = window.UTAKO_SUPABASE;
+const t = window.UtakoI18n?.t || (text => text);
+const songCount = window.UtakoI18n?.songCount || (count => `${count} lagu`);
 const KEY = 'utako.session';
 const OAUTH_KEY = 'utako.oauth';
 const $ = (s) => document.querySelector(s);
@@ -16,7 +18,7 @@ function saveSession(s) {
   try { s ? sessionStorage.setItem(KEY, JSON.stringify(s)) : sessionStorage.removeItem(KEY); } catch { /* private window */ }
 }
 function say(text, bad = false) {
-  status.textContent = text || '';
+  status.textContent = text ? t(text) : '';
   status.className = bad ? 'error' : '';
 }
 
@@ -54,7 +56,7 @@ function keep(s) {
 
 async function rest(path) {
   const token = await accessToken();
-  if (!token) throw new Error('Sesi berakhir. Masuk lagi.');
+  if (!token) throw new Error(t('Sesi berakhir. Masuk lagi.'));
   const r = await fetch(`${cfg.url}/rest/v1/${path}`, { headers: { apikey: cfg.key, Authorization: `Bearer ${token}` } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
@@ -63,11 +65,10 @@ async function rest(path) {
 function esc(s) {
   return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-const songHref = (id) => `/${encodeURIComponent(id)}`;
 
 /** A song row that plays in the bar instead of leaving the page. */
 function songButton(s, extra = '') {
-  return `<button class="song" type="button" data-id="${esc(s.id)}" data-title="${esc(s.title || 'Lagu tanpa judul')}" data-artist="${esc(s.artist || '')}">${extra}<span>${esc(s.title || 'Lagu tanpa judul')} — ${esc(s.artist || '')}</span></button>`;
+  return `<button class="song" type="button" data-id="${esc(s.id)}" data-title="${esc(s.title || t('Lagu tanpa judul'))}" data-artist="${esc(s.artist || '')}">${extra}<span data-no-i18n>${esc(s.title || t('Lagu tanpa judul'))} — ${esc(s.artist || '')}</span></button>`;
 }
 
 /** One delegated listener: any button.song plays itself, any [data-play-list] plays that playlist from the top. */
@@ -87,7 +88,7 @@ document.addEventListener('click', (ev) => {
 
 async function showLibrary() {
   auth.hidden = true; lib.hidden = false;
-  $('#playlists').textContent = 'Memuat…';
+  $('#playlists').textContent = t('Memuat…');
   try {
     // songs ride along through playlist_songs' own foreign key: a top-level embed would need one that doesn't exist
     const playlists = await rest('playlists?select=id,name,playlist_songs(song_id,position,songs(id,title,artist,thumbnail_url))&order=created_at');
@@ -95,16 +96,16 @@ async function showLibrary() {
     $('#playlists').innerHTML = playlists.length ? playlists.map((p) => {
       const songs = (p.playlist_songs || []).slice().sort((a, b) => a.position - b.position).map((r) => ({
         id: r.song_id,
-        title: r.songs?.title || 'Lagu tanpa judul',
+        title: r.songs?.title || t('Lagu tanpa judul'),
         artist: r.songs?.artist || '',
         thumb: r.songs?.thumbnail_url || `https://i.ytimg.com/vi/${r.song_id}/default.jpg`,
       }));
       window.utakoSongs[p.id] = songs.map(({ id, title, artist }) => ({ id, title, artist }));
       const rows = songs.map((s) => songButton(s, `<img alt="" loading="lazy" src="${esc(s.thumb)}">`)).join('');
-      return `<div class="playlist">${songs[0] ? `<img class="playlist-cover" alt="" loading="lazy" src="${esc(songs[0].thumb)}">` : ''}<h3>${esc(p.name)}</h3><p class="muted">${songs.length} lagu</p>`
-        + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">Putar semua</button></div>`
-        + `<details><summary class="muted">Lihat lagu</summary>${rows}</details></div>`;
-    }).join('') : '<p class="muted">Belum ada playlist. Buat di aplikasi, lalu sinkronkan.</p>';
+      return `<div class="playlist">${songs[0] ? `<img class="playlist-cover" alt="" loading="lazy" src="${esc(songs[0].thumb)}">` : ''}<h3 data-no-i18n>${esc(p.name)}</h3><p class="muted">${esc(songCount(songs.length))}</p>`
+        + `<div class="row"><button type="button" data-play-list="${esc(p.id)}">${esc(t('Putar semua'))}</button></div>`
+        + `<details><summary class="muted">${esc(t('Lihat lagu'))}</summary>${rows}</details></div>`;
+    }).join('') : `<p class="muted">${esc(t('Belum ada playlist. Buat di aplikasi, lalu sinkronkan.'))}</p>`;
     document.dispatchEvent(new CustomEvent('utako:library', { detail: playlists }));
 
     // listens.song_id has no foreign key to songs, so the names are fetched in a second call
@@ -117,7 +118,7 @@ async function showLibrary() {
     $('#listens').innerHTML = listens.length ? listens.map((l) => {
       const s = byId.get(l.song_id) || { id: l.song_id };
       return songButton(s);
-    }).join('') : 'Belum ada.';
+    }).join('') : t('Belum ada.');
   } catch (e) {
     $('#playlists').innerHTML = `<p class="error">${esc(e.message)}</p>`;
   }
@@ -156,12 +157,12 @@ async function finishGoogleSignIn() {
   finally { sessionStorage.removeItem(OAUTH_KEY); }
   if (!pending?.verifier || !pending.state || params.get('oauth_state') !== pending.state
       || !Number.isFinite(pending.startedAt) || Date.now() - pending.startedAt > 600_000 || pending.startedAt > Date.now()) {
-    throw new Error('Sesi masuk tidak valid atau kedaluwarsa. Coba lagi.');
+    throw new Error(t('Sesi masuk tidak valid atau kedaluwarsa. Coba lagi.'));
   }
   if (error) throw new Error(error);
-  if (!code) throw new Error('Google tidak mengembalikan kode masuk. Coba lagi.');
+  if (!code) throw new Error(t('Google tidak mengembalikan kode masuk. Coba lagi.'));
   const result = await authCall('token?grant_type=pkce', { auth_code: code, code_verifier: pending.verifier });
-  if (!result.access_token || !result.refresh_token || !result.user?.id) throw new Error('Respons masuk tidak valid.');
+  if (!result.access_token || !result.refresh_token || !result.user?.id) throw new Error(t('Respons masuk tidak valid.'));
   keep(result);
 }
 

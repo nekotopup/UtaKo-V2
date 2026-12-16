@@ -1,8 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
-  "trailingSlash": false,
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/", "destination": "/id/", "permanent": false }
+  ],
   "rewrites": [
+    { "source": "/:lang(id|en|ja)", "destination": "/library" },
+    { "source": "/:lang(id|en|ja)/library", "destination": "/library" },
+    { "source": "/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})", "destination": "/" },
     { "source": "/:id([A-Za-z0-9_-]{11})", "destination": "/" }
   ]
 }

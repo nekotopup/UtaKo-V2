@@ -87,7 +87,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Settings", onBack = onBack) }
-        item { ProfileCard(onOpen) }
+        item { ProfileCard() }
         if (updates != null) item { UpdateBanner(updates) }
         item {
             Group("") {

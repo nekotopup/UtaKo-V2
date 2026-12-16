@@ -42,6 +42,10 @@ node scripts/web.test.mjs
 Then deploy the `web/` root in Vercel Preview and verify `/library`, a valid `/dQ7xk2LmPa0` route, and static assets load without 404s.
 ## Player layout
 
-`/` opens `/library`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar. The YouTube IFrame remains visible while playing. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
+`/` opens `/id/`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar. The YouTube IFrame remains visible while playing. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
 
 Run the existing static server or Vercel preview and open `/check.html` for the runnable UI check. Browser-local listening history is separate from Supabase's synced listening. Google account sync is unchanged; the Android/Windows local YouTube session is not transferred to this website.
+
+## Languages
+
+Home: `/id/`, `/en/`, `/ja/`. Song links: `/{lang}/{video_id}/`; the old `/{video_id}` route still works. The header language picker keeps the current song, query string and fragment while changing languages. UI text, player controls and local error messages are translated; user-created playlist names and song metadata are not changed. Google OAuth callbacks retain their locale path, covered by the existing Supabase `https://c21.utako.biz.id/**` redirect allowlist.

@@ -14,18 +14,30 @@ import org.json.JSONObject
 /** A new browser profile owned by this login, never the user's existing Chrome/Edge profile. */
 internal class YouTubeLogin : AutoCloseable {
     private val profile = Files.createTempDirectory(File(System.getenv("LOCALAPPDATA"), "Utako/WebLogin").apply { mkdirs() }.toPath(), "login-")
-    private val process: Process
+    private var process: Process
+    private val browser: File
     init {
         check(Platform.isWindows) { "This login window is available on Windows" }
-        val browser = listOfNotNull(System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)"), System.getenv("LOCALAPPDATA"))
+        browser = listOfNotNull(System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)"), System.getenv("LOCALAPPDATA"))
             .flatMap { base -> listOf(File(base, "Microsoft/Edge/Application/msedge.exe"), File(base, "Google/Chrome/Application/chrome.exe")) }
             .firstOrNull(File::isFile) ?: throw IllegalStateException("Install Chrome or enable Microsoft Edge to sign in.")
-        process = ProcessBuilder(browser.path, "--user-data-dir=$profile", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
-            "--no-first-run", "--no-default-browser-check", "--app=https://www.youtube.com/signin?next=https%3A%2F%2Fmusic.youtube.com%2F")
+        process = ProcessBuilder(browser.path, "--user-data-dir=$profile", "--no-first-run", "--no-default-browser-check", "--new-window",
+            "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Fnext%3Dhttps%253A%252F%252Fmusic.youtube.com%252F")
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     }
     fun cookies(): String {
+        check(!process.isAlive) { "Finish sign-in, then close the separate browser window before connecting." }
+        Files.deleteIfExists(profile.resolve("DevToolsActivePort"))
+        // Debugging starts only after the user finishes Google authentication and closes the browser.
+        process = ProcessBuilder(browser.path, "--user-data-dir=$profile", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
+            "--headless=new", "--no-first-run", "--no-default-browser-check", "https://music.youtube.com/")
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        return try { readCookies() } finally { stopBrowser() }
+    }
+    private fun readCookies(): String {
         val port = profile.resolve("DevToolsActivePort")
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!Files.isRegularFile(port) && process.isAlive && System.nanoTime() < deadline) Thread.sleep(100)
         check(Files.isRegularFile(port)) { "The login window is not ready. Finish Google sign-in, then try again." }
         val lines = Files.readAllLines(port)
         val number = lines.firstOrNull()?.toIntOrNull()
@@ -58,10 +70,18 @@ internal class YouTubeLogin : AutoCloseable {
             return YouTubeWebAccount.cookies(header)
         } finally { socket.abort() }
     }
-    override fun close() {
+    private fun stopBrowser() {
         // Only this login's processes and generated directory are touched.
         process.toHandle().descendants().use { children -> children.forEach { it.destroy() } }
-        process.destroy(); process.waitFor(2, TimeUnit.SECONDS)
+        process.destroy()
+        if (!process.waitFor(2, TimeUnit.SECONDS)) {
+            process.toHandle().descendants().use { children -> children.forEach { it.destroyForcibly() } }
+            process.destroyForcibly()
+            check(process.waitFor(2, TimeUnit.SECONDS)) { "Couldn't close the separate login browser. Close it and try again." }
+        }
+    }
+    override fun close() {
+        stopBrowser()
         runCatching { Files.walk(profile).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } } }
     }
 }

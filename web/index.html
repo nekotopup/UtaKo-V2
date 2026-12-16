@@ -8,6 +8,7 @@
 <title>Utako · Lagu kiriman</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/player.css">
+<script src="/i18n.js"></script>
 <script src="/config.js"></script>
 </head>
 <body class="music-shell song-shell">
@@ -15,6 +16,7 @@
   <a class="brand" href="/library" aria-label="Utako beranda"><span class="brand-mark" aria-hidden="true">U</span>Utako<span class="web-label">WEB PLAYER</span></a>
   <a class="account-link" href="/library">Jelajahi musik ↗</a>
   <a class="button install" href="https://utako.biz.id" target="_blank" rel="noopener">Download Utako</a>
+  <label class="language-select"><span class="sr-only">Bahasa</span><select id="language" aria-label="Bahasa"><option value="id">Indonesia</option><option value="en">English</option><option value="ja">日本語</option></select></label>
 </header>
 <div class="workspace">
 <aside class="library-rail song-rail" aria-label="Tentang lagu kiriman">
@@ -30,8 +32,8 @@
     <img id="cover" class="song-cover" alt="Cover lagu">
     <div class="song-copy">
       <span class="song-badge">DIBAGIKAN UNTUKMU</span>
-      <h1 id="title">Lagu Utako</h1>
-      <p id="artist">Putar di sini, atau buka di aplikasi Utako.</p>
+      <h1 id="title" data-no-i18n>Lagu Utako</h1>
+      <p id="artist" data-no-i18n>Putar di sini, atau buka di aplikasi Utako.</p>
       <div class="song-actions"><button id="play" type="button">▶ Putar di sini</button><a id="app" class="button secondary" href="#">Buka Utako</a></div>
       <p id="notice" role="status" aria-live="polite"></p>
     </div>
@@ -43,8 +45,12 @@
 <script src="/player.js"></script>
 <script>
 (() => {
-  if (location.pathname === '/') { location.replace('/library'); return; }
-  const id = location.pathname.slice(1).split('/')[0] || '';
+  const locale = window.UtakoI18n;
+  const t = locale?.t || (text => text);
+  const route = locale?.route || location.pathname.split('/').filter(Boolean);
+  if (!locale && ['id', 'en', 'ja'].includes(route[0])) route.shift();
+  if (!route.length) { location.replace(locale?.home || '/id/'); return; }
+  const id = route[0] || '';
   const valid = /^[A-Za-z0-9_-]{11}$/.test(id);
   const title = document.querySelector('#title');
   const artist = document.querySelector('#artist');
@@ -52,36 +58,38 @@
   const app = document.querySelector('#app');
   const play = document.querySelector('#play');
   const notice = document.querySelector('#notice');
-  const song = { id, title: 'Lagu Utako', artist: 'YouTube' };
+  title.textContent = t('Lagu Utako');
+  artist.textContent = t('Putar di sini, atau buka di aplikasi Utako.');
+  const song = { id, title: t('Lagu Utako'), artist: 'YouTube' };
   play.addEventListener('click', () => window.UtakoPlay?.(song));
   if (!valid) {
-    title.textContent = 'Link lagu tidak valid';
-    artist.textContent = 'Pakai link lagu Utako yang benar.';
+    title.textContent = t('Link lagu tidak valid');
+    artist.textContent = t('Pakai link lagu Utako yang benar.');
     app.hidden = play.hidden = cover.hidden = true;
     return;
   }
   app.href = `utako://song/${encodeURIComponent(id)}`;
   // Try APK first when browser permits custom schemes; keep page usable when it does not.
   app.addEventListener('click', () => {
-    const fallback = setTimeout(() => { if (!document.hidden) notice.textContent = 'Utako belum terpasang. Putar lagu di browser.'; }, 900);
+    const fallback = setTimeout(() => { if (!document.hidden) notice.textContent = t('Utako belum terpasang. Putar lagu di browser.'); }, 900);
     window.addEventListener('pagehide', () => clearTimeout(fallback), { once: true });
   });
   cover.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
   const cfg = window.UTAKO_SUPABASE;
-  if (!cfg?.url || !cfg?.key) { notice.textContent = 'Informasi lagu belum tersedia. Musik tetap bisa diputar.'; return; }
+  if (!cfg?.url || !cfg?.key) { notice.textContent = t('Informasi lagu belum tersedia. Musik tetap bisa diputar.'); return; }
   fetch(`${cfg.url}/rest/v1/songs?id=eq.${encodeURIComponent(id)}&select=title,artist,thumbnail_url`, {
     headers: { apikey: cfg.key, Accept: 'application/json' },
   }).then(async r => {
     if (!r.ok) throw new Error(`Metadata: HTTP ${r.status}`);
     const rows = await r.json();
-    if (!rows.length) { notice.textContent = 'Putar lagu di sini atau buka aplikasi Utako.'; return; }
-    title.textContent = rows[0].title || 'Lagu Utako';
+    if (!rows.length) { notice.textContent = t('Putar lagu di sini atau buka aplikasi Utako.'); return; }
+    title.textContent = rows[0].title || t('Lagu Utako');
     artist.textContent = rows[0].artist || 'YouTube';
     song.title = title.textContent;
     song.artist = artist.textContent;
     if (rows[0].thumbnail_url) cover.src = rows[0].thumbnail_url;
     document.title = `${title.textContent} · Utako`;
-  }).catch(() => { notice.textContent = 'Putar lagu di sini atau buka aplikasi Utako.'; });
+  }).catch(() => { notice.textContent = t('Putar lagu di sini atau buka aplikasi Utako.'); });
 })();
 </script>
 </body>

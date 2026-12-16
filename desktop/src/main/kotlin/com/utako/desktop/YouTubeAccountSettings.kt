@@ -28,6 +28,7 @@ internal fun YouTubeAccountSettings(services: Services) {
             try { action() }
             catch (error: kotlinx.coroutines.CancellationException) { throw error }
             catch (error: com.utako.app.data.supabase.AuthError) { message = error.message }
+            catch (error: IllegalStateException) { message = error.message }
             catch (_: Exception) { message = "Couldn't connect, read or save your YouTube account. Existing library is unchanged." }
             finally { busy = false }
         }
@@ -36,7 +37,7 @@ internal fun YouTubeAccountSettings(services: Services) {
         Item(profile?.name ?: "Not connected", profile?.email ?: "No YouTube Data API v3, OAuth client or verification setup. Read-only imports; no changes are sent to YouTube.")
         if (login == null) Item(if (profile == null) "Sign in to YouTube Music" else "Update login", "Opens a fresh, separate Chrome or Edge window.", onClick = if (busy) null else { { confirm = true } }) { Action("Sign in") }
         else {
-            Item("Finish Google sign-in in the login window", "After YouTube Music opens, connect this account. Passwords stay on Google's page.",
+            Item("Finish Google sign-in in the login window", "After YouTube Music opens, close the separate browser window, then connect this account. Passwords stay on Google's page.",
                 onClick = if (busy) null else { { work {
                     val opened = checkNotNull(login)
                     val cookies = withContext(Dispatchers.IO) { opened.cookies() }
@@ -65,7 +66,7 @@ internal fun YouTubeAccountSettings(services: Services) {
     }
     if (confirm) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirm = false }, title = { Text("Connect a YouTube web session?") },
-        text = { Text("Utako will read your YouTube profile, liked songs and private playlists using session cookies. Cookies grant account access: they stay encrypted with Windows DPAPI, outside Utako backups, and are never sent to Supabase. Only a fresh browser profile created for this login is read; existing Chrome and Edge accounts are untouched. While the login window is open, other local programs may be able to access its debugging connection. Use a trusted computer and close the window when finished. This unofficial integration can stop working when YouTube changes. Enter passwords only on Google's page.") },
+        text = { Text("Utako will read your YouTube profile, liked songs and private playlists using session cookies. Cookies grant account access: they stay encrypted with Windows DPAPI, outside Utako backups, and are never sent to Supabase. Only a fresh browser profile created for this login is read; existing Chrome and Edge accounts are untouched. Finish Google sign-in and close the separate browser window before connecting. Utako then opens a temporary local debugging connection to read that session; other local programs may be able to access it. Use a trusted computer. This unofficial integration can stop working when YouTube changes. Enter passwords only on Google's page.") },
         confirmButton = { androidx.compose.material3.TextButton({ confirm = false; work { login = withContext(Dispatchers.IO) { YouTubeLogin() } } }) { Text("Open Google sign-in") } },
         dismissButton = { androidx.compose.material3.TextButton({ confirm = false }) { Text("Cancel") } },
     )

@@ -1,6 +1,8 @@
 // Browser-local listening, not invented recommendations or a copy of the Google session.
 (() => {
   const key = 'utako.recents';
+  const lang = window.UtakoI18n?.lang || 'id';
+  const songCount = window.UtakoI18n?.songCount || (count => `${count} lagu`);
   const valid = song => song && /^[A-Za-z0-9_-]{11}$/.test(song.id) && typeof song.title === 'string' && typeof song.artist === 'string';
   let recent = [];
   try {
@@ -19,6 +21,7 @@
       art.append(image);
       const title = document.createElement('strong'); title.textContent = song.title;
       const artist = document.createElement('small'); artist.textContent = song.artist;
+      title.dataset.noI18n = ''; artist.dataset.noI18n = '';
       button.append(art, title, artist); return button;
     }));
   }
@@ -38,14 +41,15 @@
       const art = document.createElement('span'); art.className = 'art mix-art'; art.textContent = '♫';
       const text = document.createElement('span');
       const title = document.createElement('strong'); title.textContent = playlist.name;
-      const count = document.createElement('small'); count.textContent = `${(window.utakoSongs?.[playlist.id] || []).length} lagu`;
+      title.dataset.noI18n = '';
+      const count = document.createElement('small'); count.textContent = songCount((window.utakoSongs?.[playlist.id] || []).length);
       text.append(title, count); button.append(art, text); sidebar.append(button);
     }
   });
   document.querySelector('#search').addEventListener('input', event => {
-    const query = event.target.value.trim().toLocaleLowerCase('id');
+    const query = event.target.value.trim().toLocaleLowerCase(lang);
     document.querySelectorAll('.music-card.song, .playlist, #sidebar-playlists .rail-item').forEach(card => {
-      card.hidden = !!query && !card.textContent.toLocaleLowerCase('id').includes(query);
+      card.hidden = !!query && !card.textContent.toLocaleLowerCase(lang).includes(query);
     });
   });
   document.querySelector('#search-form').addEventListener('submit', event => {
