@@ -3,7 +3,8 @@
   const locales = ['id', 'en', 'ja'];
   const parts = location.pathname.split('/').filter(Boolean);
   const lang = locales.includes(parts[0]) ? parts.shift() : 'id';
-  const home = `/${lang}/`;
+  const home = `/${lang}/library/`;
+  const base = `/${lang}/`;
   const translations = {
     'Bahasa': ['Language', '言語'],
     'Cover lagu': ['Song cover', '曲のジャケット'],
@@ -103,11 +104,12 @@
     'Sesi masuk tidak valid atau kedaluwarsa. Coba lagi.': ['This sign-in session is invalid or expired. Try again.', 'ログインセッションが無効か期限切れです。もう一度お試しください。'],
     'Google tidak mengembalikan kode masuk. Coba lagi.': ['Google did not return a sign-in code. Try again.', 'Googleからログインコードが返されませんでした。もう一度お試しください。'],
     'Respons masuk tidak valid.': ['Invalid sign-in response.', 'ログインの応答が無効です。'],
+    'Progres lagu': ['Song progress', '曲の進行状況'],
   };
   const t = source => lang === 'id' ? String(source) : translations[source]?.[lang === 'en' ? 0 : 1] ?? String(source);
   const songCount = count => `${new Intl.NumberFormat(lang).format(count)}${lang === 'ja' ? '曲' : lang === 'en' ? count === 1 ? ' song' : ' songs' : ' lagu'}`;
   const href = path => path === '/' || /^\/library\/?(?:[?#].*)?$/.test(path) ? home + (path.match(/[?#].*$/)?.[0] || '')
-    : /^\/[A-Za-z0-9_-]{11}\/?$/.test(path) ? `${home}${path.split('/')[1]}/` : path;
+    : /^\/[A-Za-z0-9_-]{11}\/?$/.test(path) ? `${base}${path.split('/')[1]}/` : path;
   function apply(root = document.body) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -131,7 +133,7 @@
     select.addEventListener('change', () => {
       if (!locales.includes(select.value)) return;
       const url = new URL(location.href);
-      const route = parts[0] === 'library' ? [] : parts;
+      const route = parts[0] === 'library' ? ['library'] : parts;
       url.pathname = `/${select.value}/${route.length ? route.join('/') + '/' : ''}`;
       location.assign(url.href);
     });

@@ -3,12 +3,12 @@
   "cleanUrls": true,
   "trailingSlash": true,
   "redirects": [
-    { "source": "/", "destination": "/id/", "permanent": false }
+    { "source": "/", "destination": "/id/library/", "permanent": false },
+    { "source": "/:lang(id|en|ja)/", "destination": "/:lang/library/", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/:lang(id|en|ja)", "destination": "/library" },
-    { "source": "/:lang(id|en|ja)/library", "destination": "/library" },
-    { "source": "/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})", "destination": "/" },
-    { "source": "/:id([A-Za-z0-9_-]{11})", "destination": "/" }
+    { "source": "/:lang(id|en|ja)/library/", "destination": "/library" },
+    { "source": "/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/", "destination": "/" },
+    { "source": "/:id([A-Za-z0-9_-]{11})/", "destination": "/" }
   ]
 }

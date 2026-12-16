@@ -1,6 +1,6 @@
 /*
  * The web player: YouTube's embedded IFrame player, so a song link plays here instead of opening a new tab.
- * The video is shown small in the bar (YouTube's terms want the player visible, not hidden).
+ * The video is shown small above the bar (YouTube's terms want the player visible, not hidden).
  * Nothing is extracted or proxied: YouTube itself serves the audio, as it does on youtube.com.
  */
 (() => {
@@ -12,19 +12,27 @@
   let making = null;
   let queue = [];
   let index = 0;
+  let ticker = null;
+  let scrubbing = false;
 
   const bar = document.createElement('div');
   bar.id = 'utako-player';
   bar.hidden = true;
   bar.innerHTML = `
-    <div id="ut-video"></div>
-    <div class="ut-text"><strong id="ut-title">Pilih lagu untuk diputar</strong><span id="ut-artist">Musik dari YouTube · Utako Web</span></div>
-    <div class="ut-buttons">
-      <button id="ut-prev" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">⏮</button>
-      <button id="ut-play" type="button" title="Putar atau jeda" aria-label="Putar atau jeda">▶</button>
-      <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">⏭</button>
+    <div class="ut-progress"><input id="ut-seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progres lagu" disabled></div>
+    <div class="ut-bar">
+      <div class="ut-now">
+        <span class="ut-thumb" aria-hidden="true"><img id="ut-thumb" alt=""></span>
+        <div class="ut-text"><strong id="ut-title">Pilih lagu untuk diputar</strong><span id="ut-artist">Musik dari YouTube · Utako Web</span></div>
+      </div>
+      <div class="ut-buttons">
+        <button id="ut-prev" type="button" title="Lagu sebelumnya" aria-label="Lagu sebelumnya">⏮</button>
+        <button id="ut-play" type="button" title="Putar atau jeda" aria-label="Putar atau jeda">▶</button>
+        <button id="ut-next" type="button" title="Lagu berikutnya" aria-label="Lagu berikutnya">⏭</button>
+      </div>
+      <label class="ut-volume">Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>
     </div>
-    <label class="ut-volume">Volume<input id="ut-volume" type="range" min="0" max="100" value="70" aria-label="Volume musik" disabled></label>`;
+    <div id="ut-video"></div>`;
   window.UtakoI18n?.apply(bar);
   if (document.body.classList.contains('music-shell')) {
     bar.hidden = false;
@@ -33,6 +41,48 @@
   const mount = () => { if (!bar.isConnected) document.body.appendChild(bar); };
   document.addEventListener('DOMContentLoaded', mount);
   if (document.readyState !== 'loading') mount();
+
+  const seek = bar.querySelector('#ut-seek');
+  const thumb = bar.querySelector('.ut-thumb');
+  const thumbImage = bar.querySelector('#ut-thumb');
+
+  function setThumb(id) {
+    const sizes = id ? ['mqdefault', 'hqdefault', 'default'].map(size => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${size}.jpg`) : [];
+    let attempt = 0;
+    thumb.classList.remove('loaded');
+    thumbImage.onload = () => thumb.classList.add('loaded');
+    thumbImage.onerror = () => {
+      attempt += 1;
+      if (sizes[attempt]) thumbImage.src = sizes[attempt];
+      else { thumbImage.removeAttribute('src'); thumb.classList.remove('loaded'); }
+    };
+    if (sizes.length) thumbImage.src = sizes[0];
+    else thumbImage.removeAttribute('src');
+  }
+
+  function resetProgress() {
+    scrubbing = false;
+    seek.max = '100';
+    seek.value = '0';
+    seek.disabled = true;
+  }
+
+  function tick() {
+    if (!player) return;
+    const duration = player.getDuration?.() || 0;
+    if (!(duration > 0)) return;
+    seek.max = String(duration);
+    seek.disabled = false;
+    if (!scrubbing) seek.value = String(Math.min(player.getCurrentTime?.() || 0, duration));
+  }
+
+  function setActive(active) {
+    bar.classList.toggle('playing', active);
+    bar.querySelector('#ut-play').textContent = active ? '⏸' : '▶';
+    clearInterval(ticker);
+    ticker = null;
+    if (active) { tick(); ticker = setInterval(tick, 500); }
+  }
 
   function loadApi() {
     if (apiPromise) return apiPromise;
@@ -54,6 +104,7 @@
     bar.querySelector('#ut-artist').textContent = s?.artist || 'YouTube';
     bar.querySelector('#ut-prev').disabled = index <= 0;
     bar.querySelector('#ut-next').disabled = index >= queue.length - 1;
+    setThumb(s?.id);
     document.dispatchEvent(new CustomEvent('utako:play', { detail: s }));
   }
 
@@ -76,13 +127,14 @@
           events: {
             onReady: () => { settled = true; resolve(p); },
             onStateChange: (e) => {
-              if (e.data === YT.PlayerState.ENDED) next();
-              bar.querySelector('#ut-play').textContent = e.data === YT.PlayerState.PLAYING ? '⏸' : '▶';
+              const state = e.data;
+              if (state === YT.PlayerState.ENDED) { setActive(false); next(); return; }
+              setActive(state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING);
             },
             onError: () => {
               const notice = document.querySelector('#notice');
               if (notice) notice.textContent = t('Lagu ini tidak bisa diputar di browser. Coba buka aplikasi Utako.');
-              bar.querySelector('#ut-play').textContent = '▶';
+              setActive(false);
               // a removed or blocked video: move on instead of stopping the whole list
               if (queue.length > 1) setTimeout(next, 800);
             },
@@ -104,6 +156,8 @@
     index = Math.max(0, Math.min(at, queue.length - 1));
     bar.hidden = false;
     document.body.classList.add('has-player');
+    setActive(false);
+    resetProgress();
     label();
     const song = queue[index];
     try {
@@ -111,7 +165,6 @@
       const p = await ensurePlayer(song.id);
       // a player just made already has the id; only a reused one is moved on
       if (!fresh && p.loadVideoById) p.loadVideoById(song.id);
-      bar.querySelector('#ut-play').textContent = '▶';
     } catch (e) {
       const notice = document.querySelector('#notice');
       if (notice) notice.textContent = e.message;
@@ -131,6 +184,13 @@
   bar.querySelector('#ut-next').addEventListener('click', next);
   bar.querySelector('#ut-prev').addEventListener('click', prev);
   bar.querySelector('#ut-volume').addEventListener('input', event => player?.setVolume?.(Number(event.target.value)));
+  seek.addEventListener('input', () => { scrubbing = true; });
+  seek.addEventListener('change', () => {
+    scrubbing = false;
+    if (player && !seek.disabled) player.seekTo?.(Number(seek.value), true);
+    tick();
+  });
+  seek.addEventListener('pointerup', () => { scrubbing = false; });
 
   /** Plays one song; [song] is {id, title, artist}. */
   const valid = song => song && /^[A-Za-z0-9_-]{11}$/.test(song.id);

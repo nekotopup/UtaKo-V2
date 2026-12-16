@@ -10,7 +10,7 @@ No build step, bundler, package install, or server function required.
 - **Output Directory:** `.`
 - **Install Command:** leave empty
 
-`vercel.json` rewrites valid 11-character YouTube IDs (`/<video_id>`) to `/`, the canonical song page. With `cleanUrls`, `/library` serves `library.html` automatically; rewrite destinations must not end in `.html`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`. Redeploy after changing routing; APK updates do not update this website.
+`vercel.json` rewrites valid 11-character YouTube IDs (`/<video_id>/`) to `/`, the canonical song page. With `cleanUrls`, `/library` serves `library.html` automatically; rewrite destinations must not end in `.html`. Because `trailingSlash` is true, every rewrite source ends with `/` (the incoming URL has been normalized with a trailing slash before rewrites run), and locale roots redirect to `/{lang}/library/`. The site is served with `vercel --prod` or by connecting the repo in Vercel with Root Directory `web`. Redeploy after changing routing; APK updates do not update this website.
 
 The song page plays through YouTube's visible IFrame player, so browser playback needs no server audio proxy. `Buka Utako` opens the custom APK scheme; Android App Links can open the HTTPS link directly only after the release certificate is published in `/.well-known/assetlinks.json`.
 
@@ -42,10 +42,10 @@ node scripts/web.test.mjs
 Then deploy the `web/` root in Vercel Preview and verify `/library`, a valid `/dQ7xk2LmPa0` route, and static assets load without 404s.
 ## Player layout
 
-`/` opens `/id/`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar. The YouTube IFrame remains visible while playing. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
+`/` opens `/id/library/`. The web player uses Utako's brown/orange palette, an editorial hero, library rail, local recently-played cards, and a fixed playback bar with a round spinning cover, centred previous/play/next controls and a progress bar above them. The YouTube IFrame remains visible while playing. Search filters loaded cards; submitting it opens YouTube search, not an invented server-side search API.
 
 Run the existing static server or Vercel preview and open `/check.html` for the runnable UI check. Browser-local listening history is separate from Supabase's synced listening. Google account sync is unchanged; the Android/Windows local YouTube session is not transferred to this website.
 
 ## Languages
 
-Home: `/id/`, `/en/`, `/ja/`. Song links: `/{lang}/{video_id}/`; the old `/{video_id}` route still works. The header language picker keeps the current song, query string and fragment while changing languages. UI text, player controls and local error messages are translated; user-created playlist names and song metadata are not changed. Google OAuth callbacks retain their locale path, covered by the existing Supabase `https://c21.utako.biz.id/**` redirect allowlist.
+Home: `/id/library/`, `/en/library/`, `/ja/library/`. Song links: `/{lang}/{video_id}/`; the old `/{video_id}/` route still works. The header language picker keeps the current song, query string and fragment while changing languages. UI text, player controls and local error messages are translated; user-created playlist names and song metadata are not changed. Google OAuth callbacks retain their locale path, covered by the existing Supabase `https://c21.utako.biz.id/**` redirect allowlist.

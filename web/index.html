@@ -49,7 +49,7 @@
   const t = locale?.t || (text => text);
   const route = locale?.route || location.pathname.split('/').filter(Boolean);
   if (!locale && ['id', 'en', 'ja'].includes(route[0])) route.shift();
-  if (!route.length) { location.replace(locale?.home || '/id/'); return; }
+  if (!route.length) { location.replace(locale?.home || '/id/library/'); return; }
   const id = route[0] || '';
   const valid = /^[A-Za-z0-9_-]{11}$/.test(id);
   const title = document.querySelector('#title');

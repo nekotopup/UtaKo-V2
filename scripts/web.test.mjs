@@ -13,14 +13,19 @@ const vercel = JSON.parse(await readFile(new URL('vercel.json', root), 'utf8'));
 
 // cleanUrls serves library.html at /library; rewrite targets must use canonical URLs, not .html files.
 const rewrites = vercel.rewrites ?? [];
+const redirects = vercel.redirects ?? [];
 assert.equal(vercel.cleanUrls, true);
 assert.ok(!rewrites.some((r) => /\.html$/.test(r.destination)), 'cleanUrls rewrite targets omit .html');
-const songRoute = rewrites.find((r) => r.source === '/:id([A-Za-z0-9_-]{11})');
+// trailingSlash keeps the slash on incoming paths, so every rewrite source must include it or it never matches.
+assert.ok(rewrites.every((r) => r.source === '/' || r.source.endsWith('/')), 'rewrite sources match the trailing-slash URL');
+const homeRedirect = redirects.find((r) => r.source === '/');
+assert.equal(homeRedirect?.destination, '/id/library/', 'root opens the Indonesian library');
+const songRoute = rewrites.find((r) => r.source === '/:id([A-Za-z0-9_-]{11})/');
 assert.equal(songRoute?.destination, '/', 'song route targets canonical index');
-const songPath = new RegExp(`^/${songRoute.source.slice(5, -1)}$`);
-assert.ok(songPath.test('/Bl0Gtp5FMd4'), 'reported share link resolves');
-assert.ok(songPath.test('/dQ7xk2LmPa0'));
-for (const path of ['/library', '/config.js', '/player.js', '/short', '/Bl0Gtp5FMd4/extra']) {
+const songPath = new RegExp(`^/${songRoute.source.slice(5, -2)}/$`);
+assert.ok(songPath.test('/Bl0Gtp5FMd4/'), 'reported share link resolves after trailing-slash normalization');
+assert.ok(songPath.test('/dQ7xk2LmPa0/'));
+for (const path of ['/library/', '/config.js/', '/player.js/', '/short/', '/Bl0Gtp5FMd4/extra/']) {
   assert.ok(!songPath.test(path), `${path} must not rewrite to song page`);
 }
 // config.js must still be served as a file, so no catch-all rewrite may swallow it
@@ -44,11 +49,14 @@ assert.doesNotMatch(html + lib, /Utako 1\.6\.4\. Musik/);
 assert.match(html, /\/i18n\.js/);
 assert.match(lib, /id="language"/);
 assert.equal(vercel.trailingSlash, true);
-const localeRoute = rewrites.find(r => r.source === '/:lang(id|en|ja)');
+const localeRedirect = redirects.find(r => r.source === '/:lang(id|en|ja)/');
+assert.equal(localeRedirect?.destination, '/:lang/library/', 'locale roots open the library');
+const localeRoute = rewrites.find(r => r.source === '/:lang(id|en|ja)/library/');
 assert.equal(localeRoute?.destination, '/library');
-const localeSong = rewrites.find(r => r.source === '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})');
+const localeSong = rewrites.find(r => r.source === '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/');
 assert.equal(localeSong?.destination, '/');
-const localeSongPath = new RegExp(`^${localeSong.source.replace(':lang', '').replace(':id', '')}/?$`);
+assert.equal(localeSong.source, '/:lang(id|en|ja)/:id([A-Za-z0-9_-]{11})/');
+const localeSongPath = /^\/(?:id|en|ja)\/[A-Za-z0-9_-]{11}\/$/;
 for (const lang of ['id', 'en', 'ja']) assert.ok(localeSongPath.test(`/${lang}/FMs5j-EWd58/`));
 assert.ok(!localeSongPath.test('/fr/FMs5j-EWd58/'));
 assert.ok(!localeSongPath.test('/en/invalid/'));
@@ -64,12 +72,13 @@ for (const [lang, label, count] of [['id', 'Buka Utako', '1 lagu'], ['en', 'Open
   assert.equal(page.route[0], 'FMs5j-EWd58');
   assert.equal(page.t('Buka Utako'), label);
   assert.equal(page.songCount(1), count);
-  assert.equal(page.href('/library#auth'), `/${lang}/#auth`);
+  assert.equal(page.href('/library#auth'), `/${lang}/library/#auth`);
   assert.equal(page.href('/FMs5j-EWd58'), `/${lang}/FMs5j-EWd58/`);
   assert.equal(page.href('https://example.com'), 'https://example.com');
 }
 assert.equal(languagePage('/FMs5j-EWd58').lang, 'id');
-assert.equal(languagePage('/ja/').route.length, 0);
+assert.equal(languagePage('/ja/library/').route[0], 'library');
+assert.equal(languagePage('/id/').home, '/id/library/');
 // the song page plays here: the player is loaded, and the bar's button calls it
 assert.match(html, /\/player\.js/);
 assert.match(html, /id="play"/);
@@ -79,6 +88,17 @@ assert.match(lib, /\/player\.js/);
 assert.match(player, /youtube\.com\/iframe_api/);
 assert.match(player, /UtakoPlayList/);
 assert.doesNotMatch(player, /service_role|api_key=|proxy/);
+// the bar shows a round spinning cover, centred transport controls and a progress bar above them
+const playerCss = await readFile(new URL('player.css', root), 'utf8');
+assert.match(player, /id="ut-thumb"/);
+assert.match(player, /id="ut-seek"/);
+assert.match(player, /i\.ytimg\.com\/vi\//);
+assert.match(player, /seekTo/);
+assert.match(playerCss, /\.ut-thumb\s*\{[^}]*border-radius:\s*50%/);
+assert.match(playerCss, /\.playing\s+\.ut-thumb\s*\{[^}]*animation:\s*ut-spin/);
+assert.match(playerCss, /\.ut-buttons\s*\{[^}]*justify-content:\s*center/);
+assert.match(playerCss, /\.ut-progress\s*\{/);
+assert.match(playerCss, /\.ut-bar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+minmax\(0,\s*1fr\)/);
 // Google is the only sign-in option; callbacks use a one-time PKCE verifier.
 assert.match(lib, /id="googleSignIn"/);
 assert.doesNotMatch(lib, /authForm|id="(?:email|password|switch)"/);
