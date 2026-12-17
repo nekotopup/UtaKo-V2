@@ -96,7 +96,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
     val scheme = MaterialTheme.colorScheme
     if (expanded) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (currentEmail == null) Text("Sync Utako account", style = MaterialTheme.typography.titleLarge)
+            if (currentEmail == null) Text("Sign in to YouTube", style = MaterialTheme.typography.titleLarge)
             Text("Verify your email with Google to sync your Utako library. Your YouTube web account is connected separately.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             OutlinedTextField(

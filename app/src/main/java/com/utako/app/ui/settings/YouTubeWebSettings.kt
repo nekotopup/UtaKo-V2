@@ -44,7 +44,7 @@ internal fun YouTubeWebSettings(account: YouTubeWebAccount, onImport: (String, L
         profile?.let { Text(it.name); it.email?.let { email -> Text(email, style = MaterialTheme.typography.bodySmall) } }
         Text("Local web login, no YouTube Data API v3. Import liked songs and private playlists read-only. This does not sign in to Supabase or upload changes to YouTube.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button({ confirm = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (profile == null) "Sign in to YouTube Music" else "Update YouTube login") }
+        Button({ confirm = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (profile == null) "Sign in to YouTube" else "Update YouTube login") }
         if (profile != null) {
             Button({ work { playlists = account.playlists() } }, enabled = !busy) { Text(if (busy) "Working…" else "Load my YouTube library") }
             playlists.forEach { playlist ->

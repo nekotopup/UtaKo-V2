@@ -35,7 +35,7 @@ internal fun YouTubeAccountSettings(services: Services) {
     }
     Section("YouTube Music · local web account") {
         Item(profile?.name ?: "Not connected", profile?.email ?: "No YouTube Data API v3, OAuth client or verification setup. Read-only imports; no changes are sent to YouTube.")
-        if (login == null) Item(if (profile == null) "Sign in to YouTube Music" else "Update login", "Opens a fresh, separate Chrome or Edge window.", onClick = if (busy) null else { { confirm = true } }) { Action("Sign in") }
+        if (login == null) Item(if (profile == null) "Sign in to YouTube" else "Update YouTube login", "Opens a fresh, separate Chrome or Edge window.", onClick = if (busy) null else { { confirm = true } }) { Action("Sign in") }
         else {
             Item("Finish Google sign-in in the login window", "After YouTube Music opens, close the separate browser window, then connect this account. Passwords stay on Google's page.",
                 onClick = if (busy) null else { { work {
