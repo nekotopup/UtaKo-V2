@@ -323,7 +323,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
                 com.utako.app.data.ThemeStyle.NORMAL -> "Your colours and layout"
                 com.utako.app.data.ThemeStyle.PAPER -> "Cream paper, dark ink, monospace"
                 com.utako.app.data.ThemeStyle.SAKUGA -> "Lavender, pink and ink"
-                com.utako.app.data.ThemeStyle.NEO -> "Blue page, white cards, hard shadows"
+                com.utako.app.data.ThemeStyle.NEO -> "Accent page, white cards, hard shadows"
             }
         }, onClick = { styleMenu = true }) { Action(com.utako.app.data.ThemeStyle.entries[style.ordinal].label) }
         DropdownMenu(styleMenu, { styleMenu = false }, containerColor = Palette.surface) {
@@ -337,7 +337,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
             }
         }
         if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when another theme is picked.")
-        if (neo) Item("Neo Brutalism credit", "After neobrutalism.dev/styling (MIT). Light and dark blue palettes; saved colours and glass return when another theme is picked.")
+        if (neo) Item("Neo Brutalism credit", "After neobrutalism.dev/styling (MIT). Blue keeps its exact light and dark page; other accents tint the page from their hue. Glass returns when another theme is picked.")
     }
     if (!paper) Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }

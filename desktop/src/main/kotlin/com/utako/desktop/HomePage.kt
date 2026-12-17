@@ -90,7 +90,7 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
 
     ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
     LazyColumn(scrollModifier, state = list) {
-        // Neo Brutalism: a flat blue page, so Home keeps its text in bordered cards instead of over a picture
+        // Neo Brutalism draws Home's banner as a bordered card below the top row
         if (Palette.neoStyle) item { Box(Modifier.fillMaxWidth().height(14.dp)) }
         if (hero == null && lists.isEmpty()) item {
             Kicker("Welcome")
@@ -435,6 +435,9 @@ private fun Tile(art: String? = null, onClick: () -> Unit, size: androidx.compos
         if (!Palette.neoStyle) image?.let {
             androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.75f)))))
+        } else image?.let {
+            androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().clip(shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().clip(shape).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.8f)))))
         }
         content()
     }

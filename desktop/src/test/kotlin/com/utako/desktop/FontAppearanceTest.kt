@@ -32,16 +32,27 @@ class FontAppearanceTest {
         val beforeSakuga = Palette.sakugaStyle
         val beforePaper = Palette.paperStyle
         val beforeDark = Palette.dark
+        val beforeAccent = Palette.accentChoice
+        val beforeCustom = Palette.custom
         try {
             Palette.sakugaStyle = false; Palette.paperStyle = false; Palette.neoStyle = true
             Palette.dark = false
-            val light = neoColors(false)
+            // Blue is neobrutalism.dev's page; palette accent is the picked choice
+            Palette.accentChoice = AccentChoice.BLUE
+            Palette.custom = null
+            val light = neoColors(false, NeoMain)
             assertEquals(androidx.compose.ui.graphics.Color(0xFFDCEBFE), Palette.bg)
             assertEquals(light.surface, Palette.surface)
             assertEquals(light.onSurface, Palette.ink)
             assertEquals(light.primary, Palette.accent)
             assertEquals(light.onPrimary, Palette.onAccent)
             assertEquals(light.error, Palette.danger)
+            // Another accent tints the page and sets the primary
+            Palette.accentChoice = AccentChoice.EMBER
+            val ember = neoColors(false, AccentChoice.EMBER.light)
+            assertEquals(ember.background, Palette.bg)
+            assertEquals(AccentChoice.EMBER.light, Palette.accent)
+            Palette.accentChoice = AccentChoice.BLUE
             val resources = (Albert as androidx.compose.ui.text.font.FontListFontFamily).map {
                 (it as androidx.compose.ui.text.platform.ResourceFont).name
             }
@@ -52,13 +63,15 @@ class FontAppearanceTest {
             assertEquals(5f, uiShape(androidx.compose.ui.unit.Dp(12f)).topStart.toPx(
                 androidx.compose.ui.geometry.Size(100f, 100f), androidx.compose.ui.unit.Density(1f)))
             // dark is the dark blue scheme with white borders
+            Palette.accentChoice = AccentChoice.BLUE
             Palette.dark = true
-            assertEquals(neoColors(true).background, Palette.bg)
-            assertEquals(neoColors(true).onSurface, Palette.ink)
-            assertEquals(neoColors(true).outline, Palette.line)
+            assertEquals(neoColors(true, NeoMain).background, Palette.bg)
+            assertEquals(neoColors(true, NeoMain).onSurface, Palette.ink)
+            assertEquals(neoColors(true, NeoMain).outline, Palette.line)
             assertTrue(javaClass.classLoader.getResource("licenses/neobrutalism-MIT.txt") != null)
         } finally {
             Palette.neoStyle = beforeNeo; Palette.sakugaStyle = beforeSakuga; Palette.paperStyle = beforePaper; Palette.dark = beforeDark
+            Palette.accentChoice = beforeAccent; Palette.custom = beforeCustom
         }
     }
 

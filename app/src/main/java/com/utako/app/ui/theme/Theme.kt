@@ -50,8 +50,8 @@ fun MusicTheme(
     val neo = neoStyle && !sakuga && !paper
     val flat = paper || sakuga || neo
     val dark = !paper && when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val colors = if (sakuga) sakugaColors(dark) else if (paper) paperColors(accent) else if (neo) neoColors(dark) else if (dark) darkColors(accent, black) else lightColors(accent)
-    val activeAccent = if (sakuga) SakugaAccent else if (neo) NeoAccent else accent
+    val colors = if (sakuga) sakugaColors(dark) else if (paper) paperColors(accent) else if (neo) neoColors(dark, accent) else if (dark) darkColors(accent, black) else lightColors(accent)
+    val activeAccent = if (sakuga) SakugaAccent else accent
     // the status and gesture bar icons follow the app's theme, not the phone's, when Settings forces one
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {

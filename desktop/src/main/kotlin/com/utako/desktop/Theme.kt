@@ -53,7 +53,12 @@ object Palette {
 
     private val sakugaPalette = derivedStateOf { sakugaColors(dark) }
     internal val sakuga get() = sakugaPalette.value
-    private val neoPalette = derivedStateOf { neoColors(dark) }
+    private val neoPalette = derivedStateOf {
+        val a = custom?.let { Pair(it.first, it.second) } ?: Pair(accentChoice.dark, accentChoice.light)
+        // Blue keeps neobrutalism.dev's exact #5294FF; other accents tint the page and drive the accent
+        val blue = accentChoice == AccentChoice.BLUE && custom == null
+        neoColors(dark, if (blue) NeoMain else if (dark) a.first else a.second)
+    }
     internal val neo get() = neoPalette.value
     val bg get() = if (sakugaStyle) sakuga.background else if (neoStyle) neo.background else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
     val surface get() = if (sakugaStyle) sakuga.surface else if (neoStyle) neo.surface else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
@@ -64,7 +69,7 @@ object Palette {
     // paper is a light page: it takes the picked accent's light shade
     val accent get() = if (sakugaStyle) sakuga.primary else if (neoStyle) neo.primary else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
         ?: if (paperStyle) accentChoice.light else if (dark) accentChoice.dark else accentChoice.light
-    // text on the accent: the deeper light-theme shade takes white, the bright dark-theme one takes dark ink
+    // text on the accent: white on the deep light-theme shade (an overdue orange/red stays dark ink on the dark shade)
     val onAccent get() = if (sakugaStyle) sakuga.onPrimary else if (neoStyle) neo.onPrimary else if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
     val danger get() = if (sakugaStyle) sakuga.error else if (neoStyle) neo.error else if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
 }

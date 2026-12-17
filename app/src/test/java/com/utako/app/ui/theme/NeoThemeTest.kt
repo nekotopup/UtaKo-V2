@@ -50,6 +50,23 @@ class NeoThemeTest {
         }
     }
 
+    @Test fun accentDrivesNeoPageAndPrimary() {
+        val blueLight = neoColors(false, NeoAccent)
+        val ember = AccentChoice.EMBER.accent!!
+        val emberLight = neoColors(false, ember)
+        // Blue keeps neobrutalism.dev's exact page; other accents tint it
+        assertEquals(Color(0xFFDCEBFE), blueLight.background)
+        assertEquals(ember.light, emberLight.primary)
+        assertTrue(emberLight.background != blueLight.background)
+        // every page still carries readable text in both modes
+        for (dark in listOf(false, true)) for (accent in listOf(com.utako.app.ui.theme.Accent(Color(0xFFFF8A3D), Color(0xFFC2410C)), AccentChoice.BLUE.accent!!, NeoAccent, AccentChoice.GOLDEN.accent!!)) with(neoColors(dark, accent)) {
+            assertTrue("dark=$dark", contrast(onBackground, background) >= 4.5f)
+            assertTrue("dark=$dark", contrast(onPrimary, primary) >= 4.5f)
+            assertTrue("dark=$dark", contrast(onSurface, surface) >= 4.5f)
+            assertTrue("dark=$dark", contrast(onSurfaceVariant, surfaceContainerHigh) >= 4.5f)
+        }
+    }
+
     @Test fun presetUsesFiveDpCornersAndDmSansAndRestoresSavedChoices() {
         val neo = mutableStateOf(true)
         val saved = AccentChoice.BLUE.accent!!
@@ -139,7 +156,7 @@ class NeoThemeTest {
         var view: android.view.View? = null
         compose.setContent {
             view = androidx.compose.ui.platform.LocalView.current
-            MusicTheme(mode = ThemeMode.LIGHT, neoStyle = true) {
+            MusicTheme(mode = ThemeMode.LIGHT, accent = NeoAccent, neoStyle = true) {
                 Box(Modifier.size(100.dp).background(MaterialTheme.colorScheme.background)) {
                     Box(Modifier.size(40.dp).neoPanel(MaterialTheme.colorScheme.surface, RoundedCornerShape(NeoRadius)))
                 }

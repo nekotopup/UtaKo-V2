@@ -270,7 +270,7 @@ class Settings(private val prefs: Prefs) {
     /** Paper preset overrides appearance without replacing the saved choices. */
     val paperStyle: StateFlow<Boolean> = _paperStyle
     private val _neoStyle = MutableStateFlow(_themeStyle.value == ThemeStyle.NEO)
-    /** Neo Brutalism preset: thick ink borders, hard offset shadows, DM Sans and its blue palette. */
+    /** Neo Brutalism preset: thick ink borders, hard offset shadows, DM Sans and a page tinted from the accent (Blue keeps the original). */
     val neoStyle: StateFlow<Boolean> = _neoStyle
     private fun readThemeStyle(): ThemeStyle {
         prefs.getString(THEME_STYLE, null)?.let { name -> ThemeStyle.entries.firstOrNull { it.name == name }?.let { return it } }

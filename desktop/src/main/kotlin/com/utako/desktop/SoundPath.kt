@@ -245,7 +245,7 @@ fun SoundPathPanel(services: Services, width: Dp, onClose: () -> Unit, onEqualiz
     val groups = soundPathGroups(m, s, out, state.current?.id?.let(coming::get))
     val reason = soundPathReason(m, s, out)
     val rail = Palette.ink.copy(alpha = .14f)
-    Column(modifier.width(width).fillMaxHeight().edgeLine().liquidSurface(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
+    Column(modifier.width(width).fillMaxHeight().edgeLine().sideSurface().padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Sound path", fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = Palette.ink, modifier = Modifier.weight(1f))
             Tip("Close") { Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Text("×", fontSize = 22.sp, color = Palette.ink2) } }

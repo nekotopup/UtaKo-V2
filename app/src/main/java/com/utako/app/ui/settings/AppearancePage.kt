@@ -122,17 +122,17 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             "Your colours and layout, with Light, Dark or Pure black.",
                             "Cream paper, dark ink, your chosen accent and monospace text.",
                             "Lavender controls, bold ink borders and hard shadows. Play bursts into smoke and shards; Shuffle flicks pink wedges.",
-                            "Neo Brutalism: blue page, white cards, thick black borders, hard shadows and DM Sans.",
+                            "Neo Brutalism: flat page tinted from your accent, white cards, thick black borders, hard shadows and DM Sans.",
                         ),
                     ) { settings.setThemeStyle(com.utako.app.data.ThemeStyle.entries[it]) }
                     if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (neo) Text("After neobrutalism.dev/styling (MIT). Light and dark blue palettes; your colours and glass return when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (neo) Text("After neobrutalism.dev/styling (MIT). Blue keeps its exact light and dark page; other accents tint the page from their hue. Glass returns when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
             if (!paper) item {
                 AppearanceCard("Colours") {
                     if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (neo) Text("Neo Brutalism uses its own blue palette, light or dark. Your accent and glass return when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (neo) Text("Neo Brutalism follows your accent colour, light or dark; Blue keeps its original page. Glass returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
                     val labels = listOf("Phone", "Light", "Dark", "Pure black")
                     val selected = if (theme == ThemeMode.DARK && black) 3 else theme.ordinal

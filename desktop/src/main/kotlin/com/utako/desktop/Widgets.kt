@@ -113,7 +113,10 @@ fun Modifier.glassFill(): Modifier = if (Palette.neoStyle) neoPanel(Palette.surf
     else liquidSurface((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.45f else 0.6f), CircleShape)
 
 /** A hairline down the left edge: where a side panel meets the page. */
-fun Modifier.edgeLine() = drawBehind { drawLine(Palette.ink.copy(alpha = 0.1f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }
+fun Modifier.edgeLine() = drawBehind {
+    val neo = Palette.neoStyle
+    drawLine(if (neo) Palette.line else Palette.ink.copy(alpha = 0.1f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), (if (neo) NeoBorderWidth else 1.dp).toPx())
+}
 
 @Composable
 fun Chip(text: String, on: Boolean, onClick: () -> Unit) {

@@ -211,8 +211,8 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
             val compact = maxWidth < 1150.dp
             Row(Modifier.fillMaxSize().hazeSource(haze)) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                // Home's picture runs behind the top row (not in Neo Brutalism, which keeps a flat page)
-                androidx.compose.animation.AnimatedVisibility(route == Route.Home && !nowPlaying && !Palette.neoStyle, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
+                // Home's picture runs behind the top row
+                androidx.compose.animation.AnimatedVisibility(route == Route.Home && !nowPlaying, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
                     HomeBanner(services, homeList, base, Modifier.hazeSource(bannerHaze, zIndex = 1f))
                 }
                 androidx.compose.animation.AnimatedVisibility(nowPlaying && !Palette.neoStyle, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {

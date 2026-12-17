@@ -27,7 +27,7 @@ import com.utako.app.player.PlayerUiState
 @Composable
 fun QueuePanel(services: Services, state: PlayerUiState, width: Dp, onClose: () -> Unit, modifier: Modifier = Modifier) {
     var tab by remember { mutableStateOf(0) }
-    Column(modifier.width(width).fillMaxHeight().edgeLine().liquidSurface(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)).padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
+    Column(modifier.width(width).fillMaxHeight().edgeLine().sideSurface().padding(top = 14.dp, start = 24.dp, end = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             listOf("Queue", "Recently played").forEachIndexed { i, label ->
                 HoverTab(label, tab == i, 14.sp, 0.sp) { tab = i }
@@ -57,7 +57,7 @@ private fun QueueTab(services: Services, state: PlayerUiState) {
             item { Heading("Now playing") }
             // the song playing on a card of its own, with a little beat beside it
             item {
-                Box(Modifier.fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(RoundedCornerShape(12.dp))).liquidSurface(Palette.ink.copy(alpha = 0.07f), RoundedCornerShape(12.dp), Palette.ink.copy(alpha = 0.1f)).padding(vertical = 4.dp, horizontal = 4.dp)) {
+                Box(Modifier.fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(RoundedCornerShape(12.dp))).liquidSurface(Palette.high, RoundedCornerShape(12.dp), Palette.ink.copy(alpha = 0.1f)).padding(vertical = 4.dp, horizontal = 4.dp)) {
                     SongRow(cur, onClick = {}, playing = state.wantsPlay)
                 }
             }

@@ -83,9 +83,15 @@ internal fun Modifier.liquidChrome(haze: HazeState?, shape: Shape, animated: Boo
 /** ponytail: static glass on cards/small controls avoids transition flashes; add blur only after profiling. */
 fun Modifier.liquidSurface(fallback: Color, shape: Shape = RectangleShape, border: Color? = null): Modifier =
     if (Palette.sakugaStyle) sakugaPanel(fallback.compositeOver(Palette.surface))
-    else if (Palette.neoStyle) neoPanel(fallback, shape)
+    // glass tints have no meaning in Neo: a see-through fallback becomes the flat card fill
+    else if (Palette.neoStyle) neoPanel(if (fallback.alpha < 1f) Palette.surface else fallback, shape)
     else if (!Palette.liquidGlass) background(fallback).then(if (border == null) Modifier else Modifier.border(1.dp, border, shape))
     else background(liquidTint(Palette.dark)).liquidSheen(shape)
+
+/** The right-side panel's face: flat white/dark card in Neo, a see-through wash everywhere else. */
+fun Modifier.sideSurface(): Modifier =
+    if (Palette.neoStyle) background(Palette.surface)
+    else liquidSurface(if (Palette.dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f))
 
 /** Filled primary/accent buttons keep their semantic colour; the sheen does not cover content. */
 internal fun Modifier.liquidSheen(shape: Shape): Modifier = if (!Palette.liquidGlass || Palette.neoStyle) this else
