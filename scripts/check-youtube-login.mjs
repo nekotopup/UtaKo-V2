@@ -14,9 +14,11 @@ for (const source of [android, windows]) {
 }
 assert.match(android, /ENABLE_EPHEMERAL_BROWSING/, 'Android tab shares no cookies with the device browser');
 assert.match(android, /putBoolean\("androidx\.browser\.customtabs\.extra\.ENABLE_EPHEMERAL_BROWSING", true\)/);
-const card = profile.split('internal fun ProfileCard()')[1].split('internal fun YouTubeBrowser()')[0];
-assert.match(card, /YouTubeBrowser\(\)/);
-assert.doesNotMatch(card, /Routes\.ACCOUNT|Sync Utako account|YouTube account and private playlists/);
+const card = profile.split('internal fun ProfileCard(')[1].split('internal fun YouTubeBrowser()')[0];
+assert.doesNotMatch(card, /YouTubeBrowser\(\)|Sign in to YouTube/);
+assert.match(card, /Routes\.ACCOUNT/);
+assert.match(card, /Sign in to Utako/);
+assert.doesNotMatch(card, /Sync Utako account|YouTube account and private playlists/);
 const launch = windows.split('init {')[1].split('fun cookies()')[0];
 assert.match(launch, /--new-window/);
 assert.doesNotMatch(launch, /--app=|--remote-debugging|--headless/);

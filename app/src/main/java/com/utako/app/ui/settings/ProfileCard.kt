@@ -40,6 +40,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.utako.app.MusicApp
+import com.utako.app.Routes
 import com.utako.app.data.supabase.AccountBrowser
 import com.utako.app.data.supabase.AuthError
 import com.utako.app.data.supabase.Supabase
@@ -52,7 +54,9 @@ import com.utako.app.ui.theme.neoPanel
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun ProfileCard() {
+internal fun ProfileCard(onOpen: (String) -> Unit) {
+    val c = (LocalContext.current.applicationContext as MusicApp).container
+    val email by c.account.email.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val frame = if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.uiShape(24.dp) else if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
@@ -62,7 +66,16 @@ internal fun ProfileCard() {
         ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        YouTubeBrowser()
+        Text("Utako account", style = MaterialTheme.typography.titleLarge)
+        val signedInEmail = email
+        if (signedInEmail == null) {
+            Text("Sign in with Google to sync playlists, listening history and last position across devices.",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            if (c.supabase.configured) Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to Utako") }
+        } else {
+            Text(signedInEmail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+            Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.fillMaxWidth()) { Text("Manage account") }
+        }
     }
 }
 
@@ -96,7 +109,7 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
     val scheme = MaterialTheme.colorScheme
     if (expanded) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (currentEmail == null) Text("Sign in to YouTube", style = MaterialTheme.typography.titleLarge)
+            if (currentEmail == null) Text("Sign in to Utako", style = MaterialTheme.typography.titleLarge)
             Text("Verify your email with Google to sync your Utako library. Your YouTube web account is connected separately.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             OutlinedTextField(

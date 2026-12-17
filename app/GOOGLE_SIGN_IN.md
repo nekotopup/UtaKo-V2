@@ -2,7 +2,7 @@
 
 ## Local YouTube Music account and private library (no Data API v3)
 
-Android Settings now shows only **Sign in to YouTube**. The **Sync Utako account** and **YouTube account and private playlists** shortcuts are temporarily hidden; stored accounts and libraries are not deleted. The remaining button opens Google's email/phone sign-in form (`accounts.google.com/v3/signin/identifier`, `prompt=login`) in an ephemeral browser-owned tab, so the accounts already signed in on the phone are not listed and the tab shares no cookies with the device browser. Enter email and password on Google's page. This signs in the browser tab only, not Utako.
+Android Settings shows the **Utako account** card: **Sign in to Utako** opens the Account page for optional Supabase sync (Google email sign-in, `com.utako.app://account/callback`). The Account page also has **Sign in to YouTube** for the local YouTube Music web login (`accounts.google.com/v3/signin/identifier`, `prompt=login`) in an ephemeral browser-owned tab, so accounts already signed in on the phone are not listed and the tab shares no cookies with the device browser. Enter email and password on Google's page; that signs in the browser tab only, not Utako.
 
 Windows: Settings → **YouTube account** → **Sign in**. A separate, fresh normal Chrome/Edge window opens Google's email/phone sign-in form (`prompt=login`) without remote debugging; existing browser accounts are not read or listed. Finish Google's verification, wait for YouTube Music, **close that separate browser window**, then click **Connect** in Utako. Only then does Utako reopen its temporary profile headlessly with a local debugging connection to read the session. Google can still reject sign-in for account/browser policy reasons; no bypass is used. No Google Cloud project, OAuth client or YouTube Data API v3 is needed. An installed Chrome or Edge browser is required.
 
@@ -34,7 +34,7 @@ Copy a public or unlisted playlist link from YouTube and paste it into Utako's *
 1. Set `supabaseUrl` and `supabaseKey` using the project URL and publishable/anon key, never a service-role key.
 2. Enable Google in Supabase Authentication → Providers. This optional OAuth flow still needs a Google **Web application** client; keep its secret on Supabase, never in the APK. Its Google redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`.
 3. Allow `com.utako.app://account/callback**` in Supabase Authentication → URL Configuration → Redirect URLs. Keep existing c21 web entries.
-4. Open Account, under **Sign in to YouTube**, enter your Google email and tap **Authorize sync**. Only `openid email profile` are requested. YouTube Data API v3 and `youtube.readonly` are not required.
+4. Open **Account** → **Sign in to Utako**, enter your Google email and tap **Authorize sync**. Only `openid email profile` are requested. YouTube Data API v3 and `youtube.readonly` are not required.
 
 The Supabase session and PKCE attempt remain in `noBackupFilesDir/account.json`. YouTube web cookies are separate. Neither login signs in to the other account.
 
