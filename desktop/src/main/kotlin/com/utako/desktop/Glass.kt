@@ -43,6 +43,7 @@ internal val LiquidReflections = listOf(
 /** Navbar and player share the existing backdrop; reflections are drawn behind, never over controls. */
 @Composable
 internal fun Modifier.liquidChrome(haze: HazeState?, shape: Shape, animated: Boolean = false): Modifier {
+    if (Palette.neoStyle) return neoPanel(Palette.surface, shape)
     if (!Palette.liquidGlass) return this
     val dark = Palette.dark
     val tint = liquidChromeTint(dark)
@@ -82,11 +83,12 @@ internal fun Modifier.liquidChrome(haze: HazeState?, shape: Shape, animated: Boo
 /** ponytail: static glass on cards/small controls avoids transition flashes; add blur only after profiling. */
 fun Modifier.liquidSurface(fallback: Color, shape: Shape = RectangleShape, border: Color? = null): Modifier =
     if (Palette.sakugaStyle) sakugaPanel(fallback.compositeOver(Palette.surface))
+    else if (Palette.neoStyle) neoPanel(fallback, shape)
     else if (!Palette.liquidGlass) background(fallback).then(if (border == null) Modifier else Modifier.border(1.dp, border, shape))
     else background(liquidTint(Palette.dark)).liquidSheen(shape)
 
 /** Filled primary/accent buttons keep their semantic colour; the sheen does not cover content. */
-internal fun Modifier.liquidSheen(shape: Shape): Modifier = if (!Palette.liquidGlass) this else
+internal fun Modifier.liquidSheen(shape: Shape): Modifier = if (!Palette.liquidGlass || Palette.neoStyle) this else
     background(LiquidSheen).border(1.dp, Brush.linearGradient(listOf(
         Color.White.copy(alpha = if (Palette.dark) .22f else .65f),
         Palette.ink.copy(alpha = .06f),

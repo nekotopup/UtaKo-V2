@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -48,15 +47,19 @@ import com.utako.app.data.youtube.YouTubeAccount
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.components.Cover
+import com.utako.app.ui.theme.Button
+import com.utako.app.ui.theme.neoPanel
 import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun ProfileCard() {
     val scheme = MaterialTheme.colorScheme
-    val frame = if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
+    val frame = if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.uiShape(24.dp) else if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(frame)
-            .background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, frame).padding(20.dp),
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().then(
+            if (com.utako.app.ui.theme.LocalNeoStyle.current) Modifier.neoPanel(scheme.surface, frame)
+            else Modifier.clip(frame).background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, frame),
+        ).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         YouTubeBrowser()

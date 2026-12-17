@@ -1,6 +1,7 @@
 package com.utako.app.ui.nowplaying
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.Interaction
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
@@ -108,6 +111,7 @@ internal fun PlayerSlider(
             }
         }
         val sakuga = LocalSakugaStyle.current && enabled && durationMs > 0
+        val neo = com.utako.app.ui.theme.LocalNeoStyle.current
         Slider(
             value = progress, onValueChange = onValueChange,
             onValueChangeFinished = {
@@ -118,7 +122,8 @@ internal fun PlayerSlider(
             interactionSource = interaction,
             colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor),
             thumb = {
-                if (!sakuga && style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(activeColor))
+                if (neo && enabled) Box(Modifier.size(18.dp).clip(RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)).background(activeColor).border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)))
+                else if (!sakuga && style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(activeColor))
                 else Spacer(Modifier.size(0.dp, 20.dp))
             },
             track = {

@@ -87,6 +87,7 @@ import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.LocalPaperStyle
 import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.neoPanel
 import com.utako.app.ui.theme.sakugaPanel
 import com.utako.app.ui.theme.sakugaPress
 
@@ -157,13 +158,14 @@ fun NowPlayingContent(
     val dark = com.utako.app.ui.theme.isDark()
     val sakuga = LocalSakugaStyle.current
     val scheme = MaterialTheme.colorScheme
-    val top = if (sakuga) scheme.background else if (dark) cover else pale(cover, .3f, .91f)
-    val bottom = if (sakuga) scheme.background else if (dark) lerp(cover, Color.Black, .6f) else pale(cover, .15f, .955f)
-    val ink = if (sakuga) scheme.onBackground else if (dark) Color.White else Color(0xFF15181C)
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current
+    val top = if (sakuga || neo) scheme.background else if (dark) cover else pale(cover, .3f, .91f)
+    val bottom = if (sakuga || neo) scheme.background else if (dark) lerp(cover, Color.Black, .6f) else pale(cover, .15f, .955f)
+    val ink = if (sakuga || neo) scheme.onBackground else if (dark) Color.White else Color(0xFF15181C)
     // white status icons over the cover's dark shade; on a pale page in lyrics or queue mode, dark ones
     val view = androidx.compose.ui.platform.LocalView.current
     val bars = remember(view) { (view.context as? android.app.Activity)?.window?.takeIf { !view.isInEditMode }?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) } }
-    val lightStatus = !dark && mode != NowPlayingMode.Cover
+    val lightStatus = if (neo) !dark else !dark && mode != NowPlayingMode.Cover
     androidx.compose.runtime.SideEffect { bars?.isAppearanceLightStatusBars = lightStatus; bars?.isAppearanceLightNavigationBars = !dark }
     androidx.compose.runtime.DisposableEffect(bars, dark) { onDispose { bars?.isAppearanceLightStatusBars = !dark; bars?.isAppearanceLightNavigationBars = !dark } }
     val output = rememberOutput()
@@ -172,7 +174,7 @@ fun NowPlayingContent(
     val sung = remember(trimStart, position, lyricsShift) { { position() + trimStart + lyricsShift } }
     val blur by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, song.id, client) { value = com.utako.app.ui.components.coverBlur(client, song.thumbnailUrl, song.localThumbPath, files) }
     val ambientColors = remember(blur) { blur?.let { image -> ambientPalette(image) } }
-    val ambientVisible = !sakuga && !LocalPaperStyle.current && ambient && ambientShownIn(mode)
+    val ambientVisible = !sakuga && !LocalPaperStyle.current && !com.utako.app.ui.theme.LocalNeoStyle.current && ambient && ambientShownIn(mode)
     // pure black keeps a near-black page; otherwise the veil is the cover colour, deep or pale
     val black = dark && MaterialTheme.colorScheme.background == Color.Black
     val veilTop = if (black) Color(0xFF0B0B0C) else top
@@ -183,7 +185,7 @@ fun NowPlayingContent(
     com.utako.app.ui.theme.GlassBackdrop(modifier.fillMaxSize(), background = {
         Box(Modifier.fillMaxSize().drawBehind {
             drawRect(Brush.verticalGradient(listOf(veilTop, veilBottom)))
-            blur?.takeUnless { sakuga }?.let { b ->
+            blur?.takeUnless { sakuga || neo }?.let { b ->
                 val scale = maxOf(size.width / b.width, size.height / b.height)
                 val w = b.width * scale; val h = b.height * scale
                 drawImage(
@@ -239,6 +241,7 @@ fun NowPlayingContent(
 @Composable
 private fun PlayerSurface(shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, alpha: Float = com.utako.app.ui.theme.GlassTint.LIQUID_ALPHA, content: @Composable BoxScope.() -> Unit) {
     if (LocalSakugaStyle.current) Box(modifier.sakugaPanel(shape = shape), content = content)
+    else if (com.utako.app.ui.theme.LocalNeoStyle.current) Box(modifier.neoPanel(shape = androidx.compose.foundation.shape.RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)), content = content)
     else if (LocalLiquidGlass.current) GlassSurface(shape, modifier, alpha = alpha, content = content)
     else Box(modifier, content = content)
 }

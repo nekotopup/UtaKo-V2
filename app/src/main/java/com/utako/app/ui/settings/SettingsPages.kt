@@ -31,6 +31,8 @@ import com.utako.app.data.UpdateState
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.components.ScreenHeader
+import com.utako.app.ui.theme.Button
+import com.utako.app.ui.theme.neoPanel
 
 /** The frame every settings sub-page shares: a header with Back, then the cards. */
 @Composable
@@ -215,7 +217,7 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
         Group("Community") {
             Item("Discord server", "Questions, bug reports and ideas.", onClick = { runCatching { links.openUri("https://discord.gg/vUT5kWmkgX") } })
         }
-        androidx.compose.material3.Button(
+        Button(
             onClick = { runCatching { links.openUri("https://tako.id/nekosupply") } },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp).fillMaxWidth().heightIn(min = 56.dp),
         ) { Text("Traktir kopi") }
@@ -228,10 +230,13 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
 private fun DeveloperHero() {
     val scheme = MaterialTheme.colorScheme
     val paper = com.utako.app.ui.theme.LocalPaperStyle.current
-    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else com.utako.app.ui.theme.uiShape(22.dp)
     androidx.compose.foundation.layout.Box(
         Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().heightIn(min = 300.dp)
-            .clip(shape).background(scheme.surfaceContainerHigh),
+            .then(
+                if (com.utako.app.ui.theme.LocalNeoStyle.current) Modifier.neoPanel(scheme.surfaceContainerHigh, shape)
+                else Modifier.clip(shape).background(scheme.surfaceContainerHigh),
+            ),
     ) {
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.name_photo), null,

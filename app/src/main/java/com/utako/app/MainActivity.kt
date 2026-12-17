@@ -202,7 +202,8 @@ class MainActivity : ComponentActivity() {
             val weight by container.settings.fontWeight.collectAsStateWithLifecycle()
             val paperStyle by container.settings.paperStyle.collectAsStateWithLifecycle()
             val sakugaStyle by container.settings.sakugaStyle.collectAsStateWithLifecycle()
-            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle, sakugaStyle = sakugaStyle) {
+            val neoStyle by container.settings.neoStyle.collectAsStateWithLifecycle()
+            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle, sakugaStyle = sakugaStyle, neoStyle = neoStyle) {
                 AppShell(container, shared.value, { shared.value = null }, songLink.value, { songLink.value = null })
             }
         }
@@ -343,7 +344,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     val shading by c.settings.themeGlow.collectAsStateWithLifecycle()
     val shadingDark = com.utako.app.ui.theme.isDark()
     val shadedBase by androidx.compose.animation.animateColorAsState(
-        com.utako.app.ui.theme.themeBase(MaterialTheme.colorScheme.background, coverShade ?: com.utako.app.ui.theme.LocalAccent.current.forTheme(shadingDark), if (com.utako.app.ui.theme.LocalPaperStyle.current || com.utako.app.ui.theme.LocalSakugaStyle.current) com.utako.app.data.EffectLevel.OFF else shading, shadingDark),
+        com.utako.app.ui.theme.themeBase(MaterialTheme.colorScheme.background, coverShade ?: com.utako.app.ui.theme.LocalAccent.current.forTheme(shadingDark), if (com.utako.app.ui.theme.LocalPaperStyle.current || com.utako.app.ui.theme.LocalSakugaStyle.current || com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.data.EffectLevel.OFF else shading, shadingDark),
         androidx.compose.animation.core.tween(600), label = "shading base",
     )
 
@@ -406,7 +407,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                 com.utako.app.ui.theme.GlassBackdrop(Modifier.fillMaxSize(), background = {
                     if (route != Routes.SPOTIFRIED) {
                         // an artist's photo and a playlist's cover carry their own colour, under them the page stays plain
-                        val effect = if (artistPage || com.utako.app.ui.theme.LocalPaperStyle.current || com.utako.app.ui.theme.LocalSakugaStyle.current) com.utako.app.data.EffectLevel.OFF else glow
+                        val effect = if (artistPage || com.utako.app.ui.theme.LocalPaperStyle.current || com.utako.app.ui.theme.LocalSakugaStyle.current || com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.data.EffectLevel.OFF else glow
                         val tint = coverShade ?: com.utako.app.ui.theme.LocalAccent.current.forTheme(shadingDark)
                         if (liquidGlass) com.utako.app.ui.theme.LiquidGlassBackdrop(effect, shade = tint)
                         else TopGlow(effect, tint)

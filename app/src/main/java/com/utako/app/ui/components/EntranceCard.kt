@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.utako.app.ui.theme.neoPanel
 
 /** Height of the upper part when it holds an entrance, and the strip left above Radio when it is alone. */
 val ENTRANCE_UPPER = 92.dp
@@ -33,20 +35,27 @@ fun WaveCard(hasUpper: Boolean, live: Boolean, upper: @Composable () -> Unit, lo
     val seam = scheme.outlineVariant
     val lowerTone = scheme.surfaceContainerHigh
     val upperH: Dp = if (hasUpper) ENTRANCE_UPPER else ALONE_STRIP
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current
+    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 24.dp)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surface).drawBehind {
-            val line = wave(size, (upperH + 8.dp).toPx(), live, density)
-            val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-            drawPath(fill, lowerTone)
-            drawPath(line, seam, style = Stroke(1.6.dp.toPx()))
-        },
+        modifier.fillMaxWidth().then(
+            if (neo) Modifier.neoPanel(scheme.surface, shape)
+            else Modifier.clip(shape).background(scheme.surface).drawBehind {
+                val line = wave(size, (upperH + 8.dp).toPx(), live, density)
+                val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+                drawPath(fill, lowerTone)
+                drawPath(line, seam, style = Stroke(1.6.dp.toPx()))
+            },
+        ),
     ) {
         // always composed: Your rotation reads its week even while it has nothing to show yet
         Box(Modifier.fillMaxWidth().height(upperH)) { upper() }
         Spacer(Modifier.height(8.dp))
+        if (neo) Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(2.dp).background(scheme.outline))
         lower()
     }
 }
+
 
 /** The seam: a calm curve, or (live) two swings across the width, around the height [b]. [d] is pixels per dp. */
 internal fun wave(size: Size, b: Float, live: Boolean, d: Float): Path {

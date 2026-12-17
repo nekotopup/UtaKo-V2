@@ -45,9 +45,11 @@ import com.utako.app.BuildConfig
 import com.utako.app.data.ThemeMode
 import com.utako.app.ui.components.ScreenHeader
 import com.utako.app.data.UpdateState
+import com.utako.app.ui.theme.Button
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.LocalPaperStyle
 import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.neoPanel
 import com.utako.app.ui.theme.sakugaPanel
 import kotlinx.coroutines.flow.collect
 
@@ -64,6 +66,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     val appearance = when {
         LocalSakugaStyle.current -> "Sakuga VFX"
         LocalPaperStyle.current -> "Paper style"
+        com.utako.app.ui.theme.LocalNeoStyle.current -> "Neo Brutalism"
         else -> "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent"
     }
     val hideNonMusic by s.hideNonMusic.collectAsStateWithLifecycle()
@@ -154,7 +157,7 @@ private fun UpdateBanner(updates: com.utako.app.data.Updates) {
             Text("Version ${newer.version} is out", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
             Text(if (update is UpdateState.Downloading) "Downloading…" else "You have ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
-        if (update !is UpdateState.Downloading) androidx.compose.material3.Button(updates::update, colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary)) { Text("Update") }
+        if (update !is UpdateState.Downloading) Button(updates::update, colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary)) { Text("Update") }
     }
 }
 
@@ -179,10 +182,15 @@ internal fun NavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
 internal fun Group(title: String, content: @Composable () -> Unit) {
     if (title.isNotEmpty()) Text(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.NeoRadius else 18.dp)
     Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth()
-        .then(if (LocalSakugaStyle.current) Modifier.sakugaPanel() else Modifier.clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (LocalLiquidGlass.current) .12f else 1f)))) {
+        .then(
+            when {
+                LocalSakugaStyle.current -> Modifier.sakugaPanel()
+                com.utako.app.ui.theme.LocalNeoStyle.current -> Modifier.neoPanel(shape = shape)
+                else -> Modifier.clip(shape).background(MaterialTheme.colorScheme.surface.copy(alpha = if (LocalLiquidGlass.current) .12f else 1f))
+            },
+        )) {
         content()
     }
 }
@@ -237,12 +245,23 @@ internal val FADES = listOf(0, 2, 5, 8, 12)
 
 // off must still read as a switch on the dark card: a lighter track, an outline and a pale knob
 @Composable
-internal fun switchColors() = SwitchDefaults.colors(
-    checkedTrackColor = MaterialTheme.colorScheme.primary,
-    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+internal fun switchColors(): androidx.compose.material3.SwitchColors {
+    val scheme = MaterialTheme.colorScheme
+    if (com.utako.app.ui.theme.LocalNeoStyle.current) return SwitchDefaults.colors(
+        checkedThumbColor = if (com.utako.app.ui.theme.isDark()) scheme.onSurface else scheme.surface,
+        checkedTrackColor = scheme.primary,
+        checkedBorderColor = scheme.outline,
+        uncheckedThumbColor = scheme.surface,
+        uncheckedTrackColor = scheme.surfaceContainerHigh,
+        uncheckedBorderColor = scheme.outline,
+    )
+    return SwitchDefaults.colors(
+        checkedTrackColor = scheme.primary,
+        uncheckedTrackColor = scheme.surfaceContainerHigh,
+        uncheckedBorderColor = scheme.outline,
+        uncheckedThumbColor = scheme.onSurfaceVariant,
+    )
+}
 
 /** "today, 09.12", "yesterday, 21.40" or "3 Nov, 09.12": the phone's own time format. */
 @Composable

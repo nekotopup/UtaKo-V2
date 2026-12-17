@@ -310,7 +310,7 @@ fun SpeedPitchSheet(speed: Float, pitch: Int, onSpeed: (Float) -> Unit, onPitch:
                 )
                 androidx.compose.material3.OutlinedIconButton({ onPitch(pitch + 1) }, enabled = pitch < 6, modifier = Modifier.size(48.dp)) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
-            androidx.compose.material3.OutlinedButton(
+            com.utako.app.ui.theme.OutlinedButton(
                 onReset, Modifier.fillMaxWidth().padding(top = 20.dp).height(48.dp), enabled = speed != 1f || pitch != 0 || styleActive,
             ) { Text("Back to normal") }
         }
@@ -342,7 +342,7 @@ fun TrimSheet(
             Text("Plays ${clipText(t.keptMs(length))} of ${clipText(length)}", Modifier.padding(horizontal = 24.dp).padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 androidx.compose.material3.TextButton({ onSave(null); onDismiss() }, Modifier.height(48.dp)) { Text("Play the whole song") }
-                androidx.compose.material3.Button({ onSave(t.takeUnless { it.isWhole }); onDismiss() }, Modifier.height(48.dp)) { Text("Save") }
+                com.utako.app.ui.theme.Button({ onSave(t.takeUnless { it.isWhole }); onDismiss() }, Modifier.height(48.dp)) { Text("Save") }
             }
         }
     }
@@ -356,8 +356,8 @@ private fun TrimEdge(label: String, ms: Long, onNudge: (Long) -> Unit, listenLab
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(clipText(ms), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
         }
-        androidx.compose.material3.OutlinedButton({ onNudge(-1_000) }, Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("−1 s") }
-        androidx.compose.material3.OutlinedButton({ onNudge(1_000) }, Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("+1 s") }
+        com.utako.app.ui.theme.OutlinedButton({ onNudge(-1_000) }, Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("−1 s") }
+        com.utako.app.ui.theme.OutlinedButton({ onNudge(1_000) }, Modifier.height(48.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("+1 s") }
         androidx.compose.material3.FilledTonalIconButton(onListen, Modifier.size(48.dp)) { Icon(Icons.Play, listenLabel, Modifier.size(22.dp)) }
     }
 }

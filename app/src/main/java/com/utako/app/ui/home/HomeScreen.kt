@@ -95,6 +95,8 @@ import com.utako.app.ui.components.PlaylistTile
 import com.utako.app.ui.components.SectionTitle
 import com.utako.app.ui.components.SongRow
 import com.utako.app.ui.splashTarget
+import com.utako.app.ui.theme.LocalNeoStyle
+import com.utako.app.ui.theme.neoPanel
 import java.time.LocalTime
 
 @Composable
@@ -181,8 +183,9 @@ fun HomeContent(
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Greeting(Modifier.weight(1f).splashTarget("greeting"))
+                val neo = LocalNeoStyle.current
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface).clickable(onClickLabel = "Settings", onClick = onOpenSettings),
+                    Modifier.size(44.dp).then(if (neo) Modifier.clip(CircleShape).neoPanel(shape = CircleShape) else Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface)).clickable(onClickLabel = "Settings", onClick = onOpenSettings),
                     Alignment.Center,
                 ) { Icon(Icons.Settings, "Settings", Modifier.size(22.dp)) }
             }
@@ -272,7 +275,7 @@ fun HomeContent(
         artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists, fade)
         // the start card already offers this when no artists are picked
         if (recent.isEmpty() && playlists.isEmpty() && artists.artists.isNotEmpty()) item {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).fillMaxWidth().then(if (LocalNeoStyle.current) Modifier.neoPanel(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)) else Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface))) {
                 ImportWay(onImport)
             }
         }
@@ -378,16 +381,17 @@ private fun Hero(
     title: String, subtitle: String, art: @Composable () -> Unit, tag: String,
     controlIcon: ImageVector, controlLabel: String, openLabel: String, onOpen: () -> Unit, onControl: () -> Unit, accent: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(if (LocalNeoStyle.current) com.utako.app.ui.theme.NeoRadius else 22.dp)
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).fillMaxWidth().splashTarget("hero").clip(shape)
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).fillMaxWidth().splashTarget("hero")
+            .then(if (LocalNeoStyle.current) Modifier.neoPanel(scheme.surface, shape) else Modifier.clip(shape))
             .clickable(onClickLabel = openLabel, onClick = onOpen),
     ) {
-        Box(Modifier.matchParentSize()) { art() }
+        Box(Modifier.matchParentSize().clip(shape)) { art() }
         // always dark, in both themes: the words sit on a picture
         Box(
-            Modifier.matchParentSize().background(
+            Modifier.matchParentSize().clip(shape).background(
                 Brush.verticalGradient(0f to Color(0x6108090C), .34f to Color(0x1408090C), .64f to Color(0xB808090C), 1f to Color(0xEB08090C)),
             ),
         )
@@ -424,7 +428,9 @@ private fun HeroShape() {
 @Composable
 private fun StartCard(onSearch: () -> Unit, onImport: () -> Unit, onPickArtists: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).fillMaxWidth().splashTarget("hero").clip(RoundedCornerShape(22.dp)).background(scheme.surface)) {
+    val neo = LocalNeoStyle.current
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).fillMaxWidth().splashTarget("hero")
+        .then(if (neo) Modifier.neoPanel(scheme.surface, RoundedCornerShape(22.dp)) else Modifier.clip(RoundedCornerShape(22.dp)).background(scheme.surface))) {
         Text("Nothing played yet", Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 2.dp), style = MaterialTheme.typography.headlineSmall)
         Text("What you play shows up here.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         HorizontalDivider(color = scheme.outlineVariant)
@@ -474,7 +480,7 @@ private fun RecentCard(s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, sp
     Column(Modifier.width(140.dp).combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onPlay)) {
         Box {
             CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(140.dp).splashTarget(splashKey), RoundedCornerShape(14.dp), shelf = true)
-            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).background(Color(0xB80C0D10)), Alignment.Center) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(if (LocalNeoStyle.current) RoundedCornerShape(com.utako.app.ui.theme.NeoRadius) else CircleShape).background(Color(0xB80C0D10)), Alignment.Center) {
                 Icon(Icons.Play, null, Modifier.size(18.dp), tint = Color.White)
             }
         }
@@ -486,11 +492,14 @@ private fun RecentCard(s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, sp
 @Composable
 private fun MixCard(art: @Composable (Modifier) -> Unit, title: String, line: String, modifier: Modifier, onPlay: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val neo = LocalNeoStyle.current
+    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 20.dp)
     Row(
         // grows with very large text instead of cutting the words off
-        modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(scheme.primary.copy(alpha = .22f), scheme.surface), endX = 900f))
-            .background(scheme.surface.copy(alpha = .35f))
+        modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 86.dp)
+            .then(if (neo) Modifier.neoPanel(scheme.surface, shape) else Modifier.clip(shape)
+                .background(Brush.horizontalGradient(listOf(scheme.primary.copy(alpha = .22f), scheme.surface), endX = 900f))
+                .background(scheme.surface.copy(alpha = .35f)))
             .clickable(onClickLabel = "Play mix", onClick = onPlay)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,

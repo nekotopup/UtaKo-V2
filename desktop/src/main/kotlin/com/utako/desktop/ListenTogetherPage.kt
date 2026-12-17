@@ -201,8 +201,8 @@ fun ListenTogetherPage(manager: ListenTogether, player: MusicPlayer, onBack: () 
 
 @Composable
 private fun LTCard(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).liquidSurface(Palette.surface, shape).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    val shape = uiShape(20.dp)
+    Column(Modifier.fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(shape)).liquidSurface(Palette.surface, shape).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
 @Composable

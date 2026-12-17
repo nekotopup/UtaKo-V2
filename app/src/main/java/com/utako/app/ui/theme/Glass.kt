@@ -143,6 +143,10 @@ fun GlassSurface(
         Box(modifier.sakugaPanel(shape = shape), content = content)
         return
     }
+    if (LocalNeoStyle.current) {
+        Box(modifier.neoPanel(shape = shape), content = content)
+        return
+    }
     if (!LocalLiquidGlass.current || host == null) {
         // ponytail: standalone surfaces without an isolated source use tint; wrap their background in GlassBackdrop to blur.
         Box(modifier.clip(shape).background(scheme.surface), content = content)
@@ -213,6 +217,7 @@ fun GlassSurface(
 @Composable
 fun Modifier.glass(shape: Shape): Modifier {
     if (LocalSakugaStyle.current) return sakugaPanel(shape = shape)
+    if (LocalNeoStyle.current) return neoPanel(shape = shape)
     val dark = isDark()
     val tint = if (dark) GlassTint.dark else GlassTint.light
     return clip(shape).background(tint).border(1.dp,
@@ -223,3 +228,8 @@ fun Modifier.glass(shape: Shape): Modifier {
 fun Modifier.innerGlass(shape: Shape, fill: Color, alpha: Float = GlassTint.INNER_ALPHA): Modifier =
     if (!LocalLiquidGlass.current) clip(shape).background(fill)
     else clip(shape).background(fill.copy(alpha = fill.alpha * alpha)).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .12f), shape)
+
+/** A card face: flat fill in the normal theme, thick-bordered with a hard shadow in Neo Brutalism. */
+@Composable
+fun Modifier.neoCard(shape: Shape = MaterialTheme.shapes.medium, fill: Color = MaterialTheme.colorScheme.surface): Modifier =
+    if (LocalNeoStyle.current) neoPanel(fill, shape) else clip(shape).background(fill)

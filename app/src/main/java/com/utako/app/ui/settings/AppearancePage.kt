@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import com.utako.app.ui.theme.SakugaSwitch as Switch
 import androidx.compose.material3.Text
@@ -73,6 +72,8 @@ import com.utako.app.ui.theme.lightColors
 import com.utako.app.ui.theme.onAccent
 import com.utako.app.ui.theme.themeGlowAlpha
 import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.OutlinedButton
+import com.utako.app.ui.theme.neoPanel
 import com.utako.app.ui.theme.sakugaPanel
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -100,6 +101,8 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
     val paper by settings.paperStyle.collectAsStateWithLifecycle()
     val sakuga by settings.sakugaStyle.collectAsStateWithLifecycle()
+    val neo by settings.neoStyle.collectAsStateWithLifecycle()
+    val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
     var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
     var launcherError by remember { mutableStateOf(false) }
     var pickAccent by rememberSaveable { mutableStateOf(false) }
@@ -113,14 +116,23 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
             item { ThemePreview() }
             item {
                 AppearanceCard("Style") {
-                    AppearanceSwitch("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
-                    AppearanceSwitch("Sakuga VFX", "Play bursts into smoke, crystals and manga lettering. Switches splash and fast seeks leave a trail.", sakuga, settings::setSakugaStyle)
-                    if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when switched off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    AppearanceDropdown(
+                        "Theme", com.utako.app.data.ThemeStyle.entries.map { it.label }, themeStyle.ordinal,
+                        descriptions = listOf(
+                            "Your colours and layout, with Light, Dark or Pure black.",
+                            "Cream paper, dark ink, your chosen accent and monospace text.",
+                            "Lavender controls, bold ink borders and hard shadows. Play bursts into smoke and shards; Shuffle flicks pink wedges.",
+                            "Neo Brutalism: blue page, white cards, thick black borders, hard shadows and DM Sans.",
+                        ),
+                    ) { settings.setThemeStyle(com.utako.app.data.ThemeStyle.entries[it]) }
+                    if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (neo) Text("After neobrutalism.dev/styling (MIT). Light and dark blue palettes; your colours and glass return when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
             if (!paper) item {
                 AppearanceCard("Colours") {
-                    if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you turn it off.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (neo) Text("Neo Brutalism uses its own blue palette, light or dark. Your accent and glass return when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
                     val labels = listOf("Phone", "Light", "Dark", "Pure black")
                     val selected = if (theme == ThemeMode.DARK && black) 3 else theme.ordinal
@@ -165,7 +177,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             }
                         }
                     }
-                    if (!sakuga) {
+                    if (!sakuga && !neo) {
                         AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
                         AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
                         AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
@@ -194,7 +206,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
-            if (!paper && !sakuga) item {
+            if (!paper && !sakuga && !neo) item {
                 AppearanceCard("Shading effect") {
                     val dark = isDark()
                     OptionRow(EffectLevel.entries.map { it.label }, glow.ordinal, preview = { i ->
@@ -255,10 +267,17 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
 private fun AppearanceCard(title: String, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val sakuga = LocalSakugaStyle.current
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current
     Column(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-            .then(if (sakuga) Modifier.sakugaPanel() else Modifier.clip(if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else CardShape).background(scheme.surface))
-            .then(if (com.utako.app.ui.theme.LocalPaperStyle.current) Modifier.border(1.dp, scheme.outline) else Modifier)
+            .then(
+                when {
+                    sakuga -> Modifier.sakugaPanel()
+                    neo -> Modifier.neoPanel(scheme.surface, RoundedCornerShape(com.utako.app.ui.theme.NeoRadius))
+                    com.utako.app.ui.theme.LocalPaperStyle.current -> Modifier.clip(RoundedCornerShape(0.dp)).background(scheme.surface).border(1.dp, scheme.outline)
+                    else -> Modifier.clip(CardShape).background(scheme.surface)
+                },
+            )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -299,7 +318,12 @@ private fun AppearanceDropdown(
         }
     }
     if (expanded && enabled) androidx.compose.ui.window.Dialog(onDismissRequest = { expanded = false }) {
-        androidx.compose.material3.Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        val neo = com.utako.app.ui.theme.LocalNeoStyle.current
+        androidx.compose.material3.Surface(
+            shape = if (neo) RoundedCornerShape(com.utako.app.ui.theme.NeoRadius) else RoundedCornerShape(28.dp),
+            color = if (neo) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = if (neo) Modifier.neoPanel(MaterialTheme.colorScheme.surface, RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)) else Modifier,
+        ) {
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Text(title, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp),
                     style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -375,10 +399,11 @@ private fun OptionRow(
 @Composable
 private fun ThemePreview() {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current
+    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 24.dp)
     val glass = LocalLiquidGlass.current
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), Alignment.Center) {
-        Box(Modifier.size(128.dp, 226.dp).clip(shape).background(scheme.background).border(1.dp, scheme.outline, shape)) {
+        Box(Modifier.size(128.dp, 226.dp).then(if (neo) Modifier.neoPanel(scheme.background, shape) else Modifier.clip(shape).background(scheme.background).border(1.dp, scheme.outline, shape))) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height

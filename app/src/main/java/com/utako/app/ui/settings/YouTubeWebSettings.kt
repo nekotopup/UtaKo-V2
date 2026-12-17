@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +17,7 @@ import com.utako.app.data.source.Song
 import com.utako.app.data.youtube.YouTubeAccount
 import com.utako.app.data.youtube.YouTubeLoginActivity
 import com.utako.app.data.youtube.YouTubeWebAccount
+import com.utako.app.ui.theme.Button
 import kotlinx.coroutines.launch
 
 @Composable

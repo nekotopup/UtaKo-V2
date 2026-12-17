@@ -100,11 +100,13 @@ fun ApplyTheme(services: Services) {
     val weight by services.library.settings.fontWeight.collectAsState()
     val paper by services.library.settings.paperStyle.collectAsState()
     val sakuga by services.library.settings.sakugaStyle.collectAsState()
+    val neo by services.library.settings.neoStyle.collectAsState()
     Palette.sakugaStyle = sakuga
     Palette.paperStyle = paper && !sakuga
+    Palette.neoStyle = neo && !sakuga && !paper
     Palette.appFont = font
     Palette.fontWeight = weight
-    Palette.liquidGlass = liquidGlass && !Palette.paperStyle && !sakuga
+    Palette.liquidGlass = liquidGlass && !Palette.paperStyle && !sakuga && !Palette.neoStyle
     val system = androidx.compose.foundation.isSystemInDarkTheme()
     Palette.dark = !Palette.paperStyle && when (theme) { com.utako.app.data.ThemeMode.DARK -> true; com.utako.app.data.ThemeMode.LIGHT -> false; else -> system }
     val accentColor by services.library.settings.accentColor.collectAsState()
@@ -143,10 +145,10 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     // the window takes the colour of the cover that plays
     val cover = state.current?.let { it.thumbnailUrl ?: it.localThumbPath }
     val tint by produceState<Color?>(null, cover) { value = cover?.let { c -> Covers.load(artAt(c, false))?.tint() } }
-    Palette.glow = if (Palette.paperStyle || Palette.sakugaStyle) null else tint
+    Palette.glow = if (Palette.paperStyle || Palette.sakugaStyle || Palette.neoStyle) null else tint
     val glow by animateColorAsState(tint ?: Palette.accent, tween(600))
     val shading by lib.settings.themeGlow.collectAsState()
-    val shadingStrength = if (Palette.paperStyle || Palette.sakugaStyle) 0f else when (shading) { com.utako.app.data.EffectLevel.OFF -> 0f; com.utako.app.data.EffectLevel.SOFT -> 1f; com.utako.app.data.EffectLevel.STRONG -> 1.5f }
+    val shadingStrength = if (Palette.paperStyle || Palette.sakugaStyle || Palette.neoStyle) 0f else when (shading) { com.utako.app.data.EffectLevel.OFF -> 0f; com.utako.app.data.EffectLevel.SOFT -> 1f; com.utako.app.data.EffectLevel.STRONG -> 1.5f }
     val base by animateColorAsState(lerp(Palette.bg, tint ?: Palette.accent, (if (Palette.dark) 0.12f else 0.10f) * shadingStrength), tween(600))
 
     val update by services.library.updates.available.collectAsState()
@@ -209,11 +211,11 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
             val compact = maxWidth < 1150.dp
             Row(Modifier.fillMaxSize().hazeSource(haze)) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                // Home's picture runs behind the top row
-                androidx.compose.animation.AnimatedVisibility(route == Route.Home && !nowPlaying, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
+                // Home's picture runs behind the top row (not in Neo Brutalism, which keeps a flat page)
+                androidx.compose.animation.AnimatedVisibility(route == Route.Home && !nowPlaying && !Palette.neoStyle, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
                     HomeBanner(services, homeList, base, Modifier.hazeSource(bannerHaze, zIndex = 1f))
                 }
-                androidx.compose.animation.AnimatedVisibility(nowPlaying, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
+                androidx.compose.animation.AnimatedVisibility(nowPlaying && !Palette.neoStyle, enter = androidx.compose.animation.fadeIn(tween(350)), exit = androidx.compose.animation.fadeOut(tween(350))) {
                     NowPlayingBackdrop(state.current, base, Modifier.hazeSource(bannerHaze, zIndex = 1f))
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalBannerHaze provides bannerHaze) {

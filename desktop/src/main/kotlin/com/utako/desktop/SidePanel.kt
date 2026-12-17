@@ -114,7 +114,7 @@ private fun UpNext(services: Services, state: PlayerUiState, modifier: Modifier)
 private fun BarIcon(icon: ImageVector, name: String, tint: Color, pad: Dp = 6.dp, onClick: () -> Unit) =
     Tip(name) {
         val source = remember { MutableInteractionSource() }
-        Icon(icon, name, Modifier.size(34.dp).sakugaPress(source).clip(CircleShape)
+        Icon(icon, name, Modifier.size(34.dp).then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, CircleShape) else Modifier.sakugaPress(source)).clip(CircleShape)
             .clickable(source, LocalIndication.current, role = Role.Button, onClick = onClick).padding(pad), tint = tint)
     }
 
@@ -129,14 +129,20 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
     var showAdvancedSound by remember { mutableStateOf(false) }
     if (showSoundStyle) SoundStyleDialog(settings, { showSoundStyle = false }) { showSoundStyle = false; showAdvancedSound = true }
     if (showAdvancedSound) SpeedPitchDialog(settings) { showAdvancedSound = false }
+    val page = Palette.bg
+    val neo = Palette.neoStyle
     Row(
-        modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
-            // real glass: what scrolls behind the bar is blurred, then tinted
-            .then(if (Palette.sakugaStyle) Modifier.sakugaPanel() else if (Palette.liquidGlass) Modifier.liquidChrome(haze, RoundedCornerShape(18.dp)) else Modifier
-                .hazeEffect(haze) {
-                    style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = 28.dp)
-                }
-                .border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))).padding(horizontal = 18.dp),
+        modifier.fillMaxWidth().height(84.dp)
+            .then(
+                when {
+                    Palette.sakugaStyle -> Modifier.sakugaPanel()
+                    neo -> Modifier.neoPanel(Palette.surface, uiShape(18.dp))
+                    Palette.liquidGlass -> Modifier.liquidChrome(haze, RoundedCornerShape(18.dp))
+                    else -> Modifier.hazeEffect(haze) {
+                        style = HazeStyle(backgroundColor = Palette.bg, tint = HazeTint((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.4f else 0.5f)), blurRadius = 28.dp)
+                    }.border(1.dp, Palette.ink.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                },
+            ).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.weight(1f).songSwipeGestures(song.id, !song.isRadio, player::next, player::previous), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -153,9 +159,9 @@ fun PlayerBar(services: Services, state: PlayerUiState, haze: dev.chrisbanes.haz
                 if (!song.isRadio) BarIcon(Icons.Prev, "Previous", Palette.ink, 4.dp) { player.previous() }
                 Tip(if (state.wantsPlay) "Pause" else "Play") {
                     val source = remember { MutableInteractionSource() }
-                    Box(Modifier.size(42.dp).sakugaPress(source, primary = true).clip(CircleShape).background(Palette.ink)
+                    Box(Modifier.size(42.dp).then(if (neo) Modifier.neoPanel(Palette.accent, CircleShape) else Modifier.sakugaPress(source, primary = true).clip(CircleShape).background(Palette.ink))
                         .clickable(source, LocalIndication.current, role = Role.Button, onClick = onToggle), contentAlignment = Alignment.Center) {
-                        PlayGlyph(state, 26.dp, Palette.bg)
+                        PlayGlyph(state, 26.dp, if (neo) Palette.onAccent else Palette.bg)
                     }
                 }
                 if (!song.isRadio) BarIcon(Icons.Next, "Next", Palette.ink, 4.dp) { player.next() }

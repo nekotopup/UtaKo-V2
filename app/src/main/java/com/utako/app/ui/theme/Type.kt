@@ -46,6 +46,26 @@ internal val PaperTypography = MusicTypography.let { base ->
 
 private val RoundedFont = FontFamily(Font(R.font.tiltneon))
 
+/** DM Sans (variable), the neobrutalism.dev font: bold headings over medium text. */
+@OptIn(ExperimentalTextApi::class)
+val DmSans = FontFamily(
+    (200..900 step 100).map { w ->
+        Font(R.font.dmsans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    }
+)
+
+internal val NeoTypography = MusicTypography.let { base ->
+    fun TextStyle.heading() = copy(fontFamily = DmSans, fontWeight = FontWeight.Bold)
+    fun TextStyle.body() = copy(fontFamily = DmSans, fontWeight = FontWeight.Medium)
+    base.copy(
+        displayLarge = base.displayLarge.heading(), displayMedium = base.displayMedium.heading(), displaySmall = base.displaySmall.heading(),
+        headlineLarge = base.headlineLarge.heading(), headlineMedium = base.headlineMedium.heading(), headlineSmall = base.headlineSmall.heading(),
+        titleLarge = base.titleLarge.heading(), titleMedium = base.titleMedium.heading(), titleSmall = base.titleSmall.heading(),
+        bodyLarge = base.bodyLarge.body(), bodyMedium = base.bodyMedium.body(), bodySmall = base.bodySmall.body(),
+        labelLarge = base.labelLarge.body(), labelMedium = base.labelMedium.body(), labelSmall = base.labelSmall.body(),
+    )
+}
+
 internal fun appTypography(font: AppFont, weight: Int): Typography {
     val base = MusicTypography
     if (font == AppFont.DEFAULT && weight == 0) return base

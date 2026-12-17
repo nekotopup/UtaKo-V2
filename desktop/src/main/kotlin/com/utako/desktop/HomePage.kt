@@ -90,6 +90,8 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
 
     ScrollPane(androidx.compose.foundation.rememberScrollbarAdapter(list), modifier) { scrollModifier ->
     LazyColumn(scrollModifier, state = list) {
+        // Neo Brutalism: a flat blue page, so Home keeps its text in bordered cards instead of over a picture
+        if (Palette.neoStyle) item { Box(Modifier.fillMaxWidth().height(14.dp)) }
         if (hero == null && lists.isEmpty()) item {
             Kicker("Welcome")
             Text("Nothing played yet.", fontFamily = Heading, fontSize = 56.sp, lineHeight = 58.sp, letterSpacing = (-1.5).sp, color = Palette.ink, modifier = Modifier.padding(top = 8.dp))
@@ -102,7 +104,7 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
         if (hero != null) item {
             val playingThis = state.current?.id == hero.id
             val song: @Composable () -> Unit = {
-                Column {
+                Column(Modifier.then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, uiShape(18.dp)).padding(22.dp) else Modifier)) {
                     // "Good evening, Ali" with a name set in Settings; without one, a short line follows the greeting
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Kicker(buildGreeting(hour).trimEnd('.') + (name.trim().takeIf { it.isNotEmpty() }?.let { ", $it" } ?: ""))
@@ -160,8 +162,9 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
                         val art = custom ?: covers.filter { it.playlistId == p.id }.firstNotNullOfOrNull { it.song.thumbnailUrl ?: it.song.thumbPath }
                         Tile(art, onClick = { go(Route.Playlist(p.id)) }) {
                             Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                                Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                Text("${p.songCount} ${if (p.songCount == 1) "song" else "songs"}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+                                val ink = if (Palette.neoStyle) Palette.ink else Color.White
+                                Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("${p.songCount} ${if (p.songCount == 1) "song" else "songs"}", fontSize = 13.sp, color = ink.copy(alpha = 0.75f))
                             }
                         }
                     }
@@ -300,9 +303,10 @@ private fun CoverTile(art: String?, title: String, subtitle: String, onClick: ()
     val src = remember { MutableInteractionSource() }
     val hot by src.collectIsHoveredAsState()
     val lift by animateFloatAsState(if (hot) 1.04f else 1f, tween(200))
-    val shape = RoundedCornerShape(12.dp)
-    Box(Modifier.size(COVER).graphicsLayer { scaleX = lift; scaleY = lift }.clip(shape).background(Palette.ink.copy(alpha = 0.06f)).hoverable(src).clickable(src, null, onClick = onClick)) {
-        CoverFill(art, Modifier.fillMaxSize())
+    val shape = uiShape(12.dp)
+    val neo = Palette.neoStyle
+    Box(Modifier.size(COVER).graphicsLayer { scaleX = lift; scaleY = lift }.then(if (neo) Modifier.neoPanel(Palette.ink.copy(alpha = 0.06f), shape) else Modifier.clip(shape).background(Palette.ink.copy(alpha = 0.06f))).hoverable(src).clickable(src, null, onClick = onClick)) {
+        Box(Modifier.matchParentSize().clip(shape)) { CoverFill(art, Modifier.fillMaxSize()) }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(.3f).background(Brush.verticalGradient(
             0f to Color.Transparent, .133f to Color.Black.copy(alpha = .5f), .4f to Color.Black.copy(alpha = .78f), 1f to Color.Black.copy(alpha = .92f),
         )))
@@ -333,11 +337,28 @@ private fun MixCard(kind: String?, covers: List<String>, small: String, name: St
     val first = covers.firstOrNull()
     val tint by produceState(Color(0xFF2A2A2E), first) { first?.let { c -> Covers.load(artAt(c, false))?.tint() }?.let { value = androidx.compose.ui.graphics.lerp(it, Color.Black, .2f) } }
     val picture = remember(kind) { kind?.let { bannerImage(it.lowercase()) } }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = uiShape(16.dp)
     // the covers are smaller on a narrow card, and the words keep to the room left of them
     val k = if (wide) 1f else .8f
     val cardWidth = if (wide) 378.dp else 280.dp
     val textRoom = cardWidth - 18.dp - 132.dp * k - 18.dp - 10.dp
+    if (Palette.neoStyle) {
+        // Neo Brutalism: a flat bordered card, no drifting pictures
+        Row(
+            Modifier.size(cardWidth, COVER).neoPanel(Palette.surface, shape).hoverable(src).clickable(src, null, onClick = onClick).padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(NeoRadius)).background(Palette.accent).border(2.dp, Palette.line, RoundedCornerShape(NeoRadius)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Play, null, Modifier.size(24.dp), tint = Palette.onAccent)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(small, fontSize = 12.sp, color = Palette.ink2)
+                Text(if (kind == null) name else "$small $name", fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 24.sp, color = Palette.ink, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(line, fontSize = 12.sp, color = Palette.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        return
+    }
     Box(
         Modifier.size(cardWidth, COVER).clip(shape).background(tint).hoverable(src).clickable(src, null, onClick = onClick)
             .pointerInput(Unit) {
@@ -406,12 +427,12 @@ private fun Tile(art: String? = null, onClick: () -> Unit, size: androidx.compos
     val hot by src.collectIsHoveredAsState()
     val lift by animateFloatAsState(if (hot) 1.03f else 1f, tween(200))
     val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, art) { value = art?.let { Covers.load(artAt(it, true)) } }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = uiShape(14.dp)
     Box(
-        Modifier.size(size).graphicsLayer { scaleX = lift; scaleY = lift }.clip(shape).background(Palette.ink.copy(alpha = 0.06f))
-            .border(1.dp, Palette.ink.copy(alpha = if (hot) 0.22f else 0.1f), shape).hoverable(src).clickable(src, null, onClick = onClick),
+        Modifier.size(size).graphicsLayer { scaleX = lift; scaleY = lift }.then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, shape) else Modifier.clip(shape).background(Palette.ink.copy(alpha = 0.06f))
+            .border(1.dp, Palette.ink.copy(alpha = if (hot) 0.22f else 0.1f), shape)).hoverable(src).clickable(src, null, onClick = onClick),
     ) {
-        image?.let {
+        if (!Palette.neoStyle) image?.let {
             androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.75f)))))
         }

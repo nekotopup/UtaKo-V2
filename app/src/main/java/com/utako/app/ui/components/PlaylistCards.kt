@@ -42,7 +42,7 @@ fun playlistCoverPath(p: PlaylistWithCounts?): String? {
 @Composable
 fun PlaylistTile(p: PlaylistWithCounts, covers: List<SongEntity>, onClick: () -> Unit, modifier: Modifier = Modifier, large: Boolean = true) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        CoverMosaic(covers, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)), large, custom = playlistCoverPath(p))
+        CoverMosaic(covers, Modifier.fillMaxWidth().aspectRatio(1f).clip(com.utako.app.ui.theme.uiShape(16.dp)), large, custom = playlistCoverPath(p))
         Text(p.name, Modifier.padding(top = 9.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(countsLabel(p), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -40,6 +40,7 @@ enum class AccentChoice(val label: String, val dark: Color, val light: Color) {
 object Palette {
     var paperStyle by mutableStateOf(false)
     var sakugaStyle by mutableStateOf(false)
+    var neoStyle by mutableStateOf(false)
     var dark by mutableStateOf(true)
     var liquidGlass by mutableStateOf(false)
     var appFont by mutableStateOf(AppFont.DEFAULT)
@@ -52,18 +53,20 @@ object Palette {
 
     private val sakugaPalette = derivedStateOf { sakugaColors(dark) }
     internal val sakuga get() = sakugaPalette.value
-    val bg get() = if (sakugaStyle) sakuga.background else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
-    val surface get() = if (sakugaStyle) sakuga.surface else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
-    val high get() = if (sakugaStyle) sakuga.surfaceContainerHigh else if (paperStyle) Color(0xFFE6E2D6) else if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
-    val line get() = if (sakugaStyle) sakuga.outline else if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
-    val ink get() = if (sakugaStyle) sakuga.onSurface else if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
-    val ink2 get() = if (sakugaStyle) sakuga.onSurfaceVariant else if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
+    private val neoPalette = derivedStateOf { neoColors(dark) }
+    internal val neo get() = neoPalette.value
+    val bg get() = if (sakugaStyle) sakuga.background else if (neoStyle) neo.background else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF0C0D10) else Color(0xFFF4F5F7)
+    val surface get() = if (sakugaStyle) sakuga.surface else if (neoStyle) neo.surface else if (paperStyle) Color(0xFFF4F1E7) else if (dark) Color(0xFF17191E) else Color(0xFFFFFFFF)
+    val high get() = if (sakugaStyle) sakuga.surfaceContainerHigh else if (neoStyle) neo.surfaceContainerHigh else if (paperStyle) Color(0xFFE6E2D6) else if (dark) Color(0xFF1F2228) else Color(0xFFE6E8EC)
+    val line get() = if (sakugaStyle) sakuga.outline else if (neoStyle) neo.outline else if (paperStyle) Color(0xFF737565) else if (dark) Color(0xFF23262C) else Color(0xFFE1E4E8)
+    val ink get() = if (sakugaStyle) sakuga.onSurface else if (neoStyle) neo.onSurface else if (paperStyle) Color(0xFF171812) else if (dark) Color(0xFFF2F3F5) else Color(0xFF15181C)
+    val ink2 get() = if (sakugaStyle) sakuga.onSurfaceVariant else if (neoStyle) neo.onSurfaceVariant else if (paperStyle) Color(0xFF4B4E40) else if (dark) Color(0xFFA6ADB6) else Color(0xFF525A64)
     // paper is a light page: it takes the picked accent's light shade
-    val accent get() = if (sakugaStyle) sakuga.primary else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
+    val accent get() = if (sakugaStyle) sakuga.primary else if (neoStyle) neo.primary else custom.takeIf { accentChoice == AccentChoice.CUSTOM }?.let { if (dark && !paperStyle) it.first else it.second }
         ?: if (paperStyle) accentChoice.light else if (dark) accentChoice.dark else accentChoice.light
     // text on the accent: the deeper light-theme shade takes white, the bright dark-theme one takes dark ink
-    val onAccent get() = if (sakugaStyle) sakuga.onPrimary else if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
-    val danger get() = if (sakugaStyle) sakuga.error else if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
+    val onAccent get() = if (sakugaStyle) sakuga.onPrimary else if (neoStyle) neo.onPrimary else if (paperStyle) Color.White else if (dark) Color(0xFF2A1205) else Color.White
+    val danger get() = if (sakugaStyle) sakuga.error else if (neoStyle) neo.error else if (paperStyle) Color(0xFF9C3027) else if (dark) Color(0xFFF2877A) else Color(0xFFB3261E)
 }
 
 /**
@@ -80,16 +83,25 @@ private val DefaultManrope = FontFamily(Font(resource = "font/manrope-700.ttf", 
 private val DefaultHeading = FontFamily(Font(resource = "font/manrope-800.ttf"))
 
 // Resolve existing explicit font aliases as well as Material typography, without replacing Compose's sealed resolver.
-private val bodyFont = derivedStateOf { if (Palette.paperStyle) FontFamily.Monospace else appearanceFamily(DefaultAlbert) }
-private val displayFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultDisplay) }
-private val titleFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultManrope) }
-private val headingFont = derivedStateOf { if (Palette.paperStyle) FontFamily.SansSerif else appearanceFamily(DefaultHeading) }
+private val bodyFont = derivedStateOf { when { Palette.neoStyle -> NeoBody; Palette.paperStyle -> FontFamily.Monospace; else -> appearanceFamily(DefaultAlbert) } }
+private val displayFont = derivedStateOf { when { Palette.neoStyle -> NeoDisplay; Palette.paperStyle -> FontFamily.SansSerif; else -> appearanceFamily(DefaultDisplay) } }
+private val titleFont = derivedStateOf { when { Palette.neoStyle -> NeoTitle; Palette.paperStyle -> FontFamily.SansSerif; else -> appearanceFamily(DefaultManrope) } }
+private val headingFont = derivedStateOf { when { Palette.neoStyle -> NeoHeading; Palette.paperStyle -> FontFamily.SansSerif; else -> appearanceFamily(DefaultHeading) } }
 val Albert get() = bodyFont.value
 val Display get() = displayFont.value
 val Manrope get() = titleFont.value
 val Heading get() = headingFont.value
 
 private val Rounded = FontFamily((100..900 step 100).map { w -> Font(resource = "font/tiltneon.ttf", weight = FontWeight(w)) })
+
+/** DM Sans at weights 400 to 800, the neobrutalism.dev font. */
+private val DefaultDmSans = FontFamily(listOf(400, 500, 600, 700, 800).map { w ->
+    Font(resource = "font/dmsans-${w}.ttf", weight = FontWeight(w))
+})
+private val NeoBody = DefaultDmSans
+private val NeoHeading = DefaultDmSans
+private val NeoDisplay = FontFamily(listOf(500, 600, 700, 800).map { w -> Font(resource = "font/dmsans-${w}.ttf", weight = FontWeight(w)) })
+private val NeoTitle = DefaultDmSans
 
 internal fun appearanceWeight(font: AppFont, family: FontFamily?, requested: Int, shift: Int): Int {
     if (font == AppFont.ROUNDED) return 400
@@ -140,11 +152,24 @@ private fun Typography.with(f: FontFamily) = copy(
 internal fun uiShape(radius: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.RoundedCornerShape(when {
     Palette.paperStyle -> androidx.compose.ui.unit.Dp(0f)
     Palette.sakugaStyle -> radius.coerceAtMost(androidx.compose.ui.unit.Dp(15f))
+    Palette.neoStyle -> androidx.compose.ui.unit.Dp(5f)
     else -> radius
 })
 
 internal fun desktopTypography(): Typography {
     val base = Typography().with(Albert)
+    if (Palette.neoStyle) {
+        // DM Sans headings are bold; body text stays at medium (500)
+        fun androidx.compose.ui.text.TextStyle.heading() = copy(fontWeight = FontWeight.Bold)
+        fun androidx.compose.ui.text.TextStyle.body() = copy(fontWeight = FontWeight.Medium)
+        return base.copy(
+            displayLarge = base.displayLarge.heading(), displayMedium = base.displayMedium.heading(), displaySmall = base.displaySmall.heading(),
+            headlineLarge = base.headlineLarge.heading(), headlineMedium = base.headlineMedium.heading(), headlineSmall = base.headlineSmall.heading(),
+            titleLarge = base.titleLarge.heading(), titleMedium = base.titleMedium.heading(), titleSmall = base.titleSmall.heading(),
+            bodyLarge = base.bodyLarge.body(), bodyMedium = base.bodyMedium.body(), bodySmall = base.bodySmall.body(),
+            labelLarge = base.labelLarge.body(), labelMedium = base.labelMedium.body(), labelSmall = base.labelSmall.body(),
+        )
+    }
     if (!Palette.paperStyle) return base
     fun androidx.compose.ui.text.TextStyle.title() = copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)
     return base.copy(
@@ -157,13 +182,13 @@ internal fun desktopTypography(): Typography {
 @Composable
 fun UtakoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (Palette.sakugaStyle) Palette.sakuga else (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
+        colorScheme = if (Palette.sakugaStyle) Palette.sakuga else if (Palette.neoStyle) Palette.neo else (if (Palette.dark) darkColorScheme() else lightColorScheme()).copy(
             background = Palette.bg, surface = Palette.surface, surfaceContainer = Palette.surface, surfaceContainerHigh = Palette.high,
             outline = Palette.line, outlineVariant = Palette.line, onBackground = Palette.ink, onSurface = Palette.ink,
             onSurfaceVariant = Palette.ink2, primary = Palette.accent, onPrimary = Palette.onAccent,
         ),
         typography = desktopTypography(),
-        shapes = if (Palette.paperStyle || Palette.sakugaStyle) uiShape(androidx.compose.ui.unit.Dp(15f)).let { androidx.compose.material3.Shapes(it, it, it, it, it) } else androidx.compose.material3.Shapes(),
+        shapes = if (Palette.paperStyle || Palette.sakugaStyle || Palette.neoStyle) uiShape(androidx.compose.ui.unit.Dp(15f)).let { androidx.compose.material3.Shapes(it, it, it, it, it) } else androidx.compose.material3.Shapes(),
     ) { CompositionLocalProvider(LocalContentColor provides Palette.ink, content = content) }
 }
 

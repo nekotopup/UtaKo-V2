@@ -27,6 +27,41 @@ class FontAppearanceTest {
         } finally { Palette.paperStyle = before }
     }
 
+    @Test fun neoStyleOverridesPaletteShapesAndFontsWithoutReplacingSavedChoices() {
+        val beforeNeo = Palette.neoStyle
+        val beforeSakuga = Palette.sakugaStyle
+        val beforePaper = Palette.paperStyle
+        val beforeDark = Palette.dark
+        try {
+            Palette.sakugaStyle = false; Palette.paperStyle = false; Palette.neoStyle = true
+            Palette.dark = false
+            val light = neoColors(false)
+            assertEquals(androidx.compose.ui.graphics.Color(0xFFDCEBFE), Palette.bg)
+            assertEquals(light.surface, Palette.surface)
+            assertEquals(light.onSurface, Palette.ink)
+            assertEquals(light.primary, Palette.accent)
+            assertEquals(light.onPrimary, Palette.onAccent)
+            assertEquals(light.error, Palette.danger)
+            val resources = (Albert as androidx.compose.ui.text.font.FontListFontFamily).map {
+                (it as androidx.compose.ui.text.platform.ResourceFont).name
+            }
+            assertEquals(listOf("font/dmsans-400.ttf", "font/dmsans-500.ttf", "font/dmsans-600.ttf", "font/dmsans-700.ttf", "font/dmsans-800.ttf"), resources)
+            assertEquals(Albert, Heading)
+            assertEquals(androidx.compose.ui.text.font.FontWeight.Bold, desktopTypography().titleLarge.fontWeight)
+            assertEquals(androidx.compose.ui.text.font.FontWeight.Medium, desktopTypography().bodyMedium.fontWeight)
+            assertEquals(5f, uiShape(androidx.compose.ui.unit.Dp(12f)).topStart.toPx(
+                androidx.compose.ui.geometry.Size(100f, 100f), androidx.compose.ui.unit.Density(1f)))
+            // dark is the dark blue scheme with white borders
+            Palette.dark = true
+            assertEquals(neoColors(true).background, Palette.bg)
+            assertEquals(neoColors(true).onSurface, Palette.ink)
+            assertEquals(neoColors(true).outline, Palette.line)
+            assertTrue(javaClass.classLoader.getResource("licenses/neobrutalism-MIT.txt") != null)
+        } finally {
+            Palette.neoStyle = beforeNeo; Palette.sakugaStyle = beforeSakuga; Palette.paperStyle = beforePaper; Palette.dark = beforeDark
+        }
+    }
+
     private var previousFont = AppFont.DEFAULT
     private var previousWeight = 0
 

@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +56,7 @@ import com.utako.app.ui.components.PlaylistTile
 import com.utako.app.ui.components.PlayButtons
 import com.utako.app.ui.components.Pill
 import com.utako.app.ui.components.SongRow
+import com.utako.app.ui.theme.Button
 
 @Composable
 fun PlaylistsScreen(

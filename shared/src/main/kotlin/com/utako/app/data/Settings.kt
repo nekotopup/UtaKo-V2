@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 enum class ThemeMode { PHONE, LIGHT, DARK }
+/** The look picked in Settings → Theme. [PAPER], [SAKUGA] and [NEO] override colours, shapes and fonts. */
+enum class ThemeStyle(val label: String) { NORMAL("Normal"), PAPER("Paper"), SAKUGA("Sakuga VFX"), NEO("Neo Brutalism") }
 enum class EffectLevel(val label: String) { OFF("Off"), SOFT("Soft"), STRONG("Strong") }
 enum class IconStyle(val label: String) { LINE("Garis"), IOS("iOS"), ROUND("Bulat") }
 enum class AppFont(val label: String) { DEFAULT("Albert Sans (default)"), SYSTEM("System sans-serif"), ROUNDED("Tilt Neon (rounded)") }
@@ -258,21 +260,44 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putString(ACCENT, choice).putInt(ACCENT_COLOR, color).apply()
     }
 
-    private val _sakugaStyle = MutableStateFlow(prefs.getBoolean(SAKUGA_STYLE, false))
-    /** Sakuga preset overrides appearance without replacing the saved choices; wins a persisted conflict with Paper. */
+    private val _themeStyle = MutableStateFlow(readThemeStyle())
+    /** The one style picked in Theme: normal, paper, Sakuga or Neo Brutalism. */
+    val themeStyle: StateFlow<ThemeStyle> = _themeStyle
+    private val _sakugaStyle = MutableStateFlow(_themeStyle.value == ThemeStyle.SAKUGA)
+    /** Sakuga preset overrides appearance without replacing the saved choices. */
     val sakugaStyle: StateFlow<Boolean> = _sakugaStyle
-    private val _paperStyle = MutableStateFlow(prefs.getBoolean(PAPER_STYLE, false) && !_sakugaStyle.value)
+    private val _paperStyle = MutableStateFlow(_themeStyle.value == ThemeStyle.PAPER)
     /** Paper preset overrides appearance without replacing the saved choices. */
     val paperStyle: StateFlow<Boolean> = _paperStyle
+    private val _neoStyle = MutableStateFlow(_themeStyle.value == ThemeStyle.NEO)
+    /** Neo Brutalism preset: thick ink borders, hard offset shadows, DM Sans and its blue palette. */
+    val neoStyle: StateFlow<Boolean> = _neoStyle
+    private fun readThemeStyle(): ThemeStyle {
+        prefs.getString(THEME_STYLE, null)?.let { name -> ThemeStyle.entries.firstOrNull { it.name == name }?.let { return it } }
+        return when {
+            prefs.getBoolean(SAKUGA_STYLE, false) -> ThemeStyle.SAKUGA
+            prefs.getBoolean(PAPER_STYLE, false) -> ThemeStyle.PAPER
+            else -> ThemeStyle.NORMAL
+        }
+    }
+    private fun saveThemeStyle(style: ThemeStyle) {
+        _themeStyle.value = style
+        _paperStyle.value = style == ThemeStyle.PAPER
+        _sakugaStyle.value = style == ThemeStyle.SAKUGA
+        _neoStyle.value = style == ThemeStyle.NEO
+        prefs.edit().putString(THEME_STYLE, style.name)
+            .putBoolean(PAPER_STYLE, style == ThemeStyle.PAPER)
+            .putBoolean(SAKUGA_STYLE, style == ThemeStyle.SAKUGA).apply()
+    }
+    fun setThemeStyle(style: ThemeStyle) = saveThemeStyle(style)
     fun setPaperStyle(on: Boolean) {
-        if (on) _sakugaStyle.value = false
-        _paperStyle.value = on
-        prefs.edit().putBoolean(PAPER_STYLE, on).putBoolean(SAKUGA_STYLE, _sakugaStyle.value).apply()
+        if (on) saveThemeStyle(ThemeStyle.PAPER) else if (_themeStyle.value == ThemeStyle.PAPER) saveThemeStyle(ThemeStyle.NORMAL)
     }
     fun setSakugaStyle(on: Boolean) {
-        if (on) _paperStyle.value = false
-        _sakugaStyle.value = on
-        prefs.edit().putBoolean(SAKUGA_STYLE, on).putBoolean(PAPER_STYLE, _paperStyle.value).apply()
+        if (on) saveThemeStyle(ThemeStyle.SAKUGA) else if (_themeStyle.value == ThemeStyle.SAKUGA) saveThemeStyle(ThemeStyle.NORMAL)
+    }
+    fun setNeoStyle(on: Boolean) {
+        if (on) saveThemeStyle(ThemeStyle.NEO) else if (_themeStyle.value == ThemeStyle.NEO) saveThemeStyle(ThemeStyle.NORMAL)
     }
 
     private val _liquidGlass = MutableStateFlow(prefs.getBoolean(LIQUID_GLASS, false))
@@ -503,6 +528,8 @@ class Settings(private val prefs: Prefs) {
         const val ACCENT = "accent"
         const val PAPER_STYLE = "paper_style"
         const val SAKUGA_STYLE = "sakuga_style"
+        /** The picked ThemeStyle name; old backups without it fall back to the Paper and Sakuga booleans. */
+        const val THEME_STYLE = "theme_style"
         const val LIQUID_GLASS = "liquid_glass"
         const val GLASS_LENS = "glass_lens"
         const val GLASS_BLUR = "glass_blur"

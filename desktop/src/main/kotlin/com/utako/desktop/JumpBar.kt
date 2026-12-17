@@ -88,8 +88,9 @@ fun JumpBar(
     fun pick() = items.getOrNull(sel)?.run?.invoke()
 
     Box {
+        val jumpShape = if (Palette.neoStyle) RoundedCornerShape(NeoRadius) else CircleShape
         Row(
-            Modifier.width(width).height(34.dp).clip(CircleShape).glassFill().border(1.dp, Palette.ink.copy(alpha = if (focused) 0.35f else 0.2f), CircleShape).padding(start = 14.dp, end = 8.dp),
+            Modifier.width(width).height(34.dp).then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, jumpShape) else Modifier.clip(jumpShape).glassFill()).border(1.dp, Palette.ink.copy(alpha = if (focused) 0.35f else 0.2f), jumpShape).padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -116,9 +117,9 @@ fun JumpBar(
                 IntOffset(anchorBounds.right - popupContentSize.width, anchorBounds.bottom + 8)
         }) {
             // dark glass like the player bar (a popup can't blur what is under it), the picked line in the accent like the top row
-            val shape = RoundedCornerShape(20.dp)
+            val shape = uiShape(20.dp)
             val glass = androidx.compose.ui.graphics.lerp(Palette.bg, Palette.glow ?: Palette.accent, 0.06f).copy(alpha = 0.97f)
-            Column(Modifier.width(380.dp).shadow(28.dp, shape).clip(shape).background(glass).border(1.dp, Palette.ink.copy(alpha = 0.1f), shape).padding(10.dp)) {
+            Column(Modifier.width(380.dp).then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, shape) else Modifier.shadow(28.dp, shape).clip(shape).background(glass).border(1.dp, Palette.ink.copy(alpha = 0.1f), shape)).padding(10.dp)) {
                 var last = ""
                 items.forEachIndexed { i, item ->
                     if (item.group != last) { last = item.group; Kicker(item.group, Modifier.padding(start = 12.dp, top = if (i == 0) 6.dp else 14.dp, bottom = 6.dp)) }

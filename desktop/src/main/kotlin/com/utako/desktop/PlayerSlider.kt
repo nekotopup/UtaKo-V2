@@ -1,6 +1,7 @@
 package com.utako.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.Interaction
@@ -83,13 +84,15 @@ internal fun PlayerSlider(
             }
         }
         val sakuga = Palette.sakugaStyle && durationMs > 0
+        val neo = Palette.neoStyle
         Slider(
             value = progress, onValueChange = onChange, enabled = durationMs > 0,
             onValueChangeFinished = { if (interaction.takeCancelled()) cancel() else finish() },
             interactionSource = interaction,
             colors = SliderDefaults.colors(thumbColor = active, activeTrackColor = active, inactiveTrackColor = inactive),
             thumb = {
-                if (!sakuga && style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(active))
+                if (neo && durationMs > 0) Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(NeoRadius)).background(active).border(2.dp, Palette.line, androidx.compose.foundation.shape.RoundedCornerShape(NeoRadius)))
+                else if (!sakuga && style == PlayerSliderStyle.SLIM) Box(Modifier.size(10.dp).clip(CircleShape).background(active))
                 else Spacer(Modifier.size(0.dp, 20.dp))
             },
             track = { Box(if (sakuga) Modifier.sakugaSeek(interaction, progress, Palette.surface, Palette.ink).then(track) else track) },

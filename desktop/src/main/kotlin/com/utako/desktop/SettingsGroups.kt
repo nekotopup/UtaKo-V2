@@ -48,7 +48,8 @@ import kotlinx.coroutines.launch
 internal fun Section(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = 22.dp)) {
         if (title != null) Kicker(title, Modifier.padding(start = 4.dp, bottom = 10.dp))
-        Column(Modifier.fillMaxWidth().clip(uiShape(14.dp)).liquidSurface(Palette.surface, uiShape(14.dp), Palette.line), content = content)
+        val shape = uiShape(14.dp)
+        Column(Modifier.fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(shape)).liquidSurface(Palette.surface, shape, Palette.line), content = content)
     }
 }
 
@@ -295,6 +296,8 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val name by settings.name.collectAsState()
     val paper by settings.paperStyle.collectAsState()
     val sakuga by settings.sakugaStyle.collectAsState()
+    val neo by settings.neoStyle.collectAsState()
+    val style by settings.themeStyle.collectAsState()
     val theme by settings.theme.collectAsState()
     val liquidGlass by settings.liquidGlass.collectAsState()
     val accent by settings.accent.collectAsState()
@@ -304,6 +307,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
     val slider by settings.playerSliderStyle.collectAsState()
     val own by lib.homePicture.collectAsState()
     val scope = rememberCoroutineScope()
+    var styleMenu by remember { mutableStateOf(false) }
     Section(null) {
         Item("Name", "Shown in the greeting", onClick = onEditName) { Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { Value(name.ifEmpty { "Not set" }); Action("Edit") } }
         Item("Home picture", own?.let { java.io.File(it).name } ?: "Changes with the time of day", onClick = { scope.launch { FilePicker.picture("Pick a picture for Home")?.let { lib.setHomePicture(it.path) } } }) {
@@ -314,13 +318,30 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         }
     }
     Section("Style") {
-        Toggle("Paper style", "Cream paper, dark ink, your chosen accent and monospace text. Turn off to restore your theme.", paper, settings::setPaperStyle)
-        Toggle("Sakuga VFX", "Play bursts into smoke, crystals and manga lettering. Switches splash and fast seeks leave a trail.", sakuga, settings::setSakugaStyle)
-        if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when switched off.")
+        Item("Theme", com.utako.app.data.ThemeStyle.entries[style.ordinal].let { s ->
+            when (s) {
+                com.utako.app.data.ThemeStyle.NORMAL -> "Your colours and layout"
+                com.utako.app.data.ThemeStyle.PAPER -> "Cream paper, dark ink, monospace"
+                com.utako.app.data.ThemeStyle.SAKUGA -> "Lavender, pink and ink"
+                com.utako.app.data.ThemeStyle.NEO -> "Blue page, white cards, hard shadows"
+            }
+        }, onClick = { styleMenu = true }) { Action(com.utako.app.data.ThemeStyle.entries[style.ordinal].label) }
+        DropdownMenu(styleMenu, { styleMenu = false }, containerColor = Palette.surface) {
+            com.utako.app.data.ThemeStyle.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.label, color = Palette.ink) },
+                    modifier = Modifier.semantics { this.selected = choice == style },
+                    trailingIcon = { if (choice == style) Icon(Icons.Check, null, tint = Palette.accent) },
+                    onClick = { styleMenu = false; settings.setThemeStyle(choice) },
+                )
+            }
+        }
+        if (sakuga) Item("Sakuga VFX credit", "Native adaptation of finktheartist/sakuga-vfx (MIT). Saved colours and glass return when another theme is picked.")
+        if (neo) Item("Neo Brutalism credit", "After neobrutalism.dev/styling (MIT). Light and dark blue palettes; saved colours and glass return when another theme is picked.")
     }
     if (!paper) Section("Colours") {
         Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
-        if (!sakuga) {
+        if (!sakuga && !neo) {
             Item("Shading effect", "Colour glow behind the app, separate from Liquid Glass.") {
                 Segments(EffectLevel.entries.map { it.label }, glow.ordinal) { settings.setThemeGlow(EffectLevel.entries[it]) }
             }

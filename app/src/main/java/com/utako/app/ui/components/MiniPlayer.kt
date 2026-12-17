@@ -67,7 +67,7 @@ internal fun rememberDiscRotation(playing: Boolean, songId: String): State<Float
 @Composable
 fun MiniPlayer(state: PlayerUiState, position: () -> Long, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onPrev: (() -> Unit)? = null, onClose: (() -> Unit)? = null) {
     val song = state.current ?: return
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.NeoRadius else 28.dp)
     val liquid = LocalLiquidGlass.current
     val pullDown = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
     var dragged by remember(song.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }

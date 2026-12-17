@@ -89,7 +89,7 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
                 )
                 Column(Modifier.padding(start = 40.dp).weight(1f)) {
                     Row(
-                        Modifier.clip(RoundedCornerShape(16.dp)).frosted(0.35f).border(1.dp, Palette.ink.copy(alpha = 0.12f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+                        Modifier.clip(RoundedCornerShape(16.dp)).frosted(0.35f).then(if (Palette.neoStyle) Modifier else Modifier.border(1.dp, Palette.ink.copy(alpha = 0.12f), RoundedCornerShape(16.dp))).padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Wave, null, Modifier.size(15.dp), tint = Palette.accent)
@@ -127,9 +127,9 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
             }
             if (song.isRadio) {
                 // a station has no lyrics: LIVE and what it says is on now
-                val card = RoundedCornerShape(18.dp)
-                Box(Modifier.padding(top = 30.dp).fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(card).frosted(0.4f).border(1.dp, Palette.ink.copy(alpha = 0.1f), card)) {
-                    Waves(Modifier.align(Alignment.BottomEnd).fillMaxWidth().fillMaxHeight(0.45f).heightIn(max = 150.dp))
+                val card = uiShape(18.dp)
+                Box(Modifier.padding(top = 30.dp).fillMaxWidth().weight(1f).heightIn(min = 120.dp).then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, card) else Modifier.clip(card).frosted(0.4f).border(1.dp, Palette.ink.copy(alpha = 0.1f), card))) {
+                    if (!Palette.neoStyle) Waves(Modifier.align(Alignment.BottomEnd).fillMaxWidth().fillMaxHeight(0.45f).heightIn(max = 150.dp))
                     Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("LIVE", color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(state.onAir?.let { "Now: $it" } ?: "Live radio", fontFamily = Display, fontSize = 24.sp, color = Palette.ink, maxLines = 3)
@@ -140,9 +140,9 @@ fun NowPlayingPage(services: Services, state: com.utako.app.player.PlayerUiState
                 Box(Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(Palette.accent))
                 Text("Lyrics", fontFamily = Heading, fontSize = 22.sp, color = Palette.ink, modifier = Modifier.padding(start = 12.dp))
             }
-            val card = RoundedCornerShape(18.dp)
-            Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).clip(card).frosted(0.4f).border(1.dp, Palette.ink.copy(alpha = 0.1f), card)) {
-                Waves(Modifier.align(Alignment.BottomEnd).fillMaxWidth().fillMaxHeight(0.45f).heightIn(max = 150.dp))
+            val card = uiShape(18.dp)
+            Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 120.dp).then(if (Palette.neoStyle) Modifier.neoPanel(Palette.surface, card) else Modifier.clip(card).frosted(0.4f).border(1.dp, Palette.ink.copy(alpha = 0.1f), card))) {
+                if (!Palette.neoStyle) Waves(Modifier.align(Alignment.BottomEnd).fillMaxWidth().fillMaxHeight(0.45f).heightIn(max = 150.dp))
                 LyricsPanel(services, song, shift[song.id] ?: 0, Modifier.fillMaxSize().padding(start = 28.dp, end = 180.dp, top = 20.dp, bottom = 20.dp))
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(14.dp).clip(RoundedCornerShape(8.dp)).clickable { full = true }.padding(horizontal = 10.dp, vertical = 6.dp),

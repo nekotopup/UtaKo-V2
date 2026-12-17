@@ -32,20 +32,22 @@ class AppearanceSettingsTest {
         assertFalse(restored.sakugaStyle.value)
         assertFalse(Settings(prefs).sakugaStyle.value)
         assertEquals(false, prefs.all[Settings.SAKUGA_STYLE])
-        assertEquals(saved, prefs.all.filterKeys { it != Settings.SAKUGA_STYLE && it != Settings.PAPER_STYLE })
+        assertEquals(saved, prefs.all.filterKeys { it != Settings.SAKUGA_STYLE && it != Settings.PAPER_STYLE && it != Settings.THEME_STYLE })
     }
 
     @Test fun appearancePresetsExcludeEachOtherAndDisablingPreservesOther() {
         val prefs = MemoryPrefs()
         val settings = Settings(prefs)
-        fun assertStyles(paper: Boolean, sakuga: Boolean) {
+        fun assertStyles(paper: Boolean, sakuga: Boolean, neo: Boolean = false) {
             assertEquals(paper, settings.paperStyle.value)
             assertEquals(sakuga, settings.sakugaStyle.value)
+            assertEquals(neo, settings.neoStyle.value)
             assertEquals(paper, prefs.all[Settings.PAPER_STYLE])
             assertEquals(sakuga, prefs.all[Settings.SAKUGA_STYLE])
             val restored = Settings(prefs)
             assertEquals(paper, restored.paperStyle.value)
             assertEquals(sakuga, restored.sakugaStyle.value)
+            assertEquals(neo, restored.neoStyle.value)
         }
         settings.setPaperStyle(true)
         assertStyles(true, false)
@@ -62,6 +64,38 @@ class AppearanceSettingsTest {
         settings.setSakugaStyle(true)
         settings.setSakugaStyle(false)
         assertStyles(false, false)
+        settings.setNeoStyle(true)
+        assertStyles(false, false, true)
+        settings.setThemeStyle(ThemeStyle.PAPER)
+        assertStyles(true, false, false)
+        settings.setThemeStyle(ThemeStyle.NORMAL)
+        assertStyles(false, false, false)
+    }
+
+    @Test fun themeStyleIsTheSingleChoiceAndReadsLegacyBooleans() {
+        val prefs = MemoryPrefs()
+        val settings = Settings(prefs)
+        assertEquals(ThemeStyle.NORMAL, settings.themeStyle.value)
+        for (style in ThemeStyle.entries) {
+            settings.setThemeStyle(style)
+            assertEquals(style, settings.themeStyle.value)
+            assertEquals(style.name, prefs.all[Settings.THEME_STYLE])
+            assertEquals(style == ThemeStyle.PAPER, settings.paperStyle.value)
+            assertEquals(style == ThemeStyle.SAKUGA, settings.sakugaStyle.value)
+            assertEquals(style == ThemeStyle.NEO, settings.neoStyle.value)
+            val restored = Settings(prefs)
+            assertEquals(style, restored.themeStyle.value)
+            assertEquals(style == ThemeStyle.PAPER, restored.paperStyle.value)
+            assertEquals(style == ThemeStyle.SAKUGA, restored.sakugaStyle.value)
+            assertEquals(style == ThemeStyle.NEO, restored.neoStyle.value)
+        }
+        // old backups only have the Paper and Sakuga booleans
+        val legacy = MemoryPrefs()
+        legacy.edit().putBoolean(Settings.SAKUGA_STYLE, true).apply()
+        assertEquals(ThemeStyle.SAKUGA, Settings(legacy).themeStyle.value)
+        legacy.edit().clear().putBoolean(Settings.PAPER_STYLE, true).apply()
+        assertEquals(ThemeStyle.PAPER, Settings(legacy).themeStyle.value)
+        assertEquals("string", SETTING_TYPES[Settings.THEME_STYLE])
     }
 
     @Test fun conflictingPersistedPresetsPreferSakuga() {
@@ -77,6 +111,7 @@ class AppearanceSettingsTest {
         assertFalse(Settings(prefs).sakugaStyle.value)
         assertFalse(Settings(prefs).paperStyle.value)
         assertEquals(false, prefs.all[Settings.PAPER_STYLE])
+        assertEquals(ThemeStyle.NORMAL, Settings(prefs).themeStyle.value)
     }
 
     @Test fun paperStyleDefaultsOffAndPersistsWithoutReplacingAppearance() {

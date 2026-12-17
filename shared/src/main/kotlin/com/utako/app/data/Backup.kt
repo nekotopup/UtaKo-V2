@@ -41,7 +41,7 @@ private fun plainSettingTypes(): Map<String, String> =
             Settings.TUNE_BALANCE, Settings.TUNE_WIDTH, Settings.TUNE_GAIN, Settings.TUNE_HIGH_PASS, Settings.TUNE_LOW_PASS, Settings.TUNE_NIGHT, Settings.FONT_WEIGHT, Settings.LOCK_LYRICS_SIZE, Settings.LOCK_LYRICS_SPACING).associateWith { "int" } +
         (Settings.SPEED to "float") +
         listOf(Settings.ARTISTS, Settings.NAME, Settings.THEME, Settings.EQ_PRESET, Settings.EQ_LEVELS, Settings.EQ_BANDS_KEY, Settings.EQ_BEFORE, Settings.EQ_SHAPE, Settings.EQ_BASE, Settings.SOUND_SET, Settings.SOUND_STYLE, Settings.ACCENT, Settings.ARTIST_NAMES,
-            Settings.GLASS_BLUR, Settings.THEME_GLOW, Settings.ICON_STYLE, Settings.APP_FONT, Settings.PLAYER_SLIDER_STYLE, "recent_searches").associateWith { "string" } +
+            Settings.GLASS_BLUR, Settings.THEME_GLOW, Settings.ICON_STYLE, Settings.APP_FONT, Settings.PLAYER_SLIDER_STYLE, Settings.THEME_STYLE, "recent_searches").associateWith { "string" } +
         ("not_suggested" to "set")
 
 /** Makes a [BackupFile] from this phone, and merges one into it. */

@@ -21,6 +21,7 @@ import com.utako.app.data.ThemeMode
 
 val LocalPaperStyle = staticCompositionLocalOf { false }
 val LocalSakugaStyle = staticCompositionLocalOf { false }
+val LocalNeoStyle = staticCompositionLocalOf { false }
 val LocalLiquidGlass = staticCompositionLocalOf { false }
 internal val LocalGlassLens = staticCompositionLocalOf { true }
 internal val LocalGlassBlur = staticCompositionLocalOf { EffectLevel.SOFT }
@@ -40,14 +41,17 @@ fun MusicTheme(
     mode: ThemeMode = ThemeMode.PHONE, accent: Accent = AccentChoice.EMBER.accent!!, black: Boolean = false,
     liquidGlass: Boolean = false, glassLens: Boolean = true, glassBlur: EffectLevel = EffectLevel.SOFT,
     iconStyle: IconStyle = IconStyle.IOS, font: AppFont = AppFont.DEFAULT, fontWeight: Int = 0,
-    paperStyle: Boolean = false, sakugaStyle: Boolean = false,
+    paperStyle: Boolean = false, sakugaStyle: Boolean = false, neoStyle: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val paper = paperStyle && !sakugaStyle
-    val flat = paper || sakugaStyle
+    // one look at a time; Sakuga wins a persisted conflict, as before
+    val sakuga = sakugaStyle
+    val paper = paperStyle && !sakuga
+    val neo = neoStyle && !sakuga && !paper
+    val flat = paper || sakuga || neo
     val dark = !paper && when (mode) { ThemeMode.PHONE -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-    val colors = if (sakugaStyle) sakugaColors(dark) else if (paper) paperColors(accent) else if (dark) darkColors(accent, black) else lightColors(accent)
-    val activeAccent = if (sakugaStyle) SakugaAccent else accent
+    val colors = if (sakuga) sakugaColors(dark) else if (paper) paperColors(accent) else if (neo) neoColors(dark) else if (dark) darkColors(accent, black) else lightColors(accent)
+    val activeAccent = if (sakuga) SakugaAccent else if (neo) NeoAccent else accent
     // the status and gesture bar icons follow the app's theme, not the phone's, when Settings forces one
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
@@ -55,16 +59,16 @@ fun MusicTheme(
             WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
     }
-    val typography = remember(font, fontWeight, paper) { if (paper) PaperTypography else appTypography(font, fontWeight) }
+    val typography = remember(font, fontWeight, paper, neo) { when { paper -> PaperTypography; neo -> NeoTypography; else -> appTypography(font, fontWeight) } }
     CompositionLocalProvider(
-        LocalDark provides dark, LocalPaperStyle provides paper, LocalSakugaStyle provides sakugaStyle, LocalAccent provides activeAccent,
+        LocalDark provides dark, LocalPaperStyle provides paper, LocalSakugaStyle provides sakuga, LocalNeoStyle provides neo, LocalAccent provides activeAccent,
         LocalLiquidGlass provides (liquidGlass && !flat),
         LocalGlassLens provides (glassLens && !flat),
         LocalGlassBlur provides if (flat) EffectLevel.OFF else glassBlur, LocalIconStyle provides iconStyle,
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = typography, shapes = if (sakugaStyle) SakugaShapes else if (paper) PaperShapes else MaterialTheme.shapes,
+            typography = typography, shapes = if (sakuga) SakugaShapes else if (paper) PaperShapes else if (neo) NeoShapes else MaterialTheme.shapes,
         ) {
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground, content = content)
         }

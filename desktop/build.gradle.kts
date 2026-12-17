@@ -11,7 +11,11 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 kotlin.sourceSets.getByName("main").kotlin.srcDir("$rootDir/shared/src/compose/kotlin")
 
-tasks.processResources { from(rootProject.file("licenses/sakuga-vfx-MIT.txt")) { into("licenses") } }
+tasks.processResources {
+    from(rootProject.file("licenses/sakuga-vfx-MIT.txt")) { into("licenses") }
+    from(rootProject.file("licenses/neobrutalism-MIT.txt")) { into("licenses") }
+    from(rootProject.file("licenses/OFL-DMSans.txt")) { into("licenses") }
+}
 
 dependencies {
     implementation(project(":shared"))

@@ -57,7 +57,7 @@ private fun QueueTab(services: Services, state: PlayerUiState) {
             item { Heading("Now playing") }
             // the song playing on a card of its own, with a little beat beside it
             item {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).liquidSurface(Palette.ink.copy(alpha = 0.07f), RoundedCornerShape(12.dp), Palette.ink.copy(alpha = 0.1f)).padding(vertical = 4.dp, horizontal = 4.dp)) {
+                Box(Modifier.fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(RoundedCornerShape(12.dp))).liquidSurface(Palette.ink.copy(alpha = 0.07f), RoundedCornerShape(12.dp), Palette.ink.copy(alpha = 0.1f)).padding(vertical = 4.dp, horizontal = 4.dp)) {
                     SongRow(cur, onClick = {}, playing = state.wantsPlay)
                 }
             }

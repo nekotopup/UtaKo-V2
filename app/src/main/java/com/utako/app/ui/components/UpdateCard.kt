@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import com.utako.app.ui.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.utako.app.data.UpdateState
 import com.utako.app.ui.Icons
+import com.utako.app.ui.theme.Button
+import com.utako.app.ui.theme.neoPanel
 
 /** Top of Home when a newer Utako is out: what's new, then Update or Later; download progress while it loads. */
 @Composable
@@ -33,7 +34,10 @@ fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onLater: () -> Unit, mo
     val context = LocalContext.current
     val size = { b: Long -> Formatter.formatShortFileSize(context, b) }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(scheme.surface).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().then(
+            if (com.utako.app.ui.theme.LocalNeoStyle.current) Modifier.neoPanel(scheme.surface, com.utako.app.ui.theme.uiShape(18.dp))
+            else Modifier.clip(RoundedCornerShape(18.dp)).background(scheme.surface),
+        ).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
         Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(scheme.primary.copy(alpha = .16f)), Alignment.Center) {

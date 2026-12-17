@@ -251,7 +251,7 @@ fun SoundPathPanel(services: Services, width: Dp, onClose: () -> Unit, onEqualiz
             Tip("Close") { Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Text("×", fontSize = 22.sp, color = Palette.ink2) } }
         }
         Text("Every step from the song to your speakers, live.", fontSize = 13.5.sp, color = Palette.ink2, modifier = Modifier.padding(top = 2.dp, end = 12.dp))
-        Column(Modifier.padding(top = 14.dp, end = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).liquidSurface(Palette.surface, RoundedCornerShape(14.dp), Palette.line).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(top = 14.dp, end = 12.dp).fillMaxWidth().then(if (Palette.neoStyle) Modifier else Modifier.clip(RoundedCornerShape(14.dp))).liquidSurface(Palette.surface, RoundedCornerShape(14.dp), Palette.line).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.ink2, fontWeight = FontWeight.SemiBold)); append("Bit-perfect: "); pop()
                 append(soundPathVerdict(m, s, out))

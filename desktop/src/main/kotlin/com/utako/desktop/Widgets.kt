@@ -66,15 +66,18 @@ fun PageHeader(title: String, subtitle: String? = null, actions: @Composable Row
 fun Pill(text: String, icon: ImageVector? = null, primary: Boolean = false, accent: Boolean = false, glass: Boolean = false, onClick: () -> Unit) {
     // accent: filled with the accent colour; glass: a dark see-through fill, for buttons over a picture
     val sakugaAction = Palette.sakugaStyle && (primary || accent)
-    val fill = when { sakugaAction -> SakugaPrimary; accent -> Palette.accent; primary -> Palette.ink; Palette.sakugaStyle -> Palette.surface; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
-    val ink = when { sakugaAction -> SakugaInk; accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
+    val neo = Palette.neoStyle
+    val fill = when { neo && (primary || accent) -> Palette.accent; sakugaAction -> SakugaPrimary; accent -> Palette.accent; primary -> Palette.ink; Palette.sakugaStyle -> Palette.surface; neo -> Palette.surface; glass -> Color.Black.copy(alpha = 0.35f); else -> Color.Transparent }
+    val ink = when { neo && (primary || accent) -> Palette.onAccent; sakugaAction -> SakugaInk; accent -> Color.White; primary -> Palette.bg; else -> Palette.ink }
     val source = remember { MutableInteractionSource() }
+    val shape = uiShape(if (neo) NeoRadius else 22.dp)
     Row(
         Modifier.height(44.dp)
-            .then(if (Palette.sakugaStyle) Modifier.sakugaPress(source, primary = sakugaAction)
-                .sakugaButton(fill, Palette.ink, Palette.dark).clip(uiShape(15.dp)) else Modifier.clip(uiShape(22.dp))
-                .then(if (primary || accent) Modifier.background(fill).liquidSheen(uiShape(22.dp))
-                    else Modifier.liquidSurface(fill, uiShape(22.dp), Palette.ink.copy(alpha = 0.2f))))
+            .then(if (neo) Modifier.neoPanel(fill, shape)
+                else if (Palette.sakugaStyle) Modifier.sakugaPress(source, primary = sakugaAction)
+                    .sakugaButton(fill, Palette.ink, Palette.dark).clip(uiShape(15.dp)) else Modifier.clip(shape)
+                .then(if (primary || accent) Modifier.background(fill).liquidSheen(shape)
+                    else Modifier.liquidSurface(fill, shape, Palette.ink.copy(alpha = 0.2f))))
             .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -93,6 +96,7 @@ val LocalBannerHaze = androidx.compose.runtime.compositionLocalOf<dev.chrisbanes
 @Composable
 fun Modifier.frosted(darken: Float = 0.45f): Modifier {
     if (Palette.sakugaStyle) return sakugaPanel()
+    if (Palette.neoStyle) return neoPanel()
     val haze = LocalBannerHaze.current
     val tint = if (Palette.liquidGlass) liquidTint(Palette.dark) else (if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) darken else 0.6f)
     val effect = if (haze == null) background(tint)
@@ -105,17 +109,19 @@ fun Modifier.frosted(darken: Float = 0.45f): Modifier {
  * frame late when Home's picture comes or goes, and on the top row, seen on every page, that showed as a flash.
  */
 @Composable
-fun Modifier.glassFill(): Modifier = liquidSurface((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.45f else 0.6f), CircleShape)
+fun Modifier.glassFill(): Modifier = if (Palette.neoStyle) neoPanel(Palette.surface, CircleShape)
+    else liquidSurface((if (Palette.dark) Color.Black else Color.White).copy(alpha = if (Palette.dark) 0.45f else 0.6f), CircleShape)
 
 /** A hairline down the left edge: where a side panel meets the page. */
 fun Modifier.edgeLine() = drawBehind { drawLine(Palette.ink.copy(alpha = 0.1f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }
 
 @Composable
 fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
+    val shape = uiShape(17.dp)
     Box(
-        Modifier.height(34.dp).clip(uiShape(17.dp)).liquidSurface(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high, uiShape(17.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.height(34.dp).then(if (Palette.neoStyle) Modifier.neoPanel(if (on) Palette.accent else Palette.surface, shape) else Modifier.clip(shape).liquidSurface(if (on) Palette.accent.copy(alpha = 0.18f) else Palette.high, shape)).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Palette.accent else Palette.ink2) }
+    ) { Text(text, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (Palette.neoStyle) (if (on) Palette.onAccent else Palette.ink) else if (on) Palette.accent else Palette.ink2) }
 }
 
 @Composable

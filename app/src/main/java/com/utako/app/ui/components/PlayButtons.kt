@@ -26,6 +26,7 @@ import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.LocalLiquidGlass
 import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.neoPanel
 import com.utako.app.ui.effects.sakugaButton
 import com.utako.app.ui.theme.sakugaPress
 
@@ -55,8 +56,9 @@ fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: ()
         (fill == MaterialTheme.colorScheme.surface || fill == MaterialTheme.colorScheme.surfaceContainerHigh)
     val paper = com.utako.app.ui.theme.LocalPaperStyle.current
     val sakuga = LocalSakugaStyle.current
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else CircleShape
+    val shape = if (paper) androidx.compose.foundation.shape.RoundedCornerShape(0.dp) else if (neo) androidx.compose.foundation.shape.RoundedCornerShape(com.utako.app.ui.theme.NeoRadius) else CircleShape
     val primary = fill == MaterialTheme.colorScheme.primary
     val panelFill = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonFill else fill
     val panelInk = if (sakuga && primary) com.utako.app.ui.theme.SakugaButtonInk else ink
@@ -77,5 +79,6 @@ fun Pill(icon: ImageVector?, label: String, fill: Color, ink: Color, onClick: ()
         }
     }
     if (liquid) GlassSurface(CircleShape, frame, content = content)
+    else if (neo) androidx.compose.foundation.layout.Box(frame.neoPanel(fill, shape), Alignment.Center, content = content)
     else androidx.compose.foundation.layout.Box(if (sakuga) frame else frame.background(fill), Alignment.Center, content = content)
 }

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.utako.app.Routes
 import com.utako.app.ui.components.rememberStill
 import com.utako.app.ui.theme.LocalLiquidGlass
+import com.utako.app.ui.theme.neoPanel
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
@@ -181,6 +182,7 @@ fun FadeBar(
     val page = MaterialTheme.colorScheme.background
     val liquid = LocalLiquidGlass.current && route != Routes.SPOTIFRIED
     val sakuga = com.utako.app.ui.theme.LocalSakugaStyle.current && route != Routes.SPOTIFRIED
+    val neo = com.utako.app.ui.theme.LocalNeoStyle.current && route != Routes.SPOTIFRIED
     val still = rememberStill()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Settings switches at the list's end; the tabs' own pages follow the scroll itself.
@@ -217,6 +219,7 @@ fun FadeBar(
                     }
                     val homeModifier = Modifier.size(FadeBarSpec.MINI).clickable(onClickLabel = home.label) { onTab(home.route) }
                     if (liquid) GlassSurface(CircleShape, homeModifier, alpha = GlassTint.NAV_ALPHA, content = homeContent)
+                    else if (neo) Box(homeModifier.neoPanel(shape = RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)), content = homeContent)
                     else Box(homeModifier, content = homeContent)
                     if (playing) Box(Modifier.weight(1f)) { mini() }
                 }
@@ -262,6 +265,7 @@ fun FadeBar(
             }
             val tabModifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
             if (liquid || sakuga) GlassSurface(RoundedCornerShape(28.dp), tabModifier, alpha = GlassTint.NAV_ALPHA, content = tabContent)
+            else if (neo) Box(tabModifier.neoPanel(shape = RoundedCornerShape(com.utako.app.ui.theme.NeoRadius)), content = tabContent)
             else Box(tabModifier, content = tabContent)
             Box(Modifier.height(navInset))
         }
