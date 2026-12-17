@@ -190,6 +190,11 @@ summary { cursor: pointer; min-height: 32px; }
 .song-main > .eyebrow { margin: 14px 0 24px; }
 .song-detail { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: center; gap: 36px; padding: 32px; border: 1px solid var(--line); border-radius: 20px; background: radial-gradient(ellipse at 95% 0, rgba(255, 250, 244, .5), transparent 60%), var(--ground-bg); color: var(--ground-ink); }
 .song-cover { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: var(--surface); box-shadow: 0 16px 40px rgba(40, 15, 0, .25); }
+.playlist-cover-art { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; overflow: hidden; padding: 4px; }
+.playlist-cover-art img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.playlist-tracks { margin-top: 28px; }
+.song-list .track-number { flex: none; width: 22px; color: var(--muted); font-size: 12px; text-align: right; }
+.song-list .song::before { display: none; }
 .song-copy { min-width: 0; }
 .song-badge { display: inline-block; padding: 8px 10px; color: var(--ground-muted); border: 1px solid rgba(42, 22, 11, .22); border-radius: 8px; font-size: 10px; letter-spacing: 1.5px; }
 .song-copy h1 { font-family: var(--font-display); color: var(--ground-ink); font-size: clamp(30px, 3.5vw, 52px); font-weight: 500; letter-spacing: -.03em; line-height: 1.12; overflow-wrap: anywhere; margin: 20px 0 14px; }

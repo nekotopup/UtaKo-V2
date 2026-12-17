@@ -156,6 +156,23 @@
     'Google tidak mengembalikan kode masuk. Coba lagi.': ['Google did not return a sign-in code. Try again.', 'Googleからログインコードが返されませんでした。もう一度お試しください。'],
     'Respons masuk tidak valid.': ['Invalid sign-in response.', 'ログインの応答が無効です。'],
     'Progres lagu': ['Song progress', '曲の進行状況'],
+    'Utako · Playlist kiriman': ['Utako · A playlist for you', 'Utako · あなたへ届いたプレイリスト'],
+    'Playlist kiriman': ['Shared playlist', '共有プレイリスト'],
+    'Playlist Utako': ['Utako playlist', 'Utakoのプレイリスト'],
+    'Playlist tidak valid atau kosong.': ['This playlist link is invalid or empty.', 'このプレイリストのリンクは無効か空です。'],
+    'Putar playlist di sini atau buka aplikasi Utako.': ['Play the playlist here or open the Utako app.', 'ここでプレイリストを再生するか、Utakoアプリを開いてください。'],
+    'Tentang playlist kiriman': ['About this shared playlist', '共有されたプレイリストについて'],
+    'Banyak lagu.': ['Many songs.', 'たくさんの曲。'],
+    'Satu suasana.': ['One mood.', 'ひとつの雰囲気。'],
+    'Seseorang membagikan playlist yang mereka buat. Putar berurutan di browser, atau buka di aplikasi Utako.': ['Someone shared a playlist they made. Play it in order in your browser, or open it in the Utako app.', '誰かが作ったプレイリストが共有されました。ブラウザーで順番に再生するか、Utakoアプリで開いてください。'],
+    'Putar tanpa aplikasi.': ['Play without the app.', 'アプリなしで再生。'],
+    'Tekan Putar semua untuk mendengar di browser lewat bar bawah. Buka Utako untuk menyimpannya ke rak.': ['Press Play all to listen in your browser from the bar below. Open Utako to save it to your shelf.', '「すべて再生」を押すと下のバーでブラウザー再生できます。Utakoで開くと棚に保存できます。'],
+    'Playlist dan riwayatmu': ['Playlists and history', 'プレイリストと履歴'],
+    'Pilihan Utako': ['Utako picks', 'Utakoの選曲'],
+    'UTAKO · PLAYLIST KIRIMAN': ['UTAKO · A PLAYLIST FOR YOU', 'UTAKO · あなたへ届いたプレイリスト'],
+    'URUTAN LAGU': ['TRACK ORDER', '曲順'],
+    'Isi playlist': ['Playlist tracks', 'プレイリストの曲'],
+    'Playlist dan pilihan Utako': ['Playlists and Utako picks', 'プレイリストとUtakoの選曲'],
   };
   const t = source => lang === 'id' ? String(source) : translations[source]?.[lang === 'en' ? 0 : 1] ?? String(source);
   const songCount = count => `${new Intl.NumberFormat(lang).format(count)}${lang === 'ja' ? '曲' : lang === 'en' ? count === 1 ? ' song' : ' songs' : ' lagu'}`;
