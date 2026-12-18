@@ -36,6 +36,7 @@ internal object AccountBrowser {
         val available = context.packageManager.queryIntentServices(Intent(CUSTOM_TABS), 0)
             .mapNotNull { it.serviceInfo?.takeIf { service -> service.exported }?.packageName }
         val browser = chromium.firstOrNull { it in available }
+            ?: throw ActivityNotFoundException()
         val uri = destination()
         require(uri.scheme == "https" && !uri.host.isNullOrBlank())
         // Native Custom Tabs protocol: null session binder requests a browser-owned tab.
@@ -44,9 +45,8 @@ internal object AccountBrowser {
             putBinder("android.support.customtabs.extra.SESSION", null)
             putBoolean("androidx.browser.customtabs.extra.ENABLE_EPHEMERAL_BROWSING", true)
         }
-        val intent = Intent(Intent.ACTION_VIEW, uri)
-        if (browser != null) intent.setPackage(browser).putExtras(extras).putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
-        context.startActivity(intent)
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(browser).putExtras(extras)
+            .putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1))
         null
     } catch (_: ActivityNotFoundException) {
         "Install or enable Chromium, Chrome, Brave or another supported Chromium browser to sign in."
