@@ -18,19 +18,17 @@ object ShareText {
      * A playlist's page on the web: its name and the YouTube ids in order. The page can play it in a browser
      * and the Discord bot reads the same link, so no account or database row is needed to share it.
      */
-    fun playlistLink(name: String, songs: List<Song>): String? {
+    fun playlistLink(songs: List<Song>): String? {
         val ids = songs.filterNot { it.isLocal }.map { it.id }.distinct().take(100)
         if (ids.isEmpty()) return null
-        return "https://c21.utako.biz.id/playlist/?name=${java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")}&s=${ids.joinToString(",")}"
+        return "https://c21.utako.biz.id/playlist/?s=${ids.joinToString(",")}"
     }
 
     fun song(song: Song) = "${line(song)}\n${link(song)}"
 
     fun playlist(name: String, songs: List<Song>) = buildString {
         append("$name · ${songs.size} ${if (songs.size == 1) "song" else "songs"}, shared from Utako\n")
-        playlistLink(name, songs)?.let { append("\n$it\n") }
-        // numbered, so a message WhatsApp cuts short shows how far it got; no "https://" to fit more (c21.utako.biz.id/… stays tappable)
-        songs.forEachIndexed { i, s -> append("\n${i + 1}. ${line(s)}\n${if (s.isLocal) NO_LINK else link(s).removePrefix("https://")}") }
+        playlistLink(songs)?.let { append("\n$it\n") }
     }
 
     private fun line(s: Song) = if (s.artist.isBlank()) s.title else "${s.title} – ${s.artist}"

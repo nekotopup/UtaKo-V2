@@ -241,6 +241,12 @@ private fun ApplicationScope.StartFailedWindow(error: Throwable?) {
     }
 }
 
+/** Close everything and kill the process for good, so nothing lingers in Task Manager. */
+private fun quitApplication(s: com.utako.desktop.Services) {
+    runCatching { s.close() }
+    System.exit(0)
+}
+
 @androidx.compose.runtime.Composable
 private fun ApplicationScope.MainWindow(services: Services, restarting: Boolean, restart: () -> Unit) {
     // with "keep playing in the tray" on, the close button hides the window and the music goes on; Quit in Settings stops it.
@@ -264,14 +270,14 @@ private fun ApplicationScope.MainWindow(services: Services, restarting: Boolean,
     }
     val windowState = rememberWindowState(size = DpSize(1280.dp, 800.dp))
     val before = remember { arrayOf(androidx.compose.ui.window.WindowPlacement.Floating) }
-    val closeWindow: () -> Unit = { if (trayOk) shown = false else { services.close(); exitApplication() } }
+    val closeWindow: () -> Unit = { if (trayOk) shown = false else quitApplication(services) }
     Window(
         visible = shown, onCloseRequest = closeWindow, title = "Utako", icon = icon, undecorated = true,
         state = windowState, onPreviewKeyEvent = { fullScreenKey(it, windowState, before) },
     ) {
         LaunchedEffect(services) {
             services.raise = { shown = true; window.toFront(); window.requestFocus() }
-            services.quit = { services.close(); exitApplication() }
+            services.quit = { quitApplication(services) }
         }
         window.minimumSize = java.awt.Dimension(900, 600)
         if (!restarting) ApplyTheme(services)

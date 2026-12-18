@@ -176,7 +176,8 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
         is UpdateState.Available -> u.release; is UpdateState.Failed -> u.release; is UpdateState.Ready -> u.release
         is UpdateState.Downloading -> u.release; UpdateState.None -> null
     }
-    Page("About", onBack, bottomInset) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    Page("Tentang", onBack, bottomInset) {
         Group("") {
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(20.dp),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
@@ -190,8 +191,7 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
             }
         }
         Group("") {
-            Item(
-                "Utako",
+            Item("Utako",
                 "Version ${BuildConfig.VERSION_NAME}" + when (update) {
                     is UpdateState.Downloading -> " · downloading ${newer!!.version}…"
                     UpdateState.None -> ""
@@ -200,22 +200,22 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
                 onClick = if (newer != null && update !is UpdateState.Downloading) updates::update else null,
             ) { if (newer != null && update !is UpdateState.Downloading) Text("Update", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
             Item(
-                "Check for updates",
+                "Periksa pembaruan",
                 when {
-                    checking -> "Checking…"
-                    checked == 0L -> "Not checked yet"
-                    update == UpdateState.None -> "You have the newest version · checked ${checkedText(checked)}"
-                    else -> "Last checked ${checkedText(checked)}"
+                    checking -> "Sedang memeriksa…"
+                    checked == 0L -> "Belum pernah diperiksa"
+                    update == UpdateState.None -> "Versi terbaru · diperiksa ${checkedText(checked)}"
+                    else -> "Terakhir diperiksa ${checkedText(checked)}"
                 },
                 onClick = updates::check,
             )
-            Item("Music from YouTube", "Through NewPipe Extractor ${BuildConfig.NEWPIPE_VERSION}.")
-            Item("Lyrics", "Each source gets the song's title, artist and length.")
+            Item("Musik dari YouTube", "Melalui NewPipe Extractor ${BuildConfig.NEWPIPE_VERSION}.")
+            Item("Lirik", "Setiap sumber mendapat judul, penyanyi dan durasi lagu.")
         }
-        DeveloperHero()
-        val links = androidx.compose.ui.platform.LocalUriHandler.current
-        Group("Community") {
-            Item("Discord server", "Questions, bug reports and ideas.", onClick = { runCatching { links.openUri("https://discord.gg/vUT5kWmkgX") } })
+        AboutHero()
+        Group("Media sosial") {
+            SocialRow("Telegram", "@ryuzinetshh")
+            SocialRow("TikTok", "@dappxml29")
         }
         Button(
             onClick = { runCatching { links.openUri("https://tako.id/nekosupply") } },
@@ -223,6 +223,51 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
         ) { Text("Traktir kopi") }
         ErrorLogGroup(errorLog)
     }
+}
+
+/** Big hero with the developer's name and a small avatar in the corner, like Auralys. */
+@Composable
+private fun AboutHero() {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Box(
+        Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().heightIn(min = 340.dp)
+            .then(
+                if (com.utako.app.ui.theme.LocalNeoStyle.current) Modifier.neoPanel(scheme.surfaceContainerHigh, com.utako.app.ui.theme.uiShape(22.dp))
+                else Modifier.clip(com.utako.app.ui.theme.uiShape(22.dp)).background(scheme.surfaceContainerHigh),
+            ),
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.name_photo), null,
+            Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = .78f)),
+                    startY = 220f,
+                ),
+            ),
+        )
+        androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(20.dp)) {
+            Text("DAPZ.DEV", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color.White)
+            Text("Pembuat", style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
+        }
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), "Utako",
+            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    }
+}
+
+/** One social row: name and handle. Tapping opens the link. */
+@Composable
+private fun SocialRow(name: String, handle: String) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    val url = when (name) {
+        "Telegram" -> "https://t.me/${handle.removePrefix("@")}"
+        "TikTok" -> "https://www.tiktok.com/${handle}"
+        else -> return
+    }
+    Item(name, handle, onClick = { runCatching { links.openUri(url) } }) { Chevron() }
 }
 
 /** The maker card: a photo with the name on it, the way the reference About page has one. */
