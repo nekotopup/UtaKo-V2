@@ -148,6 +148,8 @@ fun NowPlayingContent(
     ambient: Boolean = false,
     /** Lyrics look: letter size, line spacing, whether to follow, soften other lines and tap to seek. */
     lyricsSize: Int = 26, lyricsSpacing: Int = 14, lyricsFollow: Boolean = true, lyricsSoften: Boolean = true, lyricsTapSeek: Boolean = true,
+    /** The poster button in the bottom row: opens the Make a picture page for this song. */
+    onPoster: () -> Unit = {},
 ) {
     val song = state.current ?: return
     val live = song.isRadio
@@ -225,14 +227,14 @@ fun NowPlayingContent(
                             ProgressBar(state, position, Modifier.padding(horizontal = 12.dp).padding(top = 8.dp), onSeek, onTrim, onQuality)
                             Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 16.dp))
                         }
-                        Tools(m, output, onMode, onOutput, Modifier.padding(top = 16.dp), live)
+                        Tools(m, output, onMode, onOutput, onPoster, Modifier.padding(top = 16.dp), live)
                     }
                 }
             } else ModeView(
                 m, state, lyrics, onRetryLyrics, position, speed, lyricsShift, onLyricsShift, onLyricsSource, onSeek, onTrim, onQuality,
                 onToggle, onNext, onPrev, onShuffle, onRepeat, onMore, onMode, output, onOutput, saved, onPick, onSuggestionMore, onMove, onRemove,
                 if (ambientVisible && ambientColors != null) ambientInk(ambientColors, top) else top,
-                lyricsSize, lyricsSpacing, lyricsFollow, lyricsSoften, lyricsTapSeek,
+                lyricsSize, lyricsSpacing, lyricsFollow, lyricsSoften, lyricsTapSeek, onPoster,
             )
             }
         }
@@ -423,7 +425,7 @@ internal fun ambientInk(colors: List<Color>?, fallback: Color): Color {
  * can't push the row around. The mode buttons show a rounded square while their mode is open; a second tap goes back to the cover.
  */
 @Composable
-private fun Tools(mode: NowPlayingMode, output: OutputInfo, onMode: (NowPlayingMode) -> Unit, onOutput: () -> Unit, modifier: Modifier, live: Boolean = false) {
+private fun Tools(mode: NowPlayingMode, output: OutputInfo, onMode: (NowPlayingMode) -> Unit, onOutput: () -> Unit, onPoster: () -> Unit = {}, modifier: Modifier, live: Boolean = false) {
     Row(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
         // a live station has no lyrics and no queue
         if (live) Spacer(Modifier.size(48.dp)) else
@@ -438,6 +440,8 @@ private fun Tools(mode: NowPlayingMode, output: OutputInfo, onMode: (NowPlayingM
             Text(output.name, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = Faint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = 4.dp))
         }
+        if (live) Spacer(Modifier.size(48.dp)) else
+        ModeButton(Icons.Picture, "Poster", false) { onPoster() }
         if (live) Spacer(Modifier.size(48.dp)) else
         ModeButton(Icons.Queue, "Queue", mode == NowPlayingMode.Queue) { onMode(if (mode == NowPlayingMode.Queue) NowPlayingMode.Cover else NowPlayingMode.Queue) }
     }
@@ -508,6 +512,7 @@ private fun ModeView(
     onMode: (NowPlayingMode) -> Unit, output: OutputInfo, onOutput: () -> Unit,
     saved: Set<String>, onPick: (Int) -> Unit, onSuggestionMore: (Int) -> Unit, onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit, rowColor: Color,
     lyricsSize: Int = 26, lyricsSpacing: Int = 14, lyricsFollow: Boolean = true, lyricsSoften: Boolean = true, lyricsTapSeek: Boolean = true,
+    onPoster: () -> Unit = {},
 ) {
     val song = state.current ?: return
     val hider = remember(mode) { Hider() }
@@ -588,7 +593,7 @@ private fun ModeView(
                     ProgressBar(state, position, Modifier.padding(horizontal = 12.dp), onSeek, onTrim, onQuality)
                     if (mode == NowPlayingMode.Queue) {
                         Controls(state, onToggle, onNext, onPrev, onShuffle, onRepeat, Modifier.padding(top = 6.dp))
-                        Tools(mode, output, onMode, onOutput, Modifier.padding(top = 12.dp))
+                        Tools(mode, output, onMode, onOutput, onPoster, Modifier.padding(top = 12.dp))
                     }
                 }
             }
