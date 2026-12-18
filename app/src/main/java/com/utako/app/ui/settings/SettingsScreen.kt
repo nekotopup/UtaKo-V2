@@ -92,33 +92,57 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
             .collect(onBottomChanged)
     }
 
+    // every settings entry, so search can filter them
+    data class Entry(val title: String, val summary: String, val route: String)
+    val entries = listOf(
+        Entry("Sound & playback", sound, Routes.SETTINGS_SOUND),
+        Entry("Tampilan", appearance, Routes.SETTINGS_LOOK),
+        Entry("Tema", themeStyleSummary, Routes.SETTINGS_THEME),
+        Entry("Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything", Routes.SETTINGS_PHONE),
+        Entry("Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on", Routes.SETTINGS_LYRICS),
+        Entry("Performa", "Effects and animation", Routes.SETTINGS_PERF),
+        Entry("Dynamic Island & widget", "Your song over other apps", Routes.SETTINGS_ISLAND),
+        Entry("Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…", Routes.STORAGE),
+        Entry("Listen Together", "Create or join a shared listening room", Routes.LISTEN_TOGETHER),
+        Entry("History", "Searches and listening history", Routes.SETTINGS_HISTORY),
+        Entry("About", "Version ${BuildConfig.VERSION_NAME}" + if (checked > 0) " · checked ${checkedText(checked)}" else "", Routes.SETTINGS_ABOUT),
+        Entry("Change log", "What's new in each version", Routes.SETTINGS_CHANGELOG),
+    )
+    val shown = if (query.isBlank()) entries else entries.filter { it.title.contains(query, true) || it.summary.contains(query, true) }
+
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Settings", onBack = onBack) }
-        item { ProfileCard(onOpen) }
-        if (updates != null) item { UpdateBanner(updates) }
         item { SearchField(query, { query = it }, {}, hint = "Search settings") }
+        if (query.isBlank()) item { ProfileCard(onOpen) }
+        if (updates != null && query.isBlank()) item { UpdateBanner(updates) }
         item {
             Group("") {
-                NavRow(com.utako.app.ui.Icons.Mix, "Sound & playback", sound) { onOpen(Routes.SETTINGS_SOUND) }
-                NavRow(com.utako.app.ui.Icons.Palette, "Tampilan", appearance) { onOpen(Routes.SETTINGS_LOOK) }
-                NavRow(com.utako.app.ui.Icons.Sparkle, "Tema", themeStyleSummary) { onOpen(Routes.SETTINGS_THEME) }
-                NavRow(com.utako.app.ui.Icons.Phone, "Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything") { onOpen(Routes.SETTINGS_PHONE) }
-                NavRow(com.utako.app.ui.Icons.Lyrics, "Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on") { onOpen(Routes.SETTINGS_LYRICS) }
-                NavRow(com.utako.app.ui.Icons.Bolt, "Performa", "Effects and animation") { onOpen(Routes.SETTINGS_PERF) }
-                NavRow(com.utako.app.ui.Icons.Island, "Dynamic Island & widget", "Your song over other apps") { onOpen(Routes.SETTINGS_ISLAND) }
+                shown.forEach { e ->
+                    NavRow(iconFor(e.title), e.title, e.summary) { onOpen(e.route) }
+                }
+                if (shown.isEmpty()) Text("No settings match \"$query\"", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Group("") {
-                NavRow(com.utako.app.ui.Icons.Storage, "Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…") { onOpen(Routes.STORAGE) }
-                NavRow(com.utako.app.ui.Icons.Headphones, "Listen Together", "Create or join a shared listening room") { onOpen(Routes.LISTEN_TOGETHER) }
-                NavRow(com.utako.app.ui.Icons.History, "History", "Searches and listening history") { onOpen(Routes.SETTINGS_HISTORY) }
-            }
-            DiscordGroup()
-            Group("") {
-                NavRow(com.utako.app.ui.Icons.Info, "About", "Version ${BuildConfig.VERSION_NAME}" + if (checked > 0) " · checked ${checkedText(checked)}" else "") { onOpen(Routes.SETTINGS_ABOUT) }
-                NavRow(com.utako.app.ui.Icons.Note, "Change log", "What's new in each version") { onOpen(Routes.SETTINGS_CHANGELOG) }
+            if (query.isBlank()) {
+                DiscordGroup()
             }
         }
     }
+}
+
+/** Pick the icon for a settings entry by its title. */
+private fun iconFor(title: String) = when {
+    title.startsWith("Sound") -> com.utako.app.ui.Icons.Mix
+    title == "Tampilan" -> com.utako.app.ui.Icons.Palette
+    title == "Tema" -> com.utako.app.ui.Icons.Sparkle
+    title.startsWith("Music on") -> com.utako.app.ui.Icons.Phone
+    title == "Lyrics" -> com.utako.app.ui.Icons.Lyrics
+    title == "Performa" -> com.utako.app.ui.Icons.Bolt
+    title.startsWith("Dynamic") -> com.utako.app.ui.Icons.Island
+    title.startsWith("Storage") -> com.utako.app.ui.Icons.Storage
+    title.startsWith("Listen") -> com.utako.app.ui.Icons.Headphones
+    title == "History" -> com.utako.app.ui.Icons.History
+    title == "About" -> com.utako.app.ui.Icons.Info
+    else -> com.utako.app.ui.Icons.Note
 }
 
 /** Connect or disconnect the Discord profile card. Connecting says first what the user is taking on. */

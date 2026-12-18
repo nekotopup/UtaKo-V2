@@ -43,9 +43,10 @@ data class Session(
     val providerToken: String? = null,
     val displayName: String? = null,
     val avatarUrl: String? = null,
+    val username: String? = null,
 )
 
-data class GoogleProfile(val email: String, val name: String?, val avatarUrl: String?)
+data class GoogleProfile(val email: String, val name: String?, val avatarUrl: String?, val username: String? = null)
 
 class AuthError(message: String) : Exception(message)
 
@@ -75,7 +76,7 @@ class Supabase(
     val email: String? get() = session?.email
     val userId: String? get() = session?.userId
     val providerToken: String? get() = session?.providerToken
-    val profile: GoogleProfile? get() = session?.let { GoogleProfile(it.email, it.displayName, it.avatarUrl) }
+    val profile: GoogleProfile? get() = session?.let { GoogleProfile(it.email, it.displayName, it.avatarUrl, it.username) }
 
     @Synchronized private fun persist(value: JSONObject) {
         val text = value.takeIf { it.length() > 0 }?.toString()
@@ -242,6 +243,7 @@ class Supabase(
             session = session!!.copy(
                 displayName = profileName(user) ?: session!!.displayName,
                 avatarUrl = profileAvatar(user) ?: session!!.avatarUrl,
+                username = profileUsername(user) ?: session!!.username,
             ).also(::keep)
         }
         text
@@ -311,25 +313,28 @@ class Supabase(
             System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000,
             o.optString("provider_token").takeIf { it.isNotBlank() },
             profileName(o.optJSONObject("user")), profileAvatar(o.optJSONObject("user")),
+            profileUsername(o.optJSONObject("user")),
         )
     }.getOrNull()
 
     private fun encodeSession(s: Session) = JSONObject().put("access_token", s.access).put("refresh_token", s.refresh)
         .put("expires_at", s.expiresAt).put("provider_token", s.providerToken)
         .put("user", JSONObject().put("id", s.userId).put("email", s.email)
-            .put("user_metadata", JSONObject().put("full_name", s.displayName).put("avatar_url", s.avatarUrl))).toString()
+            .put("user_metadata", JSONObject().put("full_name", s.displayName).put("avatar_url", s.avatarUrl).put("user_name", s.username))).toString()
 
     private fun decodeSession(text: String) = JSONObject(text).let {
         Session(it.getString("access_token"), it.optString("refresh_token").takeIf { v -> v.isNotBlank() },
             it.optJSONObject("user")?.optString("id").orEmpty(), it.optJSONObject("user")?.optString("email").orEmpty(),
             it.optLong("expires_at"), it.optString("provider_token").takeIf { v -> v.isNotBlank() },
-            profileName(it.optJSONObject("user")), profileAvatar(it.optJSONObject("user")))
+            profileName(it.optJSONObject("user")), profileAvatar(it.optJSONObject("user")),
+            profileUsername(it.optJSONObject("user")))
     }
 
     private fun metadata(user: JSONObject?, vararg keys: String): String? = user?.optJSONObject("user_metadata")?.let { meta ->
         keys.firstNotNullOfOrNull { key -> meta.optString(key).takeIf { it.isNotBlank() && it != "null" } }
     }
     private fun profileName(user: JSONObject?) = metadata(user, "full_name", "name")
+    private fun profileUsername(user: JSONObject?) = metadata(user, "user_name")
     private fun profileAvatar(user: JSONObject?) = metadata(user, "avatar_url", "picture")?.takeIf {
         runCatching { URI(it).let { uri -> uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null } }.getOrDefault(false)
     }

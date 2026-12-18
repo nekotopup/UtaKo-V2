@@ -102,6 +102,7 @@ fun ProfileScreen(
                     saveError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     Text(profile?.name ?: profile?.email ?: "Listener", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    profile?.username?.takeIf { it.isNotBlank() }?.let { Text("@$it", style = MaterialTheme.typography.bodyMedium, color = scheme.primary) }
                     Text(profile?.email.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                     OutlinedButton({ editing = true }) { Icon(Icons.Edit, null, Modifier.size(16.dp)); Text(" Edit profile", Modifier.padding(start = 4.dp)) }
                 }
