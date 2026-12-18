@@ -213,7 +213,8 @@ internal fun Item(
     // a wide control (five choices) goes under the text instead of squeezing it
     if (below) Column(box, Arrangement.spacedBy(10.dp)) { text(Modifier); trailing() }
     else Row(box, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { text(Modifier.weight(1f)); trailing() }
-    HorizontalDivider(color = scheme.outlineVariant)
+    // Sakuga draws its own separators; the plain line reads as an extra white edge there
+    if (!com.utako.app.ui.theme.LocalSakugaStyle.current) HorizontalDivider(color = scheme.outlineVariant)
 }
 
 /** A small row of choices, one picked. */
