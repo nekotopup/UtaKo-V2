@@ -74,7 +74,10 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
             if (c.supabase.configured) Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to Utako") }
         } else {
             Text(signedInEmail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-            Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.fillMaxWidth()) { Text("Manage account") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ onOpen(Routes.PROFILE) }, modifier = Modifier.weight(1f)) { Text("Profile") }
+                Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.weight(1f)) { Text("Manage account") }
+            }
         }
     }
 }

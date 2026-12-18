@@ -221,6 +221,45 @@ class Supabase(
     suspend fun insert(path: String, body: Any): String = insert(path, body, userId ?: throw AuthError("Sign in first"))
     suspend fun patch(path: String, body: Any): String = patch(path, body, userId ?: throw AuthError("Sign in first"))
     suspend fun delete(path: String): String = delete(path, userId ?: throw AuthError("Sign in first"))
+
+    /** Change the signed-in user's display name and username in Supabase auth. Null keeps the current value. */
+    suspend fun updateProfile(name: String?, username: String?): String = mutex.withLock {
+        session ?: throw AuthError("Sign in first")
+        val token = accessToken() ?: throw AuthError("Sign in first")
+        val body = JSONObject().put("data", JSONObject().apply {
+            name?.let { put("full_name", it) }
+            username?.let { put("user_name", it) }
+        })
+        val (code, text) = withContext(Dispatchers.IO) {
+            client.newCall(
+                Request.Builder().url("$url/auth/v1/user").header("apikey", key).header("Authorization", "Bearer $token")
+                    .put(body.toString().toRequestBody(json)).build(),
+            ).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+        if (code !in 200..299) throw AuthError(messageOf(text, code))
+        val user = JSONObject(text).optJSONObject("user")
+        if (user != null) synchronized(this) {
+            session = session!!.copy(
+                displayName = profileName(user) ?: session!!.displayName,
+                avatarUrl = profileAvatar(user) ?: session!!.avatarUrl,
+            ).also(::keep)
+        }
+        text
+    }
+
+    /** Delete the signed-in user's account through Supabase auth. The caller signs out afterwards. */
+    suspend fun deleteAccount(): String = mutex.withLock {
+        session ?: throw AuthError("Sign in first")
+        val token = accessToken() ?: throw AuthError("Sign in first")
+        val (code, text) = withContext(Dispatchers.IO) {
+            client.newCall(
+                Request.Builder().url("$url/auth/v1/user").header("apikey", key).header("Authorization", "Bearer $token").delete().build(),
+            ).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+        if (code !in 200..299) throw AuthError(messageOf(text, code))
+        keep(null)
+        text
+    }
     suspend fun get(path: String, expectedUserId: String): String = call("GET", path, null, null, expectedUserId)
     suspend fun insert(path: String, body: Any, expectedUserId: String): String = call("POST", path, body, "return=representation,resolution=merge-duplicates", expectedUserId)
     suspend fun patch(path: String, body: Any, expectedUserId: String): String = call("PATCH", path, body, "return=minimal", expectedUserId)

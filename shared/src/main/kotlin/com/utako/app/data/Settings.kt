@@ -30,6 +30,16 @@ enum class QueueEndAction(val label: String) { STOP("Stop"), REPEAT("Repeat queu
 enum class OtherAudioAction(val label: String) { PAUSE("Pause"), LOWER("Lower volume"), KEEP("Keep playing") }
 /** What happens when the app opens. */
 enum class OnOpenAction(val label: String) { NOTHING("Do nothing"), RESUME("Continue where you stopped"), PLAY("Play") }
+/** Performance mode, like Auvalys: lighter effects on slower phones. */
+enum class PerformanceMode(val label: String, val note: String) {
+    FULL("Full", "All effects: blur, glow and animations."),
+    BALANCED("Balanced", "Smooth animations, lighter blur."),
+    LITE("Lite", "No blur or heavy effects. For older phones."),
+}
+/** What the Dynamic Island's pill shows beside the cover. */
+enum class IslandContent(val label: String) { COVER("Cover only"), TEXT("Text"), BARS("Equaliser") }
+/** What the Dynamic Island's card shows. */
+enum class IslandCardPart(val label: String) { ARTIST("Artist"), LYRICS("Lyrics"), PROGRESS("Progress"), BUTTONS("Buttons"), LIKE("Like") }
 
 private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == value } ?: fallback
@@ -430,6 +440,30 @@ class Settings(private val prefs: Prefs) {
     val onOpen: StateFlow<OnOpenAction> = _onOpen
     fun setOnOpen(action: OnOpenAction) { _onOpen.value = action; prefs.edit().putString(ON_OPEN, action.name).apply() }
 
+    private val _performanceMode = MutableStateFlow(settingChoice(prefs.getString(PERF_MODE, null), PerformanceMode.BALANCED))
+    /** Performance mode: how much effect the app draws. Lite turns off blur and heavy animation. */
+    val performanceMode: StateFlow<PerformanceMode> = _performanceMode
+    fun setPerformanceMode(mode: PerformanceMode) { _performanceMode.value = mode; prefs.edit().putString(PERF_MODE, mode.name).apply() }
+
+    private val _island = MutableStateFlow(prefs.getBoolean(ISLAND, false))
+    /** The Dynamic Island: the song shown over other apps. Off until turned on in Settings. */
+    val island: StateFlow<Boolean> = _island
+    fun setIsland(on: Boolean) { _island.value = on; prefs.edit().putBoolean(ISLAND, on).apply() }
+
+    private val _islandContent = MutableStateFlow(settingChoice(prefs.getString(ISLAND_CONTENT, null), IslandContent.TEXT))
+    /** What the island's pill shows beside the cover: cover only, text, or equaliser bars. */
+    val islandContent: StateFlow<IslandContent> = _islandContent
+    fun setIslandContent(content: IslandContent) { _islandContent.value = content; prefs.edit().putString(ISLAND_CONTENT, content.name).apply() }
+
+    private val _islandCardParts = MutableStateFlow(prefs.getStringSet(ISLAND_CARD_PARTS, null)?.toSet() ?: emptySet())
+    /** Which parts the island's expanded card shows. */
+    val islandCardParts: StateFlow<Set<String>> = _islandCardParts
+    fun setIslandCardPart(part: String, on: Boolean) {
+        val next = _islandCardParts.value.toMutableSet().apply { if (on) add(part) else remove(part) }
+        _islandCardParts.value = next
+        prefs.edit().putStringSet(ISLAND_CARD_PARTS, next).apply()
+    }
+
     private val _qualityPlan = MutableStateFlow(settingChoice(prefs.getString(QUALITY_PLAN, null), QualityPlan.CUSTOM))
     /** The playback quality plan: Saver, Balanced, Clear or Hi-Fi. Picking one sets Data saver, Lossless and JioSaavn. */
     val qualityPlan: StateFlow<QualityPlan> = _qualityPlan
@@ -652,6 +686,10 @@ class Settings(private val prefs: Prefs) {
         const val QUEUE_END = "queue_end"
         const val OTHER_AUDIO = "other_audio"
         const val ON_OPEN = "on_open"
+        const val PERF_MODE = "perf_mode"
+        const val ISLAND = "island"
+        const val ISLAND_CONTENT = "island_content"
+        const val ISLAND_CARD_PARTS = "island_card_parts"
     }
 }
 
