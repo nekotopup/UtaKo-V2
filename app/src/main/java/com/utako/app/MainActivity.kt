@@ -142,6 +142,7 @@ object Routes {
     const val SETTINGS_PERF = "settings/perf"
     const val SETTINGS_ISLAND = "settings/island"
     const val SETTINGS_SEARCH = "settings/search"
+    const val SETTINGS_ASK = "settings/ask"
     const val SETTINGS_HISTORY = "settings/history"
     const val SETTINGS_ABOUT = "settings/about"
     const val SETTINGS_CHANGELOG = "settings/changelog"
@@ -485,6 +486,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS_PERF) { com.utako.app.ui.settings.PerfSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_ISLAND) { com.utako.app.ui.settings.IslandPage(c.settings, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_SEARCH) { com.utako.app.ui.settings.SettingsSearch({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
+                        composable(Routes.SETTINGS_ASK) { com.utako.app.ui.settings.AskPage({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
                         composable(Routes.SETTINGS_HISTORY) { com.utako.app.ui.settings.HistorySettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_ABOUT) { com.utako.app.ui.settings.AboutSettings(c.updates, c.errorLog, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_CHANGELOG) { com.utako.app.ui.settings.ChangeLogSettings(c.updates, { nav.popBackStack() }, inset) }
@@ -648,6 +650,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     scope.launch { c.downloads.save(target.song); copyOut(target.song) }
                 })
                 add(MenuAction("Share", Icons.Share) { shareSong = target.song })
+                add(MenuAction("Make a poster", Icons.Picture) { picture = ShareTarget.of(target.song) })
                 target.playlistId?.let { pid -> add(MenuAction("Remove from this playlist", Icons.Trash) { plVm.removeSong(pid, target.song.id) }) }
                 if (target.fromPlayer) {
                     val left = when (sleep) {

@@ -54,6 +54,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var lockScreenLyrics: LockScreenLyricsOverlay? = null
+    private var islandOverlay: IslandOverlay? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var appendedFor: String? = null
     private var levelFor: String? = null

@@ -114,6 +114,13 @@ fun ProfileScreen(
             item { StatsGrid(stats, streak) }
         }
 
+        // Titik Temu: invite a friend, see the songs you both like
+        item {
+            ProfileRow(Icons.Sparkle, "Titik Temu", "Invite a friend to see the songs you both like.", null) {
+                // TODO: blend screen
+            }
+        }
+
         // public profile
         item {
             ProfileRow(Icons.Share, "Public profile", "Anyone with the link can see your listening stats.", null) {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -111,7 +112,9 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     val shown = if (query.isBlank()) entries else entries.filter { it.title.contains(query, true) || it.summary.contains(query, true) }
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
-        item { ScreenHeader("Settings", onBack = onBack) }
+        item { ScreenHeader("Settings", onBack = onBack, trailing = {
+            IconButton({ onOpen(Routes.SETTINGS_ASK) }) { com.utako.app.ui.Icon(com.utako.app.ui.Icons.Info, "Ask", Modifier.size(22.dp)) }
+        }) }
         item { SearchField(query, { query = it }, {}, hint = "Search settings") }
         if (query.isBlank()) item { ProfileCard(onOpen) }
         if (updates != null && query.isBlank()) item { UpdateBanner(updates) }

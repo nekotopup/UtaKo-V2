@@ -2,6 +2,7 @@ package com.utako.app.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,24 +58,39 @@ import kotlinx.coroutines.CancellationException
 internal fun ProfileCard(onOpen: (String) -> Unit) {
     val c = (LocalContext.current.applicationContext as MusicApp).container
     val email by c.account.email.collectAsStateWithLifecycle()
+    val profile by c.account.profile.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val frame = if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.uiShape(24.dp) else if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().then(
             if (com.utako.app.ui.theme.LocalNeoStyle.current) Modifier.neoPanel(scheme.surface, frame)
             else Modifier.clip(frame).background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, frame),
-        ).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        ).padding(16.dp),
     ) {
-        Text("Utako account", style = MaterialTheme.typography.titleLarge)
         val signedInEmail = email
         if (signedInEmail == null) {
-            Text("Sign in with Google to sync playlists, listening history and last position across devices.",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            if (c.supabase.configured) GoogleEmailSignIn(c.supabase)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Utako account", style = MaterialTheme.typography.titleLarge)
+                Text("Sign in with Google to sync playlists, listening history and last position across devices.",
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (c.supabase.configured) GoogleEmailSignIn(c.supabase)
+            }
         } else {
-            Text(signedInEmail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-            Button({ onOpen(Routes.PROFILE) }, modifier = Modifier.fillMaxWidth()) { Text("Profile") }
+            // avatar left, name and @username right, tap for the full profile
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onOpen(Routes.PROFILE) }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(scheme.surfaceContainerHigh), Alignment.Center) {
+                    val avatar = profile?.avatarUrl
+                    if (avatar != null) Cover("avatar", avatar, null, 52.dp, shape = CircleShape)
+                    else Icon(Icons.Profile, null, Modifier.size(26.dp), tint = scheme.onSurfaceVariant)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(profile?.name?.takeIf { it.isNotBlank() } ?: signedInEmail, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    profile?.username?.takeIf { it.isNotBlank() }?.let {
+                        Text("@$it", style = MaterialTheme.typography.bodyMedium, color = scheme.primary, maxLines = 1)
+                    } ?: Text(signedInEmail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+                Icon(Icons.Chevron, null, tint = scheme.onSurfaceVariant)
+            }
         }
     }
 }
