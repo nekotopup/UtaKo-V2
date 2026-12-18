@@ -1,6 +1,7 @@
 package com.utako.app.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Slider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.BuildConfig
 import com.utako.app.data.Lyrics
@@ -50,7 +52,7 @@ private fun Page(title: String, onBack: () -> Unit, bottomInset: Dp, content: @C
 private fun Chevron() = Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun SwitchItem(title: String, subtitle: String, on: Boolean, set: (Boolean) -> Unit) =
+internal fun SwitchItem(title: String, subtitle: String, on: Boolean, set: (Boolean) -> Unit) =
     Item(title, subtitle, onClick = { set(!on) }, role = Role.Switch) { Switch(on, null, colors = switchColors()) }
 
 @Composable
@@ -76,7 +78,18 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
     val queueEnd by s.queueEnd.collectAsStateWithLifecycle()
     val otherAudio by s.otherAudio.collectAsStateWithLifecycle()
     val onOpen by s.onOpen.collectAsStateWithLifecycle()
+    val onBluetooth by s.onBluetooth.collectAsStateWithLifecycle()
+    val onClose by s.onClose.collectAsStateWithLifecycle()
+    val shuffleOrder by s.shuffleOrder.collectAsStateWithLifecycle()
+    val hifiWifi by s.hifiWifi.collectAsStateWithLifecycle()
+    val hifiMobile by s.hifiMobile.collectAsStateWithLifecycle()
+    val loudnessLevel by s.loudnessLevel.collectAsStateWithLifecycle()
+    val loudnessSpeaker by s.loudnessSpeaker.collectAsStateWithLifecycle()
+    val preferUsb by s.preferUsb.collectAsStateWithLifecycle()
+    val precision by s.precision.collectAsStateWithLifecycle()
+    val fullscreenVolume by s.fullscreenVolume.collectAsStateWithLifecycle()
     Page("Sound & playback", onBack, bottomInset) {
+        OutputSettings(output)
         Group("Quality") {
             Item("Quality", "Used for every song. Your own picks switch this to Custom.", below = true) {
                 Segments(com.utako.app.data.QualityPlan.entries.map { it.label }, plan.ordinal, Modifier.fillMaxWidth(), fill = true) {
@@ -84,6 +97,8 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
                 }
             }
             Text(plan.note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SwitchItem("Hi-Fi on Wi-Fi", "Highest quality when on Wi-Fi.", hifiWifi, s::setHifiWifi)
+            SwitchItem("Hi-Fi on mobile data", "Highest quality on mobile data too.", hifiMobile, s::setHifiMobile)
             SwitchItem("Data saver", "Lower quality on mobile data. Wi-Fi stays high.", dataSaver, s::setDataSaver)
             SwitchItem("Lossless (Monochrome)", "FLAC, 5–10× the data. Unofficial, can stop working any day.", monochrome, vm::setMonochrome)
             SwitchItem("JioSaavn 320 kbps", "Unofficial, may not work outside India.", jioSaavn, vm::setJioSaavn)
@@ -91,7 +106,7 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
                 Segments(listOf("High", "Low"), if (saveLow) 1 else 0, Modifier.fillMaxWidth(), fill = true) { s.setSaveLow(it == 1) }
             }
         }
-        Group("Between songs") {
+        Group("While it plays") {
             if (request.mode != com.utako.app.player.OutputMode.System) {
                 Item("Crossfade", "Switch to Android AudioTrack to overlap songs. Your settings are saved.")
             } else Item("Crossfade", "Songs overlap, on the beat when they can.", below = true) {
@@ -101,9 +116,18 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
                 Segments(com.utako.app.player.TransitionStyle.entries.map { it.label.substringBefore(' ') }, transition, Modifier.fillMaxWidth(), fill = true) { s.setTransition(it) }
             }
             SwitchItem("A song already waiting", "The next songs are prepared ahead so they start at once.", prefetch, s::setPrefetch)
+            Item("Shuffle order", "How songs are picked when shuffling.", below = true) {
+                Segments(com.utako.app.data.ShuffleOrder.entries.map { it.label }, shuffleOrder.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setShuffleOrder(com.utako.app.data.ShuffleOrder.entries[it]) }
+            }
         }
-        Group("Volume") {
+        Group("Sound out") {
             SwitchItem("Same loudness for every song", "Quiet songs up, loud ones down.", sameLoudness, s::setSameLoudness)
+            Item("Song loudness", "How much loudness is levelled.", below = true) {
+                Segments(listOf("Off", "Light", "Normal", "Strong"), loudnessLevel, Modifier.fillMaxWidth(), fill = true) { s.setLoudnessLevel(it) }
+            }
+            SwitchItem("Level on the phone speaker too", "Also level when playing through the speaker.", loudnessSpeaker, s::setLoudnessSpeaker)
+            SwitchItem("Prefer a USB DAC", "Used as soon as it's plugged in.", preferUsb, s::setPreferUsb)
+            SwitchItem("Precision", "Bit-perfect output when the DAC supports it.", precision, s::setPrecision)
             SwitchItem("Skip silence", "Jumps over long silences.", skipSilence, s::setSkipSilence)
             if (skipSilence) SilenceControls(s)
             SwitchItem("Smart trim", "Skips talking at the start and end of music videos.", smartTrim, s::setSmartTrim)
@@ -119,26 +143,32 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
                 }
             }
         }
-        Group("When the app is interrupted") {
-            Item("Queue ends", "What happens when all songs have finished.", below = true) {
-                Segments(com.utako.app.data.QueueEndAction.entries.map { it.label }, queueEnd.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setQueueEnd(com.utako.app.data.QueueEndAction.entries[it]) }
-            }
-            Item("Another app plays sound", "Headphones in, another app takes over.", below = true) {
-                Segments(com.utako.app.data.OtherAudioAction.entries.map { it.label }, otherAudio.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOtherAudio(com.utako.app.data.OtherAudioAction.entries[it]) }
-            }
+        Group("Music starts") {
             Item("When the app opens", "What the player does when you open Utako again.", below = true) {
                 Segments(com.utako.app.data.OnOpenAction.entries.map { it.label }, onOpen.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOnOpen(com.utako.app.data.OnOpenAction.entries[it]) }
             }
+            Item("When Bluetooth connects", "What happens when headphones connect.", below = true) {
+                Segments(com.utako.app.data.OnBluetoothAction.entries.map { it.label }, onBluetooth.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOnBluetooth(com.utako.app.data.OnBluetoothAction.entries[it]) }
+            }
         }
-        OutputSettings(output)
+        Group("Music stops") {
+            Item("When the queue ends", "What happens when all songs have finished.", below = true) {
+                Segments(com.utako.app.data.QueueEndAction.entries.map { it.label }, queueEnd.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setQueueEnd(com.utako.app.data.QueueEndAction.entries[it]) }
+            }
+            Item("When another app plays sound", "Headphones in, another app takes over.", below = true) {
+                Segments(com.utako.app.data.OtherAudioAction.entries.map { it.label }, otherAudio.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOtherAudio(com.utako.app.data.OtherAudioAction.entries[it]) }
+            }
+            SwitchItem("In full screen", "Lower the volume in full screen.", fullscreenVolume, s::setFullscreenVolume)
+            Item("When the app is closed", "What happens when you swipe Utako away.", below = true) {
+                Segments(com.utako.app.data.OnCloseAction.entries.map { it.label }, onClose.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOnClose(com.utako.app.data.OnCloseAction.entries[it]) }
+            }
+        }
     }
 }
 
 @Composable
 fun LookSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
-    AppearancePage(vm.settings, onBack, bottomInset) {
-        LockScreenLyricsSettings(vm.settings)
-    }
+    AppearancePage(vm.settings, onBack, bottomInset)
 }
 
 @Composable
@@ -158,6 +188,7 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val soften by vm.settings.lyricsSoften.collectAsStateWithLifecycle()
     val tapSeek by vm.settings.lyricsTapSeek.collectAsStateWithLifecycle()
     Page("Lyrics", onBack, bottomInset) {
+        LyricsPreview(size, spacing, follow, soften)
         Group("Tampilan lirik") {
             Item("Ukuran huruf", "$size sp", below = true) {
                 Slider(size.toFloat(), { vm.settings.setLyricsSize(it.toInt()) }, valueRange = 18f..36f, steps = 17,
@@ -189,10 +220,11 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
                 ) { vm.settings.setLyricsSource(name, it) }
             }
         }
+        Group("Outside the lyrics screen") {
+            LockScreenLyricsSettings(vm.settings)
+        }
     }
 }
-
-/** Performance, like Auvalys: how much effect the app draws, plus how light parts of the UI run. */
 @Composable
 fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
@@ -432,3 +464,29 @@ fun ChangeLogSettings(updates: com.utako.app.data.Updates, onBack: () -> Unit, b
 private fun logDate(iso: String): String? = runCatching {
     java.time.LocalDate.parse(iso.take(10)).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
 }.getOrNull()
+
+/** A small preview of the lyrics look, like Auvalys shows at the top of its lyrics page. */
+@Composable
+private fun LyricsPreview(size: Int, spacing: Int, follow: Boolean, soften: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy((spacing / 2).dp),
+    ) {
+        val lines = listOf("And all my bones are filled with water", "And I can't swim, I can't fly", "But I can breathe underwater", "And I can swim in the sky")
+        lines.forEachIndexed { i, line ->
+            val alpha = when {
+                i == 1 -> 1f
+                soften -> .45f
+                else -> .7f
+            }
+            Text(
+                line,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = size.sp, color = scheme.onSurface.copy(alpha = alpha)),
+                maxLines = 1,
+            )
+        }
+        if (!follow) Text("Tidak mengikuti", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+    }
+}

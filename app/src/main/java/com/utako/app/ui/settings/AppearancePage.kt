@@ -320,7 +320,7 @@ private fun Modifier.choiceBorder(selected: Boolean, shape: androidx.compose.ui.
     border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, shape)
 
 @Composable
-private fun AppearanceDropdown(
+internal fun AppearanceDropdown(
     title: String, labels: List<String>, selected: Int, enabled: Boolean = true,
     preview: (@Composable (Int) -> Unit)? = null, descriptions: List<String?>? = null, onSelect: (Int) -> Unit,
 ) {

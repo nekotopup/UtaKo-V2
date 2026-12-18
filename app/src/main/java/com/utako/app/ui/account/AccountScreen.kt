@@ -45,8 +45,6 @@ fun AccountScreen(
     val email by account.email.collectAsStateWithLifecycle()
     val state by account.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val youtubeWeb = (context.applicationContext as com.utako.app.MusicApp).container.youtubeWeb
     val scheme = MaterialTheme.colorScheme
     val owner by supabase.userIdFlow.collectAsStateWithLifecycle()
     var message by remember(owner) { mutableStateOf<String?>(null) }
@@ -111,11 +109,6 @@ fun AccountScreen(
                             .onFailure { say("Couldn't save sign-out on this device. Please try again.") }
                     }, Modifier.weight(1f))
                 }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTubeWebSettings(youtubeWeb, onImport)
             }
         }
         item {

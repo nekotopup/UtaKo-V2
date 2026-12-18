@@ -27,11 +27,15 @@ internal object AccountBrowser {
         Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, scopes = "openid email profile", loginHint = address))
     }
 
+    /** Direct sign-in without a pre-filled email: Google's page asks. */
+    fun open(context: Context, supabase: Supabase): String? = openTab(context) {
+        Uri.parse(supabase.oauthUrl("google", AccountRedirectActivity.REDIRECT, scopes = "openid email profile"))
+    }
+
     private fun openTab(context: Context, destination: () -> Uri): String? = try {
         val available = context.packageManager.queryIntentServices(Intent(CUSTOM_TABS), 0)
             .mapNotNull { it.serviceInfo?.takeIf { service -> service.exported }?.packageName }
         val browser = chromium.firstOrNull { it in available }
-            ?: throw ActivityNotFoundException()
         val uri = destination()
         require(uri.scheme == "https" && !uri.host.isNullOrBlank())
         // Native Custom Tabs protocol: null session binder requests a browser-owned tab.
@@ -40,8 +44,9 @@ internal object AccountBrowser {
             putBinder("android.support.customtabs.extra.SESSION", null)
             putBoolean("androidx.browser.customtabs.extra.ENABLE_EPHEMERAL_BROWSING", true)
         }
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(browser).putExtras(extras)
-            .putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1))
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        if (browser != null) intent.setPackage(browser).putExtras(extras).putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+        context.startActivity(intent)
         null
     } catch (_: ActivityNotFoundException) {
         "Install or enable Chromium, Chrome, Brave or another supported Chromium browser to sign in."

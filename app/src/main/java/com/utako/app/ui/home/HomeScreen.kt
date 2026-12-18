@@ -345,7 +345,13 @@ private fun HomeStreak(streak: com.utako.app.data.ListeningStreak, onRecover: ()
 
 @Composable
 private fun Greeting(modifier: Modifier = Modifier) {
-    Text(greetingText(LocalTime.now().hour, MaterialTheme.colorScheme.primary), modifier, style = MaterialTheme.typography.displaySmall)
+    val now = java.time.LocalDate.now()
+    val day = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))
+    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy"))
+    Column(modifier) {
+        Text(greetingText(LocalTime.now().hour, MaterialTheme.colorScheme.primary), style = MaterialTheme.typography.displaySmall)
+        Text("$day · $date", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** [ACTIVE] is playing, or loading with the intent to play: either way the button must be able to stop it. */

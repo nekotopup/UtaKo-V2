@@ -106,6 +106,8 @@ val Headphones = icon("headphones", "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 
     val None = icon("none", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM4 12a8 8 0 0 1 12.9-6.31L5.69 16.9A7.9 7.9 0 0 1 4 12zm8 8a7.9 7.9 0 0 1-4.9-1.69L18.31 7.1A8 8 0 0 1 12 20z")
     /** The one mark for Smart shuffle's suggestions, everywhere. */
     val Sparkle = icon("sparkle", "M12 3c.8 5.4 3.6 8.3 9 9-5.4.8-8.2 3.6-9 9-.8-5.4-3.6-8.2-9-9 5.4-.7 8.2-3.6 9-9z")
+    /** Dynamic Island: a pill shape, like the island over other apps. */
+    val Island = icon("island", "M7 8h10a4 4 0 0 1 0 8H7a4 4 0 0 1 0-8z")
     /** The shuffle arrows a touch smaller, with the sparkle in the top-left corner. */
     val SmartShuffle = ImageVector.Builder("smart_shuffle", 24.dp, 24.dp, 24f, 24f)
         .addGroup(scaleX = .82f, scaleY = .82f, translationX = 4.2f, translationY = 4.2f)

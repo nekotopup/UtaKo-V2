@@ -159,20 +159,20 @@ fun ProfileScreen(
 private fun StatsGrid(stats: com.utako.app.data.ListeningStats, streak: com.utako.app.data.ListeningStreak?) {
     val scheme = MaterialTheme.colorScheme
     val all = stats.periods.firstOrNull { it.id == com.utako.app.data.PeriodId.ALL }
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Your stats", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard("Minutes", all?.let { com.utako.app.data.minutesOf(it.seconds).toString() } ?: "—", Modifier.weight(1f))
             StatCard("Songs", all?.songs?.toString() ?: "—", Modifier.weight(1f))
             StatCard("Artists", all?.artistCount?.toString() ?: "—", Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard("Days", stats.daysPlayed.toString(), Modifier.weight(1f))
             StatCard("Longest run", "${stats.longestRun}d", Modifier.weight(1f))
             StatCard("Streak", streak?.count?.let { "${it}d" } ?: "—", Modifier.weight(1f))
         }
         all?.topSongs?.firstOrNull()?.let { top ->
-            Text("Top song: ${top.song.title} · ${top.song.artist}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Text("Top song: ${top.song.title} · ${top.song.artist}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp), textAlign = TextAlign.Center)
         }
     }
 }

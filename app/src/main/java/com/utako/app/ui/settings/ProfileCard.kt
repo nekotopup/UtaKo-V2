@@ -71,13 +71,10 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         if (signedInEmail == null) {
             Text("Sign in with Google to sync playlists, listening history and last position across devices.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            if (c.supabase.configured) Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.fillMaxWidth()) { Text("Sign in to Utako") }
+            if (c.supabase.configured) GoogleEmailSignIn(c.supabase)
         } else {
             Text(signedInEmail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ onOpen(Routes.PROFILE) }, modifier = Modifier.weight(1f)) { Text("Profile") }
-                Button({ onOpen(Routes.ACCOUNT) }, modifier = Modifier.weight(1f)) { Text("Manage account") }
-            }
+            Button({ onOpen(Routes.PROFILE) }, modifier = Modifier.fillMaxWidth()) { Text("Profile") }
         }
     }
 }
@@ -96,34 +93,14 @@ internal fun YouTubeBrowser() {
 @Composable
 internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null) {
     val context = LocalContext.current
-    val focus = LocalFocusManager.current
     val authMessage by supabase.authMessage.collectAsStateWithLifecycle()
-    var expanded by rememberSaveable(currentEmail) { mutableStateOf(currentEmail == null) }
-    var email by rememberSaveable(currentEmail) { mutableStateOf(currentEmail.orEmpty()) }
-    var invalid by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    fun submit() {
-        invalid = !AccountBrowser.validEmail(email.trim())
-        if (invalid) return
-        focus.clearFocus()
-        error = AccountBrowser.open(context, supabase, email)
-        if (error == null && currentEmail != null) expanded = false
-    }
     val scheme = MaterialTheme.colorScheme
-    if (expanded) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (currentEmail == null) Text("Sign in to Utako", style = MaterialTheme.typography.titleLarge)
-            Text("Verify your email with Google to sync your Utako library. Your YouTube web account is connected separately.",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            Button(onClick = {
-                focus.clearFocus()
-                error = AccountBrowser.open(context, supabase, email)
-                if (error == null && currentEmail != null) expanded = false
-            }, modifier = Modifier.fillMaxWidth()) {
-                Text("Sign in with Google")
-            }
+    if (currentEmail == null) {
+        Button(onClick = { error = AccountBrowser.open(context, supabase) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Sign in with Google")
         }
-    } else TextButton({ expanded = true }) { Text("Reconnect Utako sync") }
+    } else TextButton({ error = AccountBrowser.open(context, supabase, currentEmail) }) { Text("Reconnect Utako sync") }
     (error ?: authMessage)?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 

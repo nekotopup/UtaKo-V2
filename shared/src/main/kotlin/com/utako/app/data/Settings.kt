@@ -30,6 +30,12 @@ enum class QueueEndAction(val label: String) { STOP("Stop"), REPEAT("Repeat queu
 enum class OtherAudioAction(val label: String) { PAUSE("Pause"), LOWER("Lower volume"), KEEP("Keep playing") }
 /** What happens when the app opens. */
 enum class OnOpenAction(val label: String) { NOTHING("Do nothing"), RESUME("Continue where you stopped"), PLAY("Play") }
+/** What happens when Bluetooth connects, like Auvalys. */
+enum class OnBluetoothAction(val label: String) { NOTHING("Do nothing"), RESUME("Continue where you stopped"), PLAY("Play") }
+/** What happens when the app is closed, like Auvalys. */
+enum class OnCloseAction(val label: String) { NOTHING("Do nothing"), PAUSE("Pause"), STOP("Stop and forget position") }
+/** Shuffle order, like Auvalys. */
+enum class ShuffleOrder(val label: String) { RANDOM("Random"), SEQUENTIAL("In order"), SMART("Smart: avoid repeats") }
 /** Performance mode, like Auvalys: lighter effects on slower phones. */
 enum class PerformanceMode(val label: String, val note: String) {
     FULL("Full", "All effects: blur, glow and animations."),
@@ -440,6 +446,56 @@ class Settings(private val prefs: Prefs) {
     val onOpen: StateFlow<OnOpenAction> = _onOpen
     fun setOnOpen(action: OnOpenAction) { _onOpen.value = action; prefs.edit().putString(ON_OPEN, action.name).apply() }
 
+    private val _onBluetooth = MutableStateFlow(settingChoice(prefs.getString(ON_BLUETOOTH, null), OnBluetoothAction.NOTHING))
+    /** What happens when Bluetooth connects. */
+    val onBluetooth: StateFlow<OnBluetoothAction> = _onBluetooth
+    fun setOnBluetooth(action: OnBluetoothAction) { _onBluetooth.value = action; prefs.edit().putString(ON_BLUETOOTH, action.name).apply() }
+
+    private val _onClose = MutableStateFlow(settingChoice(prefs.getString(ON_CLOSE, null), OnCloseAction.NOTHING))
+    /** What happens when the app is closed. */
+    val onClose: StateFlow<OnCloseAction> = _onClose
+    fun setOnClose(action: OnCloseAction) { _onClose.value = action; prefs.edit().putString(ON_CLOSE, action.name).apply() }
+
+    private val _shuffleOrder = MutableStateFlow(settingChoice(prefs.getString(SHUFFLE_ORDER, null), ShuffleOrder.RANDOM))
+    /** Shuffle order for the queue. */
+    val shuffleOrder: StateFlow<ShuffleOrder> = _shuffleOrder
+    fun setShuffleOrder(order: ShuffleOrder) { _shuffleOrder.value = order; prefs.edit().putString(SHUFFLE_ORDER, order.name).apply() }
+
+    private val _hifiWifi = MutableStateFlow(prefs.getBoolean(HIFI_WIFI, true))
+    /** Hi-Fi quality on Wi-Fi. */
+    val hifiWifi: StateFlow<Boolean> = _hifiWifi
+    fun setHifiWifi(on: Boolean) { _hifiWifi.value = on; prefs.edit().putBoolean(HIFI_WIFI, on).apply() }
+
+    private val _hifiMobile = MutableStateFlow(prefs.getBoolean(HIFI_MOBILE, false))
+    /** Hi-Fi quality on mobile data. */
+    val hifiMobile: StateFlow<Boolean> = _hifiMobile
+    fun setHifiMobile(on: Boolean) { _hifiMobile.value = on; prefs.edit().putBoolean(HIFI_MOBILE, on).apply() }
+
+    private val _loudnessLevel = MutableStateFlow(prefs.getInt(LOUDNESS_LEVEL, 0))
+    /** Song loudness level: 0 = off, 1 = light, 2 = normal, 3 = strong. */
+    val loudnessLevel: StateFlow<Int> = _loudnessLevel
+    fun setLoudnessLevel(level: Int) { _loudnessLevel.value = level; prefs.edit().putInt(LOUDNESS_LEVEL, level).apply() }
+
+    private val _loudnessSpeaker = MutableStateFlow(prefs.getBoolean(LOUDNESS_SPEAKER, false))
+    /** Level loudness on the phone speaker too. */
+    val loudnessSpeaker: StateFlow<Boolean> = _loudnessSpeaker
+    fun setLoudnessSpeaker(on: Boolean) { _loudnessSpeaker.value = on; prefs.edit().putBoolean(LOUDNESS_SPEAKER, on).apply() }
+
+    private val _preferUsb = MutableStateFlow(prefs.getBoolean(PREFER_USB, false))
+    /** Prefer a USB DAC when plugged in. */
+    val preferUsb: StateFlow<Boolean> = _preferUsb
+    fun setPreferUsb(on: Boolean) { _preferUsb.value = on; prefs.edit().putBoolean(PREFER_USB, on).apply() }
+
+    private val _precision = MutableStateFlow(prefs.getBoolean(PRECISION, false))
+    /** Precision: bit-perfect output when the DAC supports it. */
+    val precision: StateFlow<Boolean> = _precision
+    fun setPrecision(on: Boolean) { _precision.value = on; prefs.edit().putBoolean(PRECISION, on).apply() }
+
+    private val _fullscreenVolume = MutableStateFlow(prefs.getBoolean(FULLSCREEN_VOLUME, false))
+    /** Lower the volume in full screen. */
+    val fullscreenVolume: StateFlow<Boolean> = _fullscreenVolume
+    fun setFullscreenVolume(on: Boolean) { _fullscreenVolume.value = on; prefs.edit().putBoolean(FULLSCREEN_VOLUME, on).apply() }
+
     private val _performanceMode = MutableStateFlow(settingChoice(prefs.getString(PERF_MODE, null), PerformanceMode.BALANCED))
     /** Performance mode: how much effect the app draws. Lite turns off blur and heavy animation. */
     val performanceMode: StateFlow<PerformanceMode> = _performanceMode
@@ -488,6 +544,76 @@ class Settings(private val prefs: Prefs) {
         _islandCardParts.value = next
         prefs.edit().putStringSet(ISLAND_CARD_PARTS, next).apply()
     }
+
+    private val _islandPillWidth = MutableStateFlow(prefs.getInt(ISLAND_PILL_WIDTH, 240))
+    /** Pill width in dp. */
+    val islandPillWidth: StateFlow<Int> = _islandPillWidth
+    fun setIslandPillWidth(dp: Int) { _islandPillWidth.value = dp; prefs.edit().putInt(ISLAND_PILL_WIDTH, dp).apply() }
+
+    private val _islandPillHeight = MutableStateFlow(prefs.getInt(ISLAND_PILL_HEIGHT, 36))
+    /** Pill height in dp. */
+    val islandPillHeight: StateFlow<Int> = _islandPillHeight
+    fun setIslandPillHeight(dp: Int) { _islandPillHeight.value = dp; prefs.edit().putInt(ISLAND_PILL_HEIGHT, dp).apply() }
+
+    private val _islandPillCorner = MutableStateFlow(prefs.getInt(ISLAND_PILL_CORNER, 18))
+    /** Pill corner radius in dp. */
+    val islandPillCorner: StateFlow<Int> = _islandPillCorner
+    fun setIslandPillCorner(dp: Int) { _islandPillCorner.value = dp; prefs.edit().putInt(ISLAND_PILL_CORNER, dp).apply() }
+
+    private val _islandDocked = MutableStateFlow(prefs.getBoolean(ISLAND_DOCKED, false))
+    /** Pill joined to the top edge, wrapping around the front camera. */
+    val islandDocked: StateFlow<Boolean> = _islandDocked
+    fun setIslandDocked(on: Boolean) { _islandDocked.value = on; prefs.edit().putBoolean(ISLAND_DOCKED, on).apply() }
+
+    private val _islandCardWidth = MutableStateFlow(prefs.getInt(ISLAND_CARD_WIDTH, 320))
+    /** Card width in dp. */
+    val islandCardWidth: StateFlow<Int> = _islandCardWidth
+    fun setIslandCardWidth(dp: Int) { _islandCardWidth.value = dp; prefs.edit().putInt(ISLAND_CARD_WIDTH, dp).apply() }
+
+    private val _islandCardCorner = MutableStateFlow(prefs.getInt(ISLAND_CARD_CORNER, 24))
+    /** Card corner radius in dp. */
+    val islandCardCorner: StateFlow<Int> = _islandCardCorner
+    fun setIslandCardCorner(dp: Int) { _islandCardCorner.value = dp; prefs.edit().putInt(ISLAND_CARD_CORNER, dp).apply() }
+
+    private val _islandDrop = MutableStateFlow(prefs.getInt(ISLAND_DROP, 12))
+    /** Distance from the top in dp. */
+    val islandDrop: StateFlow<Int> = _islandDrop
+    fun setIslandDrop(dp: Int) { _islandDrop.value = dp; prefs.edit().putInt(ISLAND_DROP, dp).apply() }
+
+    private val _islandScale = MutableStateFlow(prefs.getFloat(ISLAND_SCALE, 1f))
+    /** Island size multiplier. */
+    val islandScale: StateFlow<Float> = _islandScale
+    fun setIslandScale(scale: Float) { _islandScale.value = scale; prefs.edit().putFloat(ISLAND_SCALE, scale).apply() }
+
+    private val _islandTap = MutableStateFlow(prefs.getString(ISLAND_TAP, "expand") ?: "expand")
+    /** What a tap does: expand, play/pause, next. */
+    val islandTap: StateFlow<String> = _islandTap
+    fun setIslandTap(action: String) { _islandTap.value = action; prefs.edit().putString(ISLAND_TAP, action).apply() }
+
+    private val _islandHold = MutableStateFlow(prefs.getString(ISLAND_HOLD, "close") ?: "close")
+    /** What a hold does: close, like, dislike. */
+    val islandHold: StateFlow<String> = _islandHold
+    fun setIslandHold(action: String) { _islandHold.value = action; prefs.edit().putString(ISLAND_HOLD, action).apply() }
+
+    private val _islandStay = MutableStateFlow(prefs.getInt(ISLAND_STAY, 5))
+    /** Seconds before the card closes automatically. 0 = never. */
+    val islandStay: StateFlow<Int> = _islandStay
+    fun setIslandStay(seconds: Int) { _islandStay.value = seconds; prefs.edit().putInt(ISLAND_STAY, seconds).apply() }
+
+    private val _islandHaptics = MutableStateFlow(prefs.getBoolean(ISLAND_HAPTICS, true))
+    /** Vibrate on touch. */
+    val islandHaptics: StateFlow<Boolean> = _islandHaptics
+    fun setIslandHaptics(on: Boolean) { _islandHaptics.value = on; prefs.edit().putBoolean(ISLAND_HAPTICS, on).apply() }
+
+    private val _islandShowLandscape = MutableStateFlow(prefs.getBoolean(ISLAND_SHOW_LANDSCAPE, true))
+    /** Show the island in landscape. */
+    val islandShowLandscape: StateFlow<Boolean> = _islandShowLandscape
+    fun setIslandShowLandscape(on: Boolean) { _islandShowLandscape.value = on; prefs.edit().putBoolean(ISLAND_SHOW_LANDSCAPE, on).apply() }
+
+    private val _islandShowFullscreen = MutableStateFlow(prefs.getBoolean(ISLAND_SHOW_FULLSCREEN, true))
+    /** Show the island in full screen. */
+    val islandShowFullscreen: StateFlow<Boolean> = _islandShowFullscreen
+    fun setIslandShowFullscreen(on: Boolean) { _islandShowFullscreen.value = on; prefs.edit().putBoolean(ISLAND_SHOW_FULLSCREEN, on).apply() }
 
     private val _qualityPlan = MutableStateFlow(settingChoice(prefs.getString(QUALITY_PLAN, null), QualityPlan.CUSTOM))
     /** The playback quality plan: Saver, Balanced, Clear or Hi-Fi. Picking one sets Data saver, Lossless and JioSaavn. */
@@ -711,6 +837,16 @@ class Settings(private val prefs: Prefs) {
         const val QUEUE_END = "queue_end"
         const val OTHER_AUDIO = "other_audio"
         const val ON_OPEN = "on_open"
+        const val ON_BLUETOOTH = "on_bluetooth"
+        const val ON_CLOSE = "on_close"
+        const val SHUFFLE_ORDER = "shuffle_order"
+        const val HIFI_WIFI = "hifi_wifi"
+        const val HIFI_MOBILE = "hifi_mobile"
+        const val LOUDNESS_LEVEL = "loudness_level"
+        const val LOUDNESS_SPEAKER = "loudness_speaker"
+        const val PREFER_USB = "prefer_usb"
+        const val PRECISION = "precision"
+        const val FULLSCREEN_VOLUME = "fullscreen_volume"
         const val PERF_MODE = "perf_mode"
         const val MOVING_COVERS = "moving_covers"
         const val HIGH_REFRESH = "high_refresh"
@@ -720,6 +856,20 @@ class Settings(private val prefs: Prefs) {
         const val ISLAND = "island"
         const val ISLAND_CONTENT = "island_content"
         const val ISLAND_CARD_PARTS = "island_card_parts"
+        const val ISLAND_PILL_WIDTH = "island_pill_width"
+        const val ISLAND_PILL_HEIGHT = "island_pill_height"
+        const val ISLAND_PILL_CORNER = "island_pill_corner"
+        const val ISLAND_DOCKED = "island_docked"
+        const val ISLAND_CARD_WIDTH = "island_card_width"
+        const val ISLAND_CARD_CORNER = "island_card_corner"
+        const val ISLAND_DROP = "island_drop"
+        const val ISLAND_SCALE = "island_scale"
+        const val ISLAND_TAP = "island_tap"
+        const val ISLAND_HOLD = "island_hold"
+        const val ISLAND_STAY = "island_stay"
+        const val ISLAND_HAPTICS = "island_haptics"
+        const val ISLAND_SHOW_LANDSCAPE = "island_show_landscape"
+        const val ISLAND_SHOW_FULLSCREEN = "island_show_fullscreen"
     }
 }
 
