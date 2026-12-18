@@ -83,11 +83,6 @@ fun AccountScreen(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Account", onBack = onBack) }
-        item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTubeWebSettings(youtubeWeb, onImport)
-            }
-        }
         if (!signedIn && supabase.configured) item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GoogleEmailSignIn(supabase)
@@ -116,6 +111,11 @@ fun AccountScreen(
                             .onFailure { say("Couldn't save sign-out on this device. Please try again.") }
                     }, Modifier.weight(1f))
                 }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTubeWebSettings(youtubeWeb, onImport)
             }
         }
         item {
