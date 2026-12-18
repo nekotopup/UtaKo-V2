@@ -96,11 +96,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         if (updates != null) item { UpdateBanner(updates) }
         item {
             Group("") {
+                NavRow(com.utako.app.ui.Icons.Search, "Search settings", "Find any setting") { onOpen(Routes.SETTINGS_SEARCH) }
                 NavRow(com.utako.app.ui.Icons.Mix, "Sound & playback", sound) { onOpen(Routes.SETTINGS_SOUND) }
                 NavRow(com.utako.app.ui.Icons.Palette, "Tampilan", appearance) { onOpen(Routes.SETTINGS_LOOK) }
                 NavRow(com.utako.app.ui.Icons.Sparkle, "Tema", themeStyleSummary) { onOpen(Routes.SETTINGS_THEME) }
                 NavRow(com.utako.app.ui.Icons.Phone, "Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything") { onOpen(Routes.SETTINGS_PHONE) }
                 NavRow(com.utako.app.ui.Icons.Lyrics, "Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on") { onOpen(Routes.SETTINGS_LYRICS) }
+                NavRow(com.utako.app.ui.Icons.Bolt, "Performa", "Effects and animation") { onOpen(Routes.SETTINGS_PERF) }
+                NavRow(com.utako.app.ui.Icons.Bolt, "Dynamic Island & widget", "Your song over other apps") { onOpen(Routes.SETTINGS_ISLAND) }
             }
             Group("") {
                 NavRow(com.utako.app.ui.Icons.Storage, "Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…") { onOpen(Routes.STORAGE) }

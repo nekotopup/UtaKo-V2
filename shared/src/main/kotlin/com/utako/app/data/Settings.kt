@@ -445,6 +445,31 @@ class Settings(private val prefs: Prefs) {
     val performanceMode: StateFlow<PerformanceMode> = _performanceMode
     fun setPerformanceMode(mode: PerformanceMode) { _performanceMode.value = mode; prefs.edit().putString(PERF_MODE, mode.name).apply() }
 
+    private val _movingCovers = MutableStateFlow(prefs.getBoolean(MOVING_COVERS, true))
+    /** Covers slide and animate while songs change. */
+    val movingCovers: StateFlow<Boolean> = _movingCovers
+    fun setMovingCovers(on: Boolean) { _movingCovers.value = on; prefs.edit().putBoolean(MOVING_COVERS, on).apply() }
+
+    private val _highRefresh = MutableStateFlow(prefs.getBoolean(HIGH_REFRESH, false))
+    /** Ask for 90 or 120 Hz when the screen lets it. */
+    val highRefresh: StateFlow<Boolean> = _highRefresh
+    fun setHighRefresh(on: Boolean) { _highRefresh.value = on; prefs.edit().putBoolean(HIGH_REFRESH, on).apply() }
+
+    private val _picturesHq = MutableStateFlow(prefs.getBoolean(PICTURES_HQ, false))
+    /** Covers load sharper on slower connections. */
+    val picturesHq: StateFlow<Boolean> = _picturesHq
+    fun setPicturesHq(on: Boolean) { _picturesHq.value = on; prefs.edit().putBoolean(PICTURES_HQ, on).apply() }
+
+    private val _prepareScreens = MutableStateFlow(prefs.getBoolean(PREPARE_SCREENS, false))
+    /** The player and lyrics open faster when screens are prepared ahead. */
+    val prepareScreens: StateFlow<Boolean> = _prepareScreens
+    fun setPrepareScreens(on: Boolean) { _prepareScreens.value = on; prefs.edit().putBoolean(PREPARE_SCREENS, on).apply() }
+
+    private val _videoQuality = MutableStateFlow(prefs.getInt(VIDEO_QUALITY, 1080))
+    /** Quality of shared video cards, in pixels of height. */
+    val videoQuality: StateFlow<Int> = _videoQuality
+    fun setVideoQuality(pixels: Int) { _videoQuality.value = pixels; prefs.edit().putInt(VIDEO_QUALITY, pixels).apply() }
+
     private val _island = MutableStateFlow(prefs.getBoolean(ISLAND, false))
     /** The Dynamic Island: the song shown over other apps. Off until turned on in Settings. */
     val island: StateFlow<Boolean> = _island
@@ -687,6 +712,11 @@ class Settings(private val prefs: Prefs) {
         const val OTHER_AUDIO = "other_audio"
         const val ON_OPEN = "on_open"
         const val PERF_MODE = "perf_mode"
+        const val MOVING_COVERS = "moving_covers"
+        const val HIGH_REFRESH = "high_refresh"
+        const val PICTURES_HQ = "pictures_hq"
+        const val PREPARE_SCREENS = "prepare_screens"
+        const val VIDEO_QUALITY = "video_quality"
         const val ISLAND = "island"
         const val ISLAND_CONTENT = "island_content"
         const val ISLAND_CARD_PARTS = "island_card_parts"

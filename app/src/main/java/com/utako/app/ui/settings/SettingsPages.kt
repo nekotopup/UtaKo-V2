@@ -192,6 +192,47 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     }
 }
 
+/** Performance, like Auvalys: how much effect the app draws, plus how light parts of the UI run. */
+@Composable
+fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
+    val s = vm.settings
+    val mode by s.performanceMode.collectAsStateWithLifecycle()
+    val glass by s.liquidGlass.collectAsStateWithLifecycle()
+    val lens by s.glassLens.collectAsStateWithLifecycle()
+    val blur by s.glassBlur.collectAsStateWithLifecycle()
+    val lyricBlur by s.lockLyricsBlur.collectAsStateWithLifecycle()
+    val covers by s.movingCovers.collectAsStateWithLifecycle()
+    val refresh by s.highRefresh.collectAsStateWithLifecycle()
+    val pictures by s.picturesHq.collectAsStateWithLifecycle()
+    val prepare by s.prepareScreens.collectAsStateWithLifecycle()
+    val video by s.videoQuality.collectAsStateWithLifecycle()
+    Page("Performa", onBack, bottomInset) {
+        Group("Mode") {
+            Item("Performance mode", "Lighter effects on slower phones.", below = true) {
+                Segments(com.utako.app.data.PerformanceMode.entries.map { it.label }, mode.ordinal, Modifier.fillMaxWidth(), fill = true) {
+                    s.setPerformanceMode(com.utako.app.data.PerformanceMode.entries[it])
+                }
+            }
+            Text(mode.note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Group("Details") {
+            SwitchItem("Frosted glass", "Softer blur behind glass surfaces. Off keeps tinted surfaces.", glass && blur != com.utako.app.data.EffectLevel.OFF,
+                { s.setLiquidGlass(!glass); s.setGlassBlur(com.utako.app.data.EffectLevel.OFF) })
+            SwitchItem("Glass lens", "Glossy rim and highlights on glass surfaces.", lens, s::setGlassLens)
+            SwitchItem("Blur lyric lines", "Soft cover background and out-of-focus lines while reading.", lyricBlur, s::setLockLyricsBlur)
+            SwitchItem("Moving covers", "Covers slide and animate while songs change.", covers, s::setMovingCovers)
+            SwitchItem("High refresh rate", "90 or 120 Hz when the screen lets it.", refresh, s::setHighRefresh)
+            SwitchItem("Picture quality", "Covers load sharper on slower connections.", pictures, s::setPicturesHq)
+            SwitchItem("Load screens early", "The player and lyrics open faster.", prepare, s::setPrepareScreens)
+            Item("Shared video quality", "Quality of shared video cards.", below = true) {
+                Segments(listOf("720p", "1080p"), if (video >= 1080) 1 else 0, Modifier.fillMaxWidth(), fill = true) {
+                    s.setVideoQuality(if (it == 0) 720 else 1080)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun HistorySettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val searches by vm.recentSearches.list.collectAsStateWithLifecycle()
