@@ -63,11 +63,13 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     val monochrome by s.monochrome.collectAsStateWithLifecycle()
     val theme by s.theme.collectAsStateWithLifecycle()
     val accent by s.accent.collectAsStateWithLifecycle()
-    val appearance = when {
-        LocalSakugaStyle.current -> "Sakuga VFX"
-        LocalPaperStyle.current -> "Paper style"
-        com.utako.app.ui.theme.LocalNeoStyle.current -> "Neo Brutalism"
-        else -> "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent"
+    val themeStyle by s.themeStyle.collectAsStateWithLifecycle()
+    val appearance = "${when (theme) { ThemeMode.PHONE -> "Phone theme"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }}, ${com.utako.app.ui.theme.AccentChoice.of(accent).label} accent"
+    val themeStyleSummary = when (themeStyle) {
+        com.utako.app.data.ThemeStyle.NORMAL -> "Your colours and layout"
+        com.utako.app.data.ThemeStyle.PAPER -> "Cream paper, dark ink, monospace"
+        com.utako.app.data.ThemeStyle.SAKUGA -> "Lavender, pink and ink"
+        com.utako.app.data.ThemeStyle.NEO -> "Accent page, white cards, hard shadows"
     }
     val hideNonMusic by s.hideNonMusic.collectAsStateWithLifecycle()
     val lyricsOff by s.lyricsOff.collectAsStateWithLifecycle()
@@ -95,7 +97,8 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         item {
             Group("") {
                 NavRow(com.utako.app.ui.Icons.Mix, "Sound & playback", sound) { onOpen(Routes.SETTINGS_SOUND) }
-                NavRow(com.utako.app.ui.Icons.Palette, "Theme & colours", appearance) { onOpen(Routes.SETTINGS_LOOK) }
+                NavRow(com.utako.app.ui.Icons.Palette, "Tampilan", appearance) { onOpen(Routes.SETTINGS_LOOK) }
+                NavRow(com.utako.app.ui.Icons.Sparkle, "Tema", themeStyleSummary) { onOpen(Routes.SETTINGS_THEME) }
                 NavRow(com.utako.app.ui.Icons.Phone, "Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything") { onOpen(Routes.SETTINGS_PHONE) }
                 NavRow(com.utako.app.ui.Icons.Lyrics, "Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on") { onOpen(Routes.SETTINGS_LYRICS) }
             }

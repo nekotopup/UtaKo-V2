@@ -266,7 +266,7 @@ class PlaybackService : MediaSessionService() {
                         ahead = player.currentTimeline.getNextWindowIndex(ahead, player.repeatMode, player.shuffleModeEnabled)
                         if (ahead == C.INDEX_UNSET) break
                         val song = player.getMediaItemAt(ahead).toSong()
-                        if (!song.isRadio) scope.launch(Dispatchers.Default) { c.resolver.prefetch(song, c.streamLow()) }
+                        if (!song.isRadio && c.settings.prefetch.value) scope.launch(Dispatchers.Default) { c.resolver.prefetch(song, c.streamLow()) }
                     }
                 }
                 if (player.hasNextMediaItem()) smartTrim(player, player.getMediaItemAt(player.nextMediaItemIndex).toSong().id)

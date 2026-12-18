@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.Slider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +64,8 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
     val jioSaavn by s.jioSaavn.collectAsStateWithLifecycle()
     val monochrome by s.monochrome.collectAsStateWithLifecycle()
     val fade by s.fadeSeconds.collectAsStateWithLifecycle()
+    val prefetch by s.prefetch.collectAsStateWithLifecycle()
+    val plan by s.qualityPlan.collectAsStateWithLifecycle()
     val request by output.request.collectAsStateWithLifecycle()
     val transition by s.transition.collectAsStateWithLifecycle()
     val mono by s.mono.collectAsStateWithLifecycle()
@@ -68,21 +73,23 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
     val eqOn by s.eqOn.collectAsStateWithLifecycle()
     val eqPreset by s.eqPreset.collectAsStateWithLifecycle()
     val tune by s.tune.collectAsStateWithLifecycle()
+    val queueEnd by s.queueEnd.collectAsStateWithLifecycle()
+    val otherAudio by s.otherAudio.collectAsStateWithLifecycle()
+    val onOpen by s.onOpen.collectAsStateWithLifecycle()
     Page("Sound & playback", onBack, bottomInset) {
-        OutputSettings(output)
         Group("Quality") {
+            Item("Quality", "Used for every song. Your own picks switch this to Custom.", below = true) {
+                Segments(com.utako.app.data.QualityPlan.entries.map { it.label }, plan.ordinal, Modifier.fillMaxWidth(), fill = true) {
+                    s.setQualityPlan(com.utako.app.data.QualityPlan.entries[it])
+                }
+            }
+            Text(plan.note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SwitchItem("Data saver", "Lower quality on mobile data. Wi-Fi stays high.", dataSaver, s::setDataSaver)
             SwitchItem("Lossless (Monochrome)", "FLAC, 5–10× the data. Unofficial, can stop working any day.", monochrome, vm::setMonochrome)
             SwitchItem("JioSaavn 320 kbps", "Unofficial, may not work outside India.", jioSaavn, vm::setJioSaavn)
             Item("Save quality", "Songs you save to the phone", below = true) {
                 Segments(listOf("High", "Low"), if (saveLow) 1 else 0, Modifier.fillMaxWidth(), fill = true) { s.setSaveLow(it == 1) }
             }
-        }
-        Group("Volume") {
-            SwitchItem("Same loudness for every song", "Quiet songs up, loud ones down.", sameLoudness, s::setSameLoudness)
-            SwitchItem("Skip silence", "Jumps over long silences.", skipSilence, s::setSkipSilence)
-            if (skipSilence) SilenceControls(s)
-            SwitchItem("Smart trim", "Skips talking at the start and end of music videos.", smartTrim, s::setSmartTrim)
         }
         Group("Between songs") {
             if (request.mode != com.utako.app.player.OutputMode.System) {
@@ -93,6 +100,13 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
             if (fade > 0 && request.mode == com.utako.app.player.OutputMode.System) Item("Transition", "How one song runs into the next. Auto picks for each pair.", below = true) {
                 Segments(com.utako.app.player.TransitionStyle.entries.map { it.label.substringBefore(' ') }, transition, Modifier.fillMaxWidth(), fill = true) { s.setTransition(it) }
             }
+            SwitchItem("A song already waiting", "The next songs are prepared ahead so they start at once.", prefetch, s::setPrefetch)
+        }
+        Group("Volume") {
+            SwitchItem("Same loudness for every song", "Quiet songs up, loud ones down.", sameLoudness, s::setSameLoudness)
+            SwitchItem("Skip silence", "Jumps over long silences.", skipSilence, s::setSkipSilence)
+            if (skipSilence) SilenceControls(s)
+            SwitchItem("Smart trim", "Skips talking at the start and end of music videos.", smartTrim, s::setSmartTrim)
         }
         Group("Headphones") {
             SwitchItem("Mono audio", "Left and right mixed into one. For one earbud or hearing in one ear.", mono, s::setMono)
@@ -105,6 +119,18 @@ fun SoundSettings(vm: SettingsViewModel, output: com.utako.app.player.PlaybackOu
                 }
             }
         }
+        Group("When the app is interrupted") {
+            Item("Queue ends", "What happens when all songs have finished.", below = true) {
+                Segments(com.utako.app.data.QueueEndAction.entries.map { it.label }, queueEnd.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setQueueEnd(com.utako.app.data.QueueEndAction.entries[it]) }
+            }
+            Item("Another app plays sound", "Headphones in, another app takes over.", below = true) {
+                Segments(com.utako.app.data.OtherAudioAction.entries.map { it.label }, otherAudio.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOtherAudio(com.utako.app.data.OtherAudioAction.entries[it]) }
+            }
+            Item("When the app opens", "What the player does when you open Utako again.", below = true) {
+                Segments(com.utako.app.data.OnOpenAction.entries.map { it.label }, onOpen.ordinal, Modifier.fillMaxWidth(), fill = true) { s.setOnOpen(com.utako.app.data.OnOpenAction.entries[it]) }
+            }
+        }
+        OutputSettings(output)
     }
 }
 
@@ -126,7 +152,25 @@ fun PhoneSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
 @Composable
 fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val lyricsOff by vm.settings.lyricsOff.collectAsStateWithLifecycle()
+    val size by vm.settings.lyricsSize.collectAsStateWithLifecycle()
+    val spacing by vm.settings.lyricsSpacing.collectAsStateWithLifecycle()
+    val follow by vm.settings.lyricsFollow.collectAsStateWithLifecycle()
+    val soften by vm.settings.lyricsSoften.collectAsStateWithLifecycle()
+    val tapSeek by vm.settings.lyricsTapSeek.collectAsStateWithLifecycle()
     Page("Lyrics", onBack, bottomInset) {
+        Group("Tampilan lirik") {
+            Item("Ukuran huruf", "$size sp", below = true) {
+                Slider(size.toFloat(), { vm.settings.setLyricsSize(it.toInt()) }, valueRange = 18f..36f, steps = 17,
+                    modifier = Modifier.semantics { contentDescription = "Lyrics letter size" })
+            }
+            Item("Jarak baris", "$spacing dp", below = true) {
+                Slider(spacing.toFloat(), { vm.settings.setLyricsSpacing(it.toInt()) }, valueRange = 4f..32f, steps = 27,
+                    modifier = Modifier.semantics { contentDescription = "Lyrics line spacing" })
+            }
+            SwitchItem("Ikuti baris yang dinyanyikan", "Off: the lyrics stay where you scrolled them.", follow, vm.settings::setLyricsFollow)
+            SwitchItem("Baris lain dibuat samar", "Soften the other lines while the song plays.", soften, vm.settings::setLyricsSoften)
+            SwitchItem("Ketuk baris untuk putar dari situ", "Tap a timed line to play from there.", tapSeek, vm.settings::setLyricsTapSeek)
+        }
         Group("Sources") {
             Lyrics.SOURCES.forEach { name ->
                 val on = name !in lyricsOff

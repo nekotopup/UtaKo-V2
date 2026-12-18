@@ -83,6 +83,7 @@ import kotlin.math.roundToInt
 private val CardShape = RoundedCornerShape(22.dp)
 private val TileShape = RoundedCornerShape(14.dp)
 
+/** Tampilan: the look settings, after Auvalys' Appearance page (Light and dark, Pure black, Colour, cover glow, typeface, weight, display size, restore). */
 @Composable
 internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset: Dp, extra: @Composable () -> Unit = {}) {
     val context = LocalContext.current
@@ -98,11 +99,11 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val ambient by settings.ambient.collectAsStateWithLifecycle()
     val font by settings.appFont.collectAsStateWithLifecycle()
     val weight by settings.fontWeight.collectAsStateWithLifecycle()
+    val displaySize by settings.displaySize.collectAsStateWithLifecycle()
     val sliderStyle by settings.playerSliderStyle.collectAsStateWithLifecycle()
     val paper by settings.paperStyle.collectAsStateWithLifecycle()
     val sakuga by settings.sakugaStyle.collectAsStateWithLifecycle()
     val neo by settings.neoStyle.collectAsStateWithLifecycle()
-    val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
     var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
     var launcherError by remember { mutableStateOf(false) }
     var pickAccent by rememberSaveable { mutableStateOf(false) }
@@ -110,29 +111,12 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.Back, "Back") }
-            Text("Theme & colours", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+            Text("Tampilan", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomInset + 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { ThemePreview() }
             item {
-                AppearanceCard("Style") {
-                    AppearanceDropdown(
-                        "Theme", com.utako.app.data.ThemeStyle.entries.map { it.label }, themeStyle.ordinal,
-                        descriptions = listOf(
-                            "Your colours and layout, with Light, Dark or Pure black.",
-                            "Cream paper, dark ink, your chosen accent and monospace text.",
-                            "Lavender controls, bold ink borders and hard shadows. Play bursts into smoke and shards; Shuffle flicks pink wedges.",
-                            "Neo Brutalism: flat page tinted from your accent, white cards, thick black borders, hard shadows and DM Sans.",
-                        ),
-                    ) { settings.setThemeStyle(com.utako.app.data.ThemeStyle.entries[it]) }
-                    if (sakuga) Text("Native Compose port of finktheartist/sakuga-vfx (MIT), with light and dark palettes. Saved colours and glass return when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (neo) Text("After neobrutalism.dev/styling (MIT). Blue keeps its exact light and dark page; other accents tint the page from their hue. Glass returns when another theme is picked.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-            if (!paper) item {
-                AppearanceCard("Colours") {
-                    if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (neo) Text("Neo Brutalism follows your accent colour, light or dark; Blue keeps its original page. Glass returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                AppearanceCard("Terang dan gelap") {
                     Text("Theme mode", style = MaterialTheme.typography.bodyMedium)
                     val labels = listOf("Phone", "Light", "Dark", "Pure black")
                     val selected = if (theme == ThemeMode.DARK && black) 3 else theme.ordinal
@@ -149,6 +133,13 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             ) { if (i == 0) Icon(Icons.Repeat, null, Modifier.size(22.dp), tint = scheme.onSurface) }
                         }
                     }
+                    Text("Pure black keeps a near-black page in the dark theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+            item {
+                AppearanceCard("Warna") {
+                    if (sakuga) Text("Sakuga uses its own palette. Your chosen accent returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    if (neo) Text("Neo Brutalism follows your accent colour, light or dark; Blue keeps its original page. Glass returns when you pick another theme.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Text("Colour palette · ${AccentChoice.of(accent).label}", style = MaterialTheme.typography.bodyMedium)
                     Row(Modifier.selectableGroup().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                         val options = listOf(AccentChoice.CUSTOM) + AccentChoice.entries.filter {
@@ -177,16 +168,76 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                             }
                         }
                     }
-                    if (!sakuga && !neo) {
-                        AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
-                        AppearanceSwitch("Ambient colours", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
-                        AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
-                        AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass,
-                            descriptions = listOf("Tinted surfaces without blur.", "Gentle blur behind glass surfaces.", "Stronger blur behind glass surfaces.")) {
-                            settings.setGlassBlur(EffectLevel.entries[it])
-                        }
-                        Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+            if (!paper && !sakuga && !neo) item {
+                AppearanceCard("Sampul") {
+                    AppearanceSwitch("Ikuti sampul yang diputar", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
+                    AppearanceSwitch("Cahaya sampul", "Colour glow behind the app.", glow != EffectLevel.OFF) { settings.setThemeGlow(if (it) EffectLevel.SOFT else EffectLevel.OFF) }
+                    val dark = isDark()
+                    OptionRow(EffectLevel.entries.map { it.label }, glow.ordinal, preview = { i ->
+                        val alpha = themeGlowAlpha(EffectLevel.entries[i], dark)
+                        ListPreview(Modifier.fillMaxWidth().aspectRatio(.68f).clip(TileShape).background(scheme.background), alpha)
+                    }) { settings.setThemeGlow(EffectLevel.entries[it]) }
+                }
+            }
+            item {
+                AppearanceCard("Huruf") {
+                    val previewTypography = appTypography(font, weight)
+                    Text("Utako", style = previewTypography.headlineMedium)
+                    Text("Your favourite music, your way.\nAa Bb Cc 0123456789", style = previewTypography.bodyLarge)
+                    AppearanceDropdown("Typeface", AppFont.entries.map { it.label }, font.ordinal,
+                        descriptions = listOf("Bundled Albert Sans.", "Your device's sans-serif font.", "Rounded lettering with Tilt Neon.")) {
+                        settings.setAppFont(AppFont.entries[it])
                     }
+                    Text(when (font) {
+                        AppFont.DEFAULT -> "Albert Sans is Utako's bundled default, not the phone font."
+                        AppFont.SYSTEM -> "Uses Android's sans-serif font, which depends on your device."
+                        AppFont.ROUNDED -> "Tilt Neon gives text a rounded, fixed-weight look."
+                    } + " Applies immediately across the app.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Bobot huruf")
+                        Text(if (weight == 0) "Default" else if (weight > 0) "+$weight" else "$weight", color = scheme.onSurfaceVariant)
+                    }
+                    var draft by remember(weight) { mutableStateOf(weight.toFloat()) }
+                    val adjustable = font != AppFont.ROUNDED
+                    Slider(draft, { draft = it }, Modifier.semantics { contentDescription = "Font weight" }, enabled = adjustable,
+                        valueRange = -200f..200f, steps = 3, onValueChangeFinished = { settings.setFontWeight(draft.roundToInt()) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Thin", style = MaterialTheme.typography.bodySmall)
+                        Text("Bold", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (!adjustable) Text("Rounded has a fixed weight.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    OutlinedButton(
+                        onClick = { settings.setAppFont(AppFont.DEFAULT); settings.setFontWeight(0) },
+                        modifier = Modifier.fillMaxWidth(), enabled = font != AppFont.DEFAULT || weight != 0,
+                    ) { Text("Reset font") }
+                }
+            }
+            item {
+                AppearanceCard("Ukuran tampilan") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Display size")
+                        Text("$displaySize%", color = scheme.onSurfaceVariant)
+                    }
+                    var draft by remember(displaySize) { mutableStateOf(displaySize.toFloat()) }
+                    Slider(draft, { draft = it }, Modifier.semantics { contentDescription = "Display size" },
+                        valueRange = 85f..115f, steps = 5, onValueChangeFinished = { settings.setDisplaySize(draft.roundToInt()) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Small", style = MaterialTheme.typography.bodySmall)
+                        Text("Large", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (!sakuga && !neo) item {
+                AppearanceCard("Liquid Glass") {
+                    AppearanceSwitch("Liquid Glass", "Translucent bars and playback controls.", glass, settings::setLiquidGlass)
+                    AppearanceSwitch("Glass lens effect", "Glossy rim and highlights on glass surfaces.", lens, settings::setGlassLens, enabled = glass)
+                    AppearanceDropdown("Glass blur effect", EffectLevel.entries.map { it.label }, blur.ordinal, enabled = glass,
+                        descriptions = listOf("Tinted surfaces without blur.", "Gentle blur behind glass surfaces.", "Stronger blur behind glass surfaces.")) {
+                        settings.setGlassBlur(EffectLevel.entries[it])
+                    }
+                    Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
             item {
@@ -206,15 +257,6 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                     Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
-            if (!paper && !sakuga && !neo) item {
-                AppearanceCard("Shading effect") {
-                    val dark = isDark()
-                    OptionRow(EffectLevel.entries.map { it.label }, glow.ordinal, preview = { i ->
-                        val alpha = themeGlowAlpha(EffectLevel.entries[i], dark)
-                        ListPreview(Modifier.fillMaxWidth().aspectRatio(.68f).clip(TileShape).background(scheme.background), alpha)
-                    }) { settings.setThemeGlow(EffectLevel.entries[it]) }
-                }
-            }
             item {
                 AppearanceCard("Player slider") {
                     AppearanceDropdown("Slider style", PlayerSliderStyle.entries.map { it.label }, sliderStyle.ordinal) {
@@ -225,36 +267,12 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                 }
             }
             item {
-                AppearanceCard("Font") {
-                    val previewTypography = appTypography(font, weight)
-                    Text("Utako", style = previewTypography.headlineMedium)
-                    Text("Your favourite music, your way.\nAa Bb Cc 0123456789", style = previewTypography.bodyLarge)
-                    AppearanceDropdown("App font", AppFont.entries.map { it.label }, font.ordinal,
-                        descriptions = listOf("Bundled Albert Sans.", "Your device's sans-serif font.", "Rounded lettering with Tilt Neon.")) {
-                        settings.setAppFont(AppFont.entries[it])
-                    }
-                    Text(when (font) {
-                        AppFont.DEFAULT -> "Albert Sans is Utako's bundled default, not the phone font."
-                        AppFont.SYSTEM -> "Uses Android's sans-serif font, which depends on your device."
-                        AppFont.ROUNDED -> "Tilt Neon gives text a rounded, fixed-weight look."
-                    } + " Applies immediately across the app.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Weight")
-                        Text(if (weight == 0) "Default" else if (weight > 0) "+$weight" else "$weight", color = scheme.onSurfaceVariant)
-                    }
-                    var draft by remember(weight) { mutableStateOf(weight.toFloat()) }
-                    val adjustable = font != AppFont.ROUNDED
-                    Slider(draft, { draft = it }, Modifier.semantics { contentDescription = "Font weight" }, enabled = adjustable,
-                        valueRange = -200f..200f, steps = 3, onValueChangeFinished = { settings.setFontWeight(draft.roundToInt()) })
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Thin", style = MaterialTheme.typography.bodySmall)
-                        Text("Bold", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (!adjustable) Text("Rounded has a fixed weight.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                AppearanceCard("") {
                     OutlinedButton(
-                        onClick = { settings.setAppFont(AppFont.DEFAULT); settings.setFontWeight(0) },
-                        modifier = Modifier.fillMaxWidth(), enabled = font != AppFont.DEFAULT || weight != 0,
-                    ) { Text("Reset font") }
+                        onClick = { settings.resetLook() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Kembalikan tema bawaan") }
+                    Text("Colour, type and size go back to default.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
             item { extra() }
@@ -281,7 +299,7 @@ private fun AppearanceCard(title: String, content: @Composable () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium)
         content()
     }
 }
@@ -397,7 +415,7 @@ private fun OptionRow(
 }
 
 @Composable
-private fun ThemePreview() {
+internal fun ThemePreview() {
     val scheme = MaterialTheme.colorScheme
     val neo = com.utako.app.ui.theme.LocalNeoStyle.current
     val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 24.dp)

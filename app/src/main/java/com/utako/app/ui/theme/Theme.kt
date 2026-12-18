@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.utako.app.data.AppFont
@@ -42,6 +43,7 @@ fun MusicTheme(
     liquidGlass: Boolean = false, glassLens: Boolean = true, glassBlur: EffectLevel = EffectLevel.SOFT,
     iconStyle: IconStyle = IconStyle.IOS, font: AppFont = AppFont.DEFAULT, fontWeight: Int = 0,
     paperStyle: Boolean = false, sakugaStyle: Boolean = false, neoStyle: Boolean = false,
+    displaySize: Int = 100,
     content: @Composable () -> Unit,
 ) {
     // one look at a time; Sakuga wins a persisted conflict, as before
@@ -60,11 +62,14 @@ fun MusicTheme(
         }
     }
     val typography = remember(font, fontWeight, paper, neo) { when { paper -> PaperTypography; neo -> NeoTypography; else -> appTypography(font, fontWeight) } }
+    val density = LocalDensity.current
+    val scaledDensity = remember(displaySize, density) { object : Density by density { override val fontScale = displaySize / 100f } }
     CompositionLocalProvider(
         LocalDark provides dark, LocalPaperStyle provides paper, LocalSakugaStyle provides sakuga, LocalNeoStyle provides neo, LocalAccent provides activeAccent,
         LocalLiquidGlass provides (liquidGlass && !flat),
         LocalGlassLens provides (glassLens && !flat),
         LocalGlassBlur provides if (flat) EffectLevel.OFF else glassBlur, LocalIconStyle provides iconStyle,
+        LocalDensity provides scaledDensity,
     ) {
         MaterialTheme(
             colorScheme = colors,

@@ -16,6 +16,20 @@ enum class EffectLevel(val label: String) { OFF("Off"), SOFT("Soft"), STRONG("St
 enum class IconStyle(val label: String) { LINE("Garis"), IOS("iOS"), ROUND("Bulat") }
 enum class AppFont(val label: String) { DEFAULT("Albert Sans (default)"), SYSTEM("System sans-serif"), ROUNDED("Tilt Neon (rounded)") }
 enum class PlayerSliderStyle(val label: String) { CLASSIC("Classic"), SLIM("Slim"), WAVE("Wave") }
+/** Playback quality plan, like Auvalys: Saver / Balanced / Clear / Hi-Fi / Custom. */
+enum class QualityPlan(val label: String, val note: String) {
+    SAVER("Saver", "Least data, everywhere"),
+    BALANCED("Balanced", "High on Wi-Fi, saver on mobile data"),
+    CLEAR("Clear", "High on Wi-Fi and mobile data"),
+    HIFI("Hi-Fi", "Highest quality from the source"),
+    CUSTOM("Custom", "Your own data saver and lossless choices"),
+}
+/** What happens when the queue runs out, like Auvalys. */
+enum class QueueEndAction(val label: String) { STOP("Stop"), REPEAT("Repeat queue"), RADIO("Play similar") }
+/** What happens when another app starts playing sound. */
+enum class OtherAudioAction(val label: String) { PAUSE("Pause"), LOWER("Lower volume"), KEEP("Keep playing") }
+/** What happens when the app opens. */
+enum class OnOpenAction(val label: String) { NOTHING("Do nothing"), RESUME("Continue where you stopped"), PLAY("Play") }
 
 private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == value } ?: fallback
@@ -366,9 +380,81 @@ class Settings(private val prefs: Prefs) {
     val pureBlack: StateFlow<Boolean> = _pureBlack
     fun setPureBlack(on: Boolean) { _pureBlack.value = on; prefs.edit().putBoolean(PURE_BLACK, on).apply() }
 
+    private val _displaySize = MutableStateFlow(prefs.getInt(DISPLAY_SIZE, 100).coerceIn(85, 115))
+    /** Text scale in percent (85–115), like Auvalys' Display size. 100 is normal. */
+    val displaySize: StateFlow<Int> = _displaySize
+    fun setDisplaySize(percent: Int) { val safe = percent.coerceIn(85, 115); _displaySize.value = safe; prefs.edit().putInt(DISPLAY_SIZE, safe).apply() }
+
+    private val _prefetch = MutableStateFlow(prefs.getBoolean(PREFETCH, true))
+    /** The next songs are prepared ahead of time so they start at once, like Auvalys' "A song already waiting". */
+    val prefetch: StateFlow<Boolean> = _prefetch
+    fun setPrefetch(on: Boolean) { _prefetch.value = on; prefs.edit().putBoolean(PREFETCH, on).apply() }
+
+    private val _lyricsSize = MutableStateFlow(prefs.getInt(LYRICS_SIZE, 26).coerceIn(18, 36))
+    /** Letter size of the lyrics page, in sp. */
+    val lyricsSize: StateFlow<Int> = _lyricsSize
+    fun setLyricsSize(sp: Int) { val safe = sp.coerceIn(18, 36); _lyricsSize.value = safe; prefs.edit().putInt(LYRICS_SIZE, safe).apply() }
+
+    private val _lyricsSpacing = MutableStateFlow(prefs.getInt(LYRICS_SPACING, 14).coerceIn(4, 32))
+    /** Space between lyrics lines, in dp. */
+    val lyricsSpacing: StateFlow<Int> = _lyricsSpacing
+    fun setLyricsSpacing(dp: Int) { val safe = dp.coerceIn(4, 32); _lyricsSpacing.value = safe; prefs.edit().putInt(LYRICS_SPACING, safe).apply() }
+
+    private val _lyricsFollow = MutableStateFlow(prefs.getBoolean(LYRICS_FOLLOW, true))
+    /** The lyrics page scrolls to the line being sung. Off: it stays where the reader scrolled it. */
+    val lyricsFollow: StateFlow<Boolean> = _lyricsFollow
+    fun setLyricsFollow(on: Boolean) { _lyricsFollow.value = on; prefs.edit().putBoolean(LYRICS_FOLLOW, on).apply() }
+
+    private val _lyricsSoften = MutableStateFlow(prefs.getBoolean(LYRICS_SOFTEN, true))
+    /** Lines other than the sung one are softened (dim and blurred). */
+    val lyricsSoften: StateFlow<Boolean> = _lyricsSoften
+    fun setLyricsSoften(on: Boolean) { _lyricsSoften.value = on; prefs.edit().putBoolean(LYRICS_SOFTEN, on).apply() }
+
+    private val _lyricsTapSeek = MutableStateFlow(prefs.getBoolean(LYRICS_TAP_SEEK, true))
+    /** Tapping a timed lyric line plays the song from there. */
+    val lyricsTapSeek: StateFlow<Boolean> = _lyricsTapSeek
+    fun setLyricsTapSeek(on: Boolean) { _lyricsTapSeek.value = on; prefs.edit().putBoolean(LYRICS_TAP_SEEK, on).apply() }
+
+    private val _queueEnd = MutableStateFlow(settingChoice(prefs.getString(QUEUE_END, null), QueueEndAction.STOP))
+    /** What happens when the queue ends: stop, repeat, or play similar songs. */
+    val queueEnd: StateFlow<QueueEndAction> = _queueEnd
+    fun setQueueEnd(action: QueueEndAction) { _queueEnd.value = action; prefs.edit().putString(QUEUE_END, action.name).apply() }
+
+    private val _otherAudio = MutableStateFlow(settingChoice(prefs.getString(OTHER_AUDIO, null), OtherAudioAction.PAUSE))
+    /** What happens when another app starts playing: pause, lower volume, or keep playing. */
+    val otherAudio: StateFlow<OtherAudioAction> = _otherAudio
+    fun setOtherAudio(action: OtherAudioAction) { _otherAudio.value = action; prefs.edit().putString(OTHER_AUDIO, action.name).apply() }
+
+    private val _onOpen = MutableStateFlow(settingChoice(prefs.getString(ON_OPEN, null), OnOpenAction.NOTHING))
+    /** What happens when the app opens: do nothing, continue where you stopped, or play. */
+    val onOpen: StateFlow<OnOpenAction> = _onOpen
+    fun setOnOpen(action: OnOpenAction) { _onOpen.value = action; prefs.edit().putString(ON_OPEN, action.name).apply() }
+
+    private val _qualityPlan = MutableStateFlow(settingChoice(prefs.getString(QUALITY_PLAN, null), QualityPlan.CUSTOM))
+    /** The playback quality plan: Saver, Balanced, Clear or Hi-Fi. Picking one sets Data saver, Lossless and JioSaavn. */
+    val qualityPlan: StateFlow<QualityPlan> = _qualityPlan
+    fun setQualityPlan(plan: QualityPlan) {
+        _qualityPlan.value = plan
+        val e = prefs.edit().putString(QUALITY_PLAN, plan.name)
+        when (plan) {
+            QualityPlan.SAVER -> { _dataSaver.value = true; _monochrome.value = false; _jioSaavn.value = false; e.putBoolean(DATA_SAVER, true).putBoolean(MONOCHROME, false).putBoolean(JIOSAAVN, false) }
+            QualityPlan.BALANCED -> { _dataSaver.value = true; _monochrome.value = false; _jioSaavn.value = false; e.putBoolean(DATA_SAVER, true).putBoolean(MONOCHROME, false).putBoolean(JIOSAAVN, false) }
+            QualityPlan.CLEAR -> { _dataSaver.value = false; _monochrome.value = false; _jioSaavn.value = false; e.putBoolean(DATA_SAVER, false).putBoolean(MONOCHROME, false).putBoolean(JIOSAAVN, false) }
+            QualityPlan.HIFI -> { _dataSaver.value = false; _monochrome.value = true; _jioSaavn.value = true; e.putBoolean(DATA_SAVER, false).putBoolean(MONOCHROME, true).putBoolean(JIOSAAVN, true) }
+            QualityPlan.CUSTOM -> Unit
+        }
+        e.apply()
+    }
+    /** Back to the default look: theme, accent, black, glow, ambient, font and display size. */
+    fun resetLook() {
+        saveThemeStyle(ThemeStyle.NORMAL)
+        setTheme(ThemeMode.PHONE); setPureBlack(false); setAccent("EMBER", 0xFFFF8A3D.toInt()); setThemeGlow(EffectLevel.SOFT)
+        setAmbient(true); setAppFont(AppFont.DEFAULT); setFontWeight(0); setDisplaySize(100); setIconStyle(IconStyle.IOS)
+    }
+
     fun setSameLoudness(on: Boolean) { _sameLoudness.value = on; prefs.edit().putBoolean(SAME_LOUDNESS, on).apply() }
 
-    fun setDataSaver(on: Boolean) { _dataSaver.value = on; prefs.edit().putBoolean(DATA_SAVER, on).apply() }
+    fun setDataSaver(on: Boolean) { _dataSaver.value = on; prefs.edit().putBoolean(DATA_SAVER, on).apply(); if (!matchesPlan(_dataSaver.value, _monochrome.value, _jioSaavn.value)) setQualityPlan(QualityPlan.CUSTOM) }
     fun setSaveLow(on: Boolean) { _saveLow.value = on; prefs.edit().putBoolean(SAVE_LOW, on).apply() }
     fun setKeepScreenOn(on: Boolean) { _keepScreenOn.value = on; prefs.edit().putBoolean(KEEP_SCREEN_ON, on).apply() }
     fun setTheme(mode: ThemeMode) { _theme.value = mode; prefs.edit().putString(THEME, mode.name).apply() }
@@ -376,12 +462,20 @@ class Settings(private val prefs: Prefs) {
     private val _monochrome = MutableStateFlow(prefs.getBoolean(MONOCHROME, false))
     /** Songs play as lossless FLAC from Monochrome when it surely has the same one. Off until chosen. */
     val monochrome: StateFlow<Boolean> = _monochrome
-    fun setMonochrome(on: Boolean) { _monochrome.value = on; prefs.edit().putBoolean(MONOCHROME, on).apply() }
+    fun setMonochrome(on: Boolean) { _monochrome.value = on; prefs.edit().putBoolean(MONOCHROME, on).apply(); if (!matchesPlan(_dataSaver.value, _monochrome.value, _jioSaavn.value)) setQualityPlan(QualityPlan.CUSTOM) }
 
     private val _jioSaavn = MutableStateFlow(prefs.getBoolean(JIOSAAVN, false))
     /** Songs play from JioSaavn at 320 kbps when it surely has the same one. Off until chosen. */
     val jioSaavn: StateFlow<Boolean> = _jioSaavn
-    fun setJioSaavn(on: Boolean) { _jioSaavn.value = on; prefs.edit().putBoolean(JIOSAAVN, on).apply() }
+    fun setJioSaavn(on: Boolean) { _jioSaavn.value = on; prefs.edit().putBoolean(JIOSAAVN, on).apply(); if (!matchesPlan(_dataSaver.value, _monochrome.value, _jioSaavn.value)) setQualityPlan(QualityPlan.CUSTOM) }
+
+    /** True when the three flags are exactly a plan's settings. */
+    private fun matchesPlan(saver: Boolean, mono: Boolean, jio: Boolean) = when {
+        saver && !mono && !jio -> true
+        !saver && !mono && !jio -> true
+        !saver && mono && jio -> true
+        else -> false
+    }
 
     private val _cacheMb = MutableStateFlow(prefs.getInt(CACHE_MB, 1024))
     /** Most megabytes of played songs kept for replay. Read when the app starts, so a change counts from the next start. */
@@ -547,6 +641,17 @@ class Settings(private val prefs: Prefs) {
         const val FONT_WEIGHT = "font_weight"
         const val PURE_BLACK = "pure_black"
         const val ACCENT_COLOR = "accent_color"
+        const val DISPLAY_SIZE = "display_size"
+        const val PREFETCH = "prefetch"
+        const val LYRICS_SIZE = "lyrics_size"
+        const val LYRICS_SPACING = "lyrics_spacing"
+        const val LYRICS_FOLLOW = "lyrics_follow"
+        const val LYRICS_SOFTEN = "lyrics_soften"
+        const val LYRICS_TAP_SEEK = "lyrics_tap_seek"
+        const val QUALITY_PLAN = "quality_plan"
+        const val QUEUE_END = "queue_end"
+        const val OTHER_AUDIO = "other_audio"
+        const val ON_OPEN = "on_open"
     }
 }
 

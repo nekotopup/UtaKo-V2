@@ -268,7 +268,7 @@ internal fun LyricsLines(
     /** Milliseconds the lyrics run earlier (negative: later). */
     shift: Int = 0, onReading: (Boolean) -> Unit = {},
     textSize: Int = 26, lineSpacing: Int = 14, centered: Boolean = false,
-    motion: Boolean = true, blur: Boolean = true, seekEnabled: Boolean = true,
+    motion: Boolean = true, blur: Boolean = true, seekEnabled: Boolean = true, follow: Boolean = true,
 ) {
     val timed = lyrics as? Lyrics.Timed
     val lines = timed?.lines.orEmpty()
@@ -307,8 +307,8 @@ internal fun LyricsLines(
     }
     LaunchedEffect(manual) { onReading(manual) }
     val tgt = now.coerceAtLeast(0)
-    LaunchedEffect(tgt, manual, height, timed, calm, textSize, lineSpacing, centered) {
-        if (manual) { follow.away = true; return@LaunchedEffect }
+    LaunchedEffect(tgt, manual, height, timed, calm, textSize, lineSpacing, centered, follow) {
+        if (manual || !follow) { follow.away = true; return@LaunchedEffect }
         if (height == 0 || lines.isEmpty()) return@LaunchedEffect
         fun item() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == tgt }
         val from = follow.last

@@ -112,16 +112,12 @@ internal fun GoogleEmailSignIn(supabase: Supabase, currentEmail: String? = null)
             if (currentEmail == null) Text("Sign in to Utako", style = MaterialTheme.typography.titleLarge)
             Text("Verify your email with Google to sync your Utako library. Your YouTube web account is connected separately.",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            OutlinedTextField(
-                value = email, onValueChange = { email = it; invalid = false; error = null },
-                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress },
-                label = { Text("Google Account email") }, singleLine = true, isError = invalid,
-                supportingText = if (invalid) {{ Text("Enter a valid email address.") }} else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { submit() }),
-            )
-            Button(onClick = ::submit, enabled = email.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("Authorize sync")
+            Button(onClick = {
+                focus.clearFocus()
+                error = AccountBrowser.open(context, supabase, email)
+                if (error == null && currentEmail != null) expanded = false
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Sign in with Google")
             }
         }
     } else TextButton({ expanded = true }) { Text("Reconnect Utako sync") }

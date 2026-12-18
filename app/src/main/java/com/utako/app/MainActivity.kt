@@ -135,6 +135,7 @@ object Routes {
     const val STORAGE = "settings/storage"
     const val SETTINGS_SOUND = "settings/sound"
     const val SETTINGS_LOOK = "settings/look"
+    const val SETTINGS_THEME = "settings/theme"
     const val SETTINGS_PHONE = "settings/phone"
     const val SETTINGS_LYRICS = "settings/lyrics"
     const val SETTINGS_HISTORY = "settings/history"
@@ -203,7 +204,8 @@ class MainActivity : ComponentActivity() {
             val paperStyle by container.settings.paperStyle.collectAsStateWithLifecycle()
             val sakugaStyle by container.settings.sakugaStyle.collectAsStateWithLifecycle()
             val neoStyle by container.settings.neoStyle.collectAsStateWithLifecycle()
-            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle, sakugaStyle = sakugaStyle, neoStyle = neoStyle) {
+            val displaySize by container.settings.displaySize.collectAsStateWithLifecycle()
+            MusicTheme(theme, colors, black, liquidGlass, lens, blur, icons, font, weight, paperStyle = paperStyle, sakugaStyle = sakugaStyle, neoStyle = neoStyle, displaySize = displaySize) {
                 AppShell(container, shared.value, { shared.value = null }, songLink.value, { songLink.value = null })
             }
         }
@@ -472,6 +474,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates, onBottomChanged = { settingsAtBottom = it }) }
                         composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, c.playbackOutput, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
                         composable(Routes.SETTINGS_LOOK) { com.utako.app.ui.settings.LookSettings(settingsVm, { nav.popBackStack() }, inset) }
+                        composable(Routes.SETTINGS_THEME) { com.utako.app.ui.settings.ThemePage(c.settings, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_LYRICS) { com.utako.app.ui.settings.LyricsSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_HISTORY) { com.utako.app.ui.settings.HistorySettings(settingsVm, { nav.popBackStack() }, inset) }
@@ -549,6 +552,11 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
             }) {
                 KeepScreenOn(keepScreenOn && player.wantsPlay)
                 val radioStars by c.radioFavourites.stations.collectAsStateWithLifecycle()
+                val lyricsSize by c.settings.lyricsSize.collectAsStateWithLifecycle()
+                val lyricsSpacing by c.settings.lyricsSpacing.collectAsStateWithLifecycle()
+                val lyricsFollow by c.settings.lyricsFollow.collectAsStateWithLifecycle()
+                val lyricsSoften by c.settings.lyricsSoften.collectAsStateWithLifecycle()
+                val lyricsTapSeek by c.settings.lyricsTapSeek.collectAsStateWithLifecycle()
                 NowPlayingContent(
                     player, save,
                     onClose = { showPlayer = false }, onToggle = c.player::toggle, onNext = c.player::next, onPrev = c.player::previous,
@@ -556,6 +564,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     starred = player.current?.let { s -> radioStars.any { "radio:" + it.uuid == s.id } } == true,
                     onStar = { player.current?.takeIf { it.isRadio }?.let { s -> (radioStars.firstOrNull { "radio:" + it.uuid == s.id } ?: s.toStation()).let(c.radioFavourites::toggle) } },
                     ambient = ambient,
+                    lyricsSize = lyricsSize, lyricsSpacing = lyricsSpacing, lyricsFollow = lyricsFollow, lyricsSoften = lyricsSoften, lyricsTapSeek = lyricsTapSeek,
                     onSave = npVm::onSave, onMore = { player.current?.let { menu = MenuTarget(it, fromPlayer = true, queueIndex = player.currentIndex) } },
                     saved = saved.map { it.id }.toSet(), onPick = c.player::skipTo,
                     lyrics = lyrics, onRetryLyrics = npVm::retryLyrics, mode = npMode, onMode = { npMode = it },

@@ -30,20 +30,13 @@ class GoogleAccountUiTest {
         compose.onNodeWithText("Install or enable Chromium", substring = true).assertExists()
     }
 
-    @Test fun emailRequiredForOptionalSync() {
+    @Test fun oneTapGoogleSignInNeedsNoEmail() {
         val store = MemorySessionStore()
         val api = Supabase(OkHttpClient(), "https://example.supabase.co", "test", store)
         compose.setContent { MusicTheme { Column { GoogleEmailSignIn(api) } } }
-        val button = compose.onNodeWithText("Authorize sync")
-        button.assertIsNotEnabled()
-        val input = compose.onNode(hasSetTextAction())
-        input.performTextInput("listener")
-        button.performClick()
-        compose.onNodeWithText("Enter a valid email address.").assertExists()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Sign in with Google").assertIsEnabled()
         assertNull(store.read())
-        input.performTextInput("@example.com")
-        compose.onNodeWithText("Enter a valid email address.").assertDoesNotExist()
-        button.assertIsEnabled()
     }
 
     @Test fun profileShowsTheYouTubeChannelAndSignedInEmail() {
