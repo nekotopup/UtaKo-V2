@@ -79,7 +79,7 @@ fun ProfileScreen(
 
         // avatar + name + username
         item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(88.dp).clip(CircleShape).background(scheme.surfaceContainerHigh), Alignment.Center) {
                     val avatar = profile?.avatarUrl
                     if (avatar != null) Cover("avatar", avatar, null, 88.dp, shape = CircleShape)

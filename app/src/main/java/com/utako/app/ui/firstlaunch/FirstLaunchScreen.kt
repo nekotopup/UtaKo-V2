@@ -85,6 +85,7 @@ import com.utako.app.ui.playlists.Title
 @Composable
 fun FirstLaunchScreen(
     vm: FirstLaunchViewModel, importVm: ImportViewModel, covers: Map<Long, List<SongEntity>>, onRestore: (() -> Unit)? = null, onClose: () -> Unit = {},
+    supabase: com.utako.app.data.supabase.Supabase? = null, account: com.utako.app.data.supabase.AccountSync? = null,
 ) {
     val step by vm.step.collectAsStateWithLifecycle()
     val intro by vm.intro.collectAsStateWithLifecycle()
@@ -111,7 +112,7 @@ fun FirstLaunchScreen(
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         val starters by vm.starters.collectAsStateWithLifecycle()
         if (intro == Intro.WELCOME) {
-            WelcomeStep(starters, onFresh = vm::startFresh, onRestore = onRestore)
+            WelcomeStep(starters, onFresh = vm::startFresh, onRestore = onRestore, supabase = supabase, account = account, onSignInDone = { vm.startFresh() })
         } else if (intro == Intro.NAME) {
             val name by vm.name.collectAsStateWithLifecycle()
             NameStep(name, { vm.name.value = it }, "1 of 3", onContinue = vm::saveName, onSkip = vm::skipName)

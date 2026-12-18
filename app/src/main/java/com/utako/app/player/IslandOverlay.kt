@@ -48,7 +48,7 @@ internal class IslandOverlay(
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            playingNow = player.playbackState != Player.STATE_IDLE && player.currentMediaItem != null
+            playingNow = player.currentMediaItem != null
             song.value = songOf(player.currentMediaItemIndex)
             rebuild()
         }
@@ -60,8 +60,8 @@ internal class IslandOverlay(
 
     init {
         player.addListener(listener)
-        playingNow = player.playbackState != Player.STATE_IDLE && player.currentMediaItem != null
-        song.value = if (playingNow) songOf(player.currentMediaItemIndex) else null
+        playingNow = player.currentMediaItem != null
+        song.value = songOf(player.currentMediaItemIndex)
         scope.launch {
             settings.island.collectLatest { on ->
                 if (on && AndroidSettings.canDrawOverlays(context)) rebuild() else remove()

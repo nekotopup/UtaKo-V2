@@ -69,6 +69,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,9 +140,15 @@ internal const val WELCOME_QUESTION = "Do you have a backup to bring back?"
 
 /** Welcome: restore a backup, or start fresh. [starters] only lend their photos to the collage. */
 @Composable
-internal fun WelcomeStep(starters: List<Starter>, onFresh: () -> Unit, onRestore: (() -> Unit)?) {
+internal fun WelcomeStep(
+    starters: List<Starter>, onFresh: () -> Unit, onRestore: (() -> Unit)?,
+    supabase: com.utako.app.data.supabase.Supabase? = null, account: com.utako.app.data.supabase.AccountSync? = null,
+    onSignInDone: () -> Unit = {},
+) {
     val scheme = MaterialTheme.colorScheme
     val intro = rememberEntrance()
+    val signedInState = account?.signedIn
+    val signedIn = signedInState?.collectAsStateWithLifecycle()?.value ?: false
     Column(Modifier.fillMaxSize()) {
         TopRow(null, "", false, {})
         Collage(Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp), 440f) { Welcome(starters, intro) }
@@ -149,8 +158,18 @@ internal fun WelcomeStep(starters: List<Starter>, onFresh: () -> Unit, onRestore
             Text(WELCOME_QUESTION, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
         }
         Foot {
-            Pill(null, "Start fresh", scheme.primary, scheme.onPrimary, onFresh, Modifier.fillMaxWidth().splashTarget("fresh"))
-            if (onRestore != null) Pill(null, "Restore a backup", scheme.surfaceContainerHigh, scheme.onSurface, onRestore, Modifier.fillMaxWidth().padding(top = 10.dp))
+            if (supabase != null && supabase.configured && !signedIn) {
+                // first launch asks for Google sign-in; "Nanti saja" skips it
+                com.utako.app.ui.settings.GoogleEmailSignIn(supabase)
+                Text(
+                    "Nanti saja",
+                    Modifier.padding(top = 10.dp).clickable(role = Role.Button, onClick = onSignInDone).padding(horizontal = 6.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant,
+                )
+            } else {
+                Pill(null, "Start fresh", scheme.primary, scheme.onPrimary, onFresh, Modifier.fillMaxWidth().splashTarget("fresh"))
+                if (onRestore != null) Pill(null, "Restore a backup", scheme.surfaceContainerHigh, scheme.onSurface, onRestore, Modifier.fillMaxWidth().padding(top = 10.dp))
+            }
         }
     }
 }
