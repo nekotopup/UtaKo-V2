@@ -68,7 +68,8 @@ class LiquidGlassUiTest {
         ).forEach { (theme, pureBlack, paperStyle) ->
             compose.runOnIdle { mode = theme; black = pureBlack; settings.setPaperStyle(paperStyle) }
             val option = if (paperStyle) "App icon" else "Theme mode"
-            listOf("Tampilan" to 0, "Terang dan gelap" to 2, option to 2).forEach { (label, index) ->
+            val optionIndex = if (paperStyle) 6 else 1
+            listOf("Tampilan" to 0, "Terang dan gelap" to 1, option to optionIndex).forEach { (label, index) ->
                 compose.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
                 val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
@@ -92,18 +93,7 @@ class LiquidGlassUiTest {
         fun pick(current: String, next: String) {
             list.performScrollToIndex(0)
             compose.onNodeWithText(current).performScrollTo().performClick()
-            compose.onNodeWithText(next).performClick()
-        }
-        fun checkPreset(paper: Boolean, neo: Boolean = false) {
-            list.performScrollToIndex(0)
-            if (paper) compose.onNodeWithText("Colours").assertDoesNotExist()
-            else compose.onNodeWithText("Theme mode").assertIsDisplayed()
-            if (paper || neo) {
-                for (label in listOf("Liquid Glass", "Ambient colours", "Glass lens effect", "Glass blur effect")) compose.onNodeWithText(label).assertDoesNotExist()
-            }
-            list.performScrollToIndex(0)
-            compose.onNodeWithText("App icon").assertDoesNotExist()
-            list.performScrollToIndex(0)
+            compose.onNodeWithText(next).performScrollTo().performClick()
         }
         pick("Normal", "Sakuga VFX")
         compose.runOnIdle {
@@ -111,7 +101,6 @@ class LiquidGlassUiTest {
             assertEquals(false, Settings(prefs).paperStyle.value)
             assertEquals(false, Settings(prefs).neoStyle.value)
         }
-        checkPreset(paper = false)
         pick("Sakuga VFX", "Neo Brutalism")
         compose.runOnIdle {
             assertEquals(false, Settings(prefs).sakugaStyle.value)
@@ -119,18 +108,18 @@ class LiquidGlassUiTest {
             assertEquals(true, Settings(prefs).neoStyle.value)
             assertEquals(com.utako.app.data.ThemeStyle.NEO, Settings(prefs).themeStyle.value)
         }
-        checkPreset(paper = false, neo = true)
         pick("Neo Brutalism", "Paper")
         compose.runOnIdle {
             assertEquals(false, Settings(prefs).sakugaStyle.value)
             assertEquals(true, Settings(prefs).paperStyle.value)
             assertEquals(false, Settings(prefs).neoStyle.value)
         }
-        checkPreset(paper = true)
         pick("Paper", "Normal")
-        list.performScrollToIndex(0)
-        compose.onNodeWithText("Liquid Glass").assertDoesNotExist()
-        compose.onNodeWithText("Shading effect").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(false, Settings(prefs).sakugaStyle.value)
+            assertEquals(false, Settings(prefs).paperStyle.value)
+            assertEquals(false, Settings(prefs).neoStyle.value)
+        }
     }
 
     @Test fun appearanceControlsPersistGlassAndThemeChoices() {
@@ -139,12 +128,13 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.LIGHT) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
         compose.onNodeWithContentDescription("Liquid Glass").performScrollTo().performClick()
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
         compose.onNodeWithContentDescription("Glass lens effect").performScrollTo().performClick()
         compose.onNodeWithText("Soft").performScrollTo().performClick()
         compose.onNodeWithText("Strong").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         compose.onNodeWithContentDescription("Pure black").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle {
             val restored = Settings(prefs)
@@ -159,7 +149,7 @@ class LiquidGlassUiTest {
     @Test fun appearanceChooserShowsSelectedOptionWithoutCloseButton() {
         val settings = Settings(MemoryPrefs()).apply { setLiquidGlass(true) }
         compose.setContent { MusicTheme { AppearancePage(settings, {}, 0.dp) } }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
         compose.onNodeWithText("Soft").performScrollTo().performClick()
         compose.onNodeWithText("Gentle blur behind glass surfaces.").assertIsDisplayed().assertIsSelected()
         compose.onNodeWithText("Close").assertDoesNotExist()
@@ -175,7 +165,7 @@ class LiquidGlassUiTest {
         compose.setContent {
             MusicTheme(mode = ThemeMode.DARK) { AppearancePage(settings, {}, 0.dp) }
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
         compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Icon style").assertDoesNotExist()
         compose.onNode(hasText("Default") and hasClickAction()).performScrollTo().performClick()

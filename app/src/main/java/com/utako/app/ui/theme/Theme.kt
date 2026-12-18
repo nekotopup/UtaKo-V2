@@ -63,7 +63,7 @@ fun MusicTheme(
     }
     val typography = remember(font, fontWeight, paper, neo) { when { paper -> PaperTypography; neo -> NeoTypography; else -> appTypography(font, fontWeight) } }
     val density = LocalDensity.current
-    val scaledDensity = remember(displaySize, density) { object : Density by density { override val fontScale = displaySize / 100f } }
+    val scaledDensity = remember(displaySize, density) { object : androidx.compose.ui.unit.Density by density { override val fontScale = displaySize / 100f } }
     CompositionLocalProvider(
         LocalDark provides dark, LocalPaperStyle provides paper, LocalSakugaStyle provides sakuga, LocalNeoStyle provides neo, LocalAccent provides activeAccent,
         LocalLiquidGlass provides (liquidGlass && !flat),

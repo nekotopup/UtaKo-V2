@@ -289,7 +289,7 @@ internal fun LyricsLines(
 
     val list = rememberLazyListState()
     val bus = remember { ShiftBus() }
-    val follow = remember(timed) { Follow() }
+    val followState = remember(timed) { Follow() }
     var manual by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -308,11 +308,11 @@ internal fun LyricsLines(
     LaunchedEffect(manual) { onReading(manual) }
     val tgt = now.coerceAtLeast(0)
     LaunchedEffect(tgt, manual, height, timed, calm, textSize, lineSpacing, centered, follow) {
-        if (manual || !follow) { follow.away = true; return@LaunchedEffect }
+        if (manual || !follow) { followState.away = true; return@LaunchedEffect }
         if (height == 0 || lines.isEmpty()) return@LaunchedEffect
         fun item() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == tgt }
-        val from = follow.last
-        val returning = follow.away; follow.away = false
+        val from = followState.last
+        val returning = followState.away; followState.away = false
         val cur = item()
         if (!calm && !returning && cur != null && chains(from, tgt)) {
             delay(SCROLL_DELAY_MS)
@@ -329,7 +329,7 @@ internal fun LyricsLines(
             item()?.let { list.scrollBy(it.offset.toFloat()) }
             bus.event = Shift(bus.event.id + 1, from, tgt, 0f, true)
         }
-        follow.last = tgt
+        followState.last = tgt
     }
     LazyColumn(
         modifier.fillMaxSize().onSizeChanged { height = it.height }, state = list,

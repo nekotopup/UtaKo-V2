@@ -173,7 +173,7 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
             if (!paper && !sakuga && !neo) item {
                 AppearanceCard("Sampul") {
                     AppearanceSwitch("Ikuti sampul yang diputar", "Now playing's lyrics and queue take their background from the cover.", ambient, settings::setAmbient)
-                    AppearanceSwitch("Cahaya sampul", "Colour glow behind the app.", glow != EffectLevel.OFF) { settings.setThemeGlow(if (it) EffectLevel.SOFT else EffectLevel.OFF) }
+                    AppearanceSwitch("Cahaya sampul", "Colour glow behind the app.", glow != EffectLevel.OFF, { on -> settings.setThemeGlow(if (on) EffectLevel.SOFT else EffectLevel.OFF) })
                     val dark = isDark()
                     OptionRow(EffectLevel.entries.map { it.label }, glow.ordinal, preview = { i ->
                         val alpha = themeGlowAlpha(EffectLevel.entries[i], dark)

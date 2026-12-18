@@ -506,11 +506,11 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.EQUALIZER) { com.utako.app.ui.settings.EqualizerScreen(c.settings, c.spectrum, c.autoEq, player.isPlaying, { nav.popBackStack() }, inset) }
                         composable(Routes.PROFILE) {
                             val stats by produceState<com.utako.app.data.ListeningStats?>(null, c.listens) {
-                                value = c.listens.observeAll().let { flow -> kotlinx.coroutines.flow.first(flow) }.let { com.utako.app.data.listeningStats(it) }
+                                value = com.utako.app.data.listeningStats(c.listens.observeAll().first())
                             }
                             com.utako.app.ui.account.ProfileScreen(c.supabase, c.account, stats, homeStreak, { nav.popBackStack() }, inset,
-                                onSignOut = { nav.popBackStack(Routes.SETTINGS) { popUpTo(Routes.SETTINGS) { inclusive = false } } },
-                                onDeleteAccount = { nav.popBackStack(Routes.SETTINGS) { popUpTo(Routes.SETTINGS) { inclusive = false } } })
+                                onSignOut = { nav.popBackStack(Routes.SETTINGS, inclusive = false) },
+                                onDeleteAccount = { nav.popBackStack(Routes.SETTINGS, inclusive = false) })
                         }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
                         composable(Routes.SEARCH) { SearchScreen(home, openMenu, inset, pageActions, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, onScrollProgress = { barScrollProgress = it }) }

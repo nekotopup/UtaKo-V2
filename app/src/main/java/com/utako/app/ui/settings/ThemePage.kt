@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,8 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +30,8 @@ import com.utako.app.data.ThemeStyle
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
 import com.utako.app.ui.theme.LocalSakugaStyle
+import com.utako.app.ui.theme.sakugaPanel
+import com.utako.app.ui.theme.neoPanel
 
 /**
  * Tema: the theme styles that moved out of Theme & colours (now Tampilan): Normal, Paper, Sakuga VFX and
@@ -59,9 +64,8 @@ internal fun ThemePage(settings: Settings, onBack: () -> Unit, bottomInset: Dp) 
                         ThemeStyle.entries.forEachIndexed { i, style ->
                             val selected = i == themeStyle.ordinal
                             Row(
-                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.RadioButton, onClick = { settings.setThemeStyle(style) }),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 androidx.compose.material3.RadioButton(selected = selected, onClick = { settings.setThemeStyle(style) })
                                 Column(Modifier.weight(1f)) {

@@ -58,7 +58,7 @@ fun SettingsSearch(onBack: () -> Unit, bottomInset: Dp, onOpen: (String) -> Unit
             )
         }
         items(matches) { e ->
-            Item(e.label, e.hint, onClick = { onOpen(e.route()) }) { Icon(e.icon(), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Item(e.label, e.hint, onClick = { onOpen(e.route) }) { Icon(e.icon(), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
