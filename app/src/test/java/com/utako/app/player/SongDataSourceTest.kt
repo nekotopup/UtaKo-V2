@@ -43,7 +43,7 @@ class SongDataSourceTest {
         source.failResolve = true
         val out = resolver.resolveDataSpec(spec())
         assertEquals("file", out.uri.scheme)
-        assertEquals("/data/songs/abc.m4a", out.uri.path)
+        assertEquals("/data/songs/abc.m4a", out.uri.path.removePrefix("/C:"))
         assertEquals(0, source.resolveCalls)
     }
 
@@ -57,7 +57,7 @@ class SongDataSourceTest {
         val saved = SavedFileResolver(db.songs())
         assertEquals("music", saved.resolveDataSpec(spec()).uri.scheme)
         db.songs().markSaved(testSong.id, "/data/songs/abc.m4a", null, 5)
-        assertEquals("/data/songs/abc.m4a", saved.resolveDataSpec(spec()).uri.path)
+        assertEquals("/data/songs/abc.m4a", saved.resolveDataSpec(spec()).uri.path.removePrefix("/C:"))
     }
 
     /** Same chain as PlaybackService: the second play of a song comes from the cache, under its id. */

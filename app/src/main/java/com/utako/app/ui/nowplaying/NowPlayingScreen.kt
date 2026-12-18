@@ -440,10 +440,12 @@ private fun Tools(mode: NowPlayingMode, output: OutputInfo, onMode: (NowPlayingM
             Text(output.name, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = Faint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = 4.dp))
         }
-        if (live) Spacer(Modifier.size(48.dp)) else
-        ModeButton(Icons.Picture, "Poster", false) { onPoster() }
-        if (live) Spacer(Modifier.size(48.dp)) else
-        ModeButton(Icons.Queue, "Queue", mode == NowPlayingMode.Queue) { onMode(if (mode == NowPlayingMode.Queue) NowPlayingMode.Cover else NowPlayingMode.Queue) }
+        if (live) Spacer(Modifier.size(48.dp)) else {
+            ModeButton(Icons.Picture, "Poster", false) { onPoster() }
+        }
+        if (live) Spacer(Modifier.size(48.dp)) else {
+            ModeButton(Icons.Queue, "Queue", mode == NowPlayingMode.Queue) { onMode(if (mode == NowPlayingMode.Queue) NowPlayingMode.Cover else NowPlayingMode.Queue) }
+        }
     }
 }
 
