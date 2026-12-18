@@ -191,16 +191,7 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
             }
         }
         Group("") {
-            Item("Utako",
-                "Version ${BuildConfig.VERSION_NAME}" + when (update) {
-                    is UpdateState.Downloading -> " · downloading ${newer!!.version}…"
-                    UpdateState.None -> ""
-                    else -> " · ${newer!!.version} is out"
-                },
-                onClick = if (newer != null && update !is UpdateState.Downloading) updates::update else null,
-            ) { if (newer != null && update !is UpdateState.Downloading) Text("Update", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
-            Item(
-                "Periksa pembaruan",
+            Item("Periksa pembaruan",
                 when {
                     checking -> "Sedang memeriksa…"
                     checked == 0L -> "Belum pernah diperiksa"
@@ -209,8 +200,6 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
                 },
                 onClick = updates::check,
             )
-            Item("Musik dari YouTube", "Melalui NewPipe Extractor ${BuildConfig.NEWPIPE_VERSION}.")
-            Item("Lirik", "Setiap sumber mendapat judul, penyanyi dan durasi lagu.")
         }
         AboutHero()
         Group("Media sosial") {
