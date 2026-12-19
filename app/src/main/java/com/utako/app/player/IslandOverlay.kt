@@ -1,30 +1,27 @@
 package com.utako.app.player
 
-import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.provider.Settings as AndroidSettings
+import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.utako.app.data.IslandContent
 import com.utako.app.data.Settings
 import com.utako.app.data.source.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -34,25 +31,23 @@ import kotlinx.coroutines.launch
  */
 @UnstableApi
 internal class IslandOverlay(
-    private val context: Context,
+    context: Context,
     private val player: Player,
     private val settings: Settings,
     private val songOf: (Int) -> Song?,
     private val scope: CoroutineScope,
 ) {
+    private val appContext = context.applicationContext
     private val song = MutableStateFlow<Song?>(null)
     private var wm: WindowManager? = null
-    private var view: ComposeView? = null
-    private var showing = false
+    private var view: View? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             song.value = songOf(player.currentMediaItemIndex)
-            rebuild()
         }
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
             song.value = if (mediaItem != null) songOf(player.currentMediaItemIndex) else null
-            rebuild()
         }
     }
 
@@ -60,60 +55,99 @@ internal class IslandOverlay(
         player.addListener(listener)
         song.value = songOf(player.currentMediaItemIndex)
         scope.launch {
-            settings.island.collectLatest { on ->
-                if (on && AndroidSettings.canDrawOverlays(context)) rebuild() else remove()
-            }
+            // rebuild on the toggle, shape and content settings
+            combine(
+                listOf(
+                    settings.island, settings.islandContent, settings.islandPillWidth, settings.islandPillHeight,
+                    settings.islandPillCorner, settings.islandDrop, settings.islandScale,
+                    settings.islandDocked, settings.islandTap, settings.islandHold,
+                    settings.islandShowLandscape, settings.islandShowFullscreen,
+                ),
+            ) { rebuild() }.collectLatest { }
         }
+        scope.launch { song.collectLatest { rebuild() } }
     }
 
     /** Re-add the view whenever a setting or the song changed; cheap. */
-    @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     private fun rebuild() {
-        runCatching {
+        if (!settings.island.value || !AndroidSettings.canDrawOverlays(appContext)) {
             remove()
-            if (!settings.island.value) return@runCatching
-            val manager = wm ?: context.getSystemService(WindowManager::class.java) ?: return@runCatching
-            if (!AndroidSettings.canDrawOverlays(context)) return@runCatching
-            val content = settings.islandContent.value
-            val width = settings.islandPillWidth.value
-            val height = settings.islandPillHeight.value
-            val corner = settings.islandPillCorner.value
-            val drop = settings.islandDrop.value
-            val scale = settings.islandScale.value
-            val current = song.value
-            val cv = ComposeView(context).apply {
-                // a service has no activity: give the view its own lifecycle and stores
-                val owner = object : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, androidx.savedstate.SavedStateRegistryOwner {
-                    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-                    override val viewModelStore = ViewModelStore()
-                    override val savedStateRegistry = SavedStateRegistryController.create(this).also { it.performRestore(null) }.savedStateRegistry
+            return
+        }
+        val manager = wm ?: appContext.getSystemService(WindowManager::class.java)
+        if (manager == null) { Log.w("IslandOverlay", "No WindowManager"); return }
+        wm = manager
+        val scale = settings.islandScale.value
+        val widthDp = (settings.islandPillWidth.value * scale).coerceAtLeast(80f)
+        val heightDp = (settings.islandPillHeight.value * scale).coerceAtLeast(24f)
+        val cornerDp = (settings.islandPillCorner.value * scale).coerceAtLeast(0f)
+        val density = appContext.resources.displayMetrics.density
+        val width = (widthDp * density).toInt().coerceAtLeast(1)
+        val height = (heightDp * density).toInt().coerceAtLeast(1)
+        val corner = (cornerDp * density).coerceAtLeast(0f)
+        val pill = FrameLayout(appContext).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(0x1F, 0x22, 0x28))
+                this.cornerRadius = corner
+            }
+            contentDescription = song.value?.let { "${it.title} - ${it.artist}" } ?: "Utako"
+            addView(buildContent(appContext, song.value, settings.islandContent.value, widthDp, heightDp, density))
+        }
+        val params = WindowManager.LayoutParams(
+            width, height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (settings.islandDrop.value * scale * density).toInt()
+        }
+        remove()
+        try {
+            manager.addView(pill, params)
+            view = pill
+        } catch (e: RuntimeException) {
+            Log.w("IslandOverlay", "Could not add island window", e)
+        }
+    }
+
+    private fun buildContent(context: Context, song: Song?, content: IslandContent, widthDp: Float, heightDp: Float, density: Float): View {
+        val accent = 0xFFFF8A3D.toInt()
+        return when (content) {
+            IslandContent.COVER -> View(context).apply {
+                layoutParams = FrameLayout.LayoutParams((heightDp * .55f * density).toInt(), (heightDp * .55f * density).toInt(), Gravity.CENTER)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }
+            }
+            IslandContent.TEXT -> TextView(context).apply {
+                text = song?.title ?: "Utako"
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = (12 * density).toInt(); marginEnd = (12 * density).toInt()
                 }
-                setViewTreeLifecycleOwner(owner)
-                setViewTreeViewModelStoreOwner(owner)
-                setViewTreeSavedStateRegistryOwner(owner)
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                setContent { MaterialTheme { IslandPill(current, content, width, height, corner, scale) } }
             }
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT,
-            ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = (drop * scale).toInt()
+            IslandContent.BARS -> LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                repeat(4) { i ->
+                    addView(View(context).apply {
+                        val barW = (3 * density).toInt().coerceAtLeast(1)
+                        val barH = ((7 + i * 2.5f) * density).toInt().coerceAtLeast(1)
+                        layoutParams = LinearLayout.LayoutParams(barW, barH).apply { marginStart = (1 * density).toInt(); marginEnd = (1 * density).toInt() }
+                        setBackgroundColor(accent)
+                    })
+                }
             }
-            runCatching { manager.addView(cv, params) }
-                .onSuccess { wm = manager; view = cv; showing = true }
-                .onFailure { /* overlay permission or window gone */ }
         }
     }
 
     private fun remove() {
         view?.let { runCatching { wm?.removeView(it) } }
         view = null
-        showing = false
     }
 
     fun destroy() {

@@ -140,7 +140,6 @@ object Routes {
     const val SETTINGS_PHONE = "settings/phone"
     const val SETTINGS_LYRICS = "settings/lyrics"
     const val SETTINGS_PERF = "settings/perf"
-    const val SETTINGS_STREAK = "settings/streak"
     const val SETTINGS_ISLAND = "settings/island"
     const val SETTINGS_SEARCH = "settings/search"
     const val SETTINGS_ASK = "settings/ask"
@@ -267,7 +266,6 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     val position = remember { { positionState.value } }
     val saved by savedVm.saved.collectAsStateWithLifecycle()
     val homeStreak by settingsVm.streak.collectAsStateWithLifecycle()
-    val streakOnHome by c.settings.showStreakOnHome.collectAsStateWithLifecycle()
     val playlists by plVm.playlists.collectAsStateWithLifecycle()
     val save by npVm.save.collectAsStateWithLifecycle()
     val keepScreenOn by c.settings.keepScreenOn.collectAsStateWithLifecycle()
@@ -302,6 +300,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     var shareSong by remember { mutableStateOf<Song?>(null) }
     var sharePlaylist by remember { mutableStateOf<ShareTarget?>(null) }
     var picture by remember { mutableStateOf<ShareTarget?>(null) }
+    var poster by remember { mutableStateOf<ShareTarget?>(null) }
     var incoming by remember { mutableStateOf<ShareText.Shared?>(null) }
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
@@ -442,7 +441,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                 // not restored: a playlist left open on that tab would hide the sheet, which lives on the tab's first page
                                 importVm.open()
                                 nav.navigate(Routes.PLAYLISTS) { popUpTo(Routes.LISTEN) { saveState = true }; launchSingleTop = true }
-                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, streak = if (streakOnHome) homeStreak else null, onRecoverStreak = { settingsVm.refreshStreak(recover = true) }, onRefreshStreak = { settingsVm.refreshStreak() }, onScrollProgress = { barScrollProgress = it }, listening = {
+                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, streak = homeStreak, onRecoverStreak = { settingsVm.refreshStreak(recover = true) }, onRefreshStreak = { settingsVm.refreshStreak() }, onScrollProgress = { barScrollProgress = it }, listening = {
                                 // both entrances in one card split by a wave; with nothing heard yet Your rotation isn't there and Radio is alone
                                 val heard by listeningRow.any.collectAsStateWithLifecycle()
                                 val stationOn = player.current?.takeIf { it.isRadio && player.isPlaying }?.title
@@ -487,7 +486,6 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_LYRICS) { com.utako.app.ui.settings.LyricsSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PERF) { com.utako.app.ui.settings.PerfSettings(settingsVm, { nav.popBackStack() }, inset) }
-                        composable(Routes.SETTINGS_STREAK) { com.utako.app.ui.settings.StreakSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_ISLAND) { com.utako.app.ui.settings.IslandPage(c.settings, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_SEARCH) { com.utako.app.ui.settings.SettingsSearch({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
                         composable(Routes.SETTINGS_ASK) { com.utako.app.ui.settings.AskPage({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
@@ -601,7 +599,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     onStar = { player.current?.takeIf { it.isRadio }?.let { s -> (radioStars.firstOrNull { "radio:" + it.uuid == s.id } ?: s.toStation()).let(c.radioFavourites::toggle) } },
                     ambient = ambient,
                     lyricsSize = lyricsSize, lyricsSpacing = lyricsSpacing, lyricsFollow = lyricsFollow, lyricsSoften = lyricsSoften, lyricsTapSeek = lyricsTapSeek, lyricsStyle = lyricsStyle,
-                    onPoster = { player.current?.let { picture = ShareTarget.of(it) } },
+                    onPoster = { player.current?.let { poster = ShareTarget.of(it) } },
                     onSave = npVm::onSave, onMore = { player.current?.let { menu = MenuTarget(it, fromPlayer = true, queueIndex = player.currentIndex) } },
                     saved = saved.map { it.id }.toSet(), onPick = c.player::skipTo,
                     lyrics = lyrics, onRetryLyrics = npVm::retryLyrics, mode = npMode, onMode = { npMode = it },
@@ -636,6 +634,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
             }
             // lyric times count from the whole song's start, the player from the trim's
             picture?.let { t -> MakePicturePage(t, c.lyrics, player.current?.id == t.songs.firstOrNull()?.id && !t.playlist, { position() + (player.trim?.startMs ?: 0) + (lyricsShifts[player.current?.id] ?: 0) }) { picture = null } }
+            poster?.let { t -> com.utako.app.ui.share.PosterEditorPage(t, player.queue) { poster = null } }
             if (starting) {
                 com.utako.app.ui.StartupScreen(startupReady) { starting = false }
             } else if (!firstSeen && fresh == true) {
@@ -668,7 +667,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     scope.launch { c.downloads.save(target.song); copyOut(target.song) }
                 })
                 add(MenuAction("Share", Icons.Share) { shareSong = target.song })
-                add(MenuAction("Make a poster", Icons.Picture) { picture = ShareTarget.of(target.song) })
+                add(MenuAction("Make a poster", Icons.Picture) { poster = ShareTarget.of(target.song) })
                 target.playlistId?.let { pid -> add(MenuAction("Remove from this playlist", Icons.Trash) { plVm.removeSong(pid, target.song.id) }) }
                 if (target.fromPlayer) {
                     val left = when (sleep) {

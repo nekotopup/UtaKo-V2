@@ -237,25 +237,6 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     }
 }
 @Composable
-fun StreakSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
-    val showOnHome by vm.settings.showStreakOnHome.collectAsStateWithLifecycle()
-    Page("Streak", onBack, bottomInset) {
-        Group("Streak") {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                AppearanceDropdown("Tampilkan streak", listOf("Di Beranda", "Sembunyi"), if (showOnHome) 0 else 1) {
-                    vm.settings.setShowStreakOnHome(it == 0)
-                }
-            }
-            Text(
-                "Streak menyala kalau kamu memutar musik setiap hari.",
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
 fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
     val mode by s.performanceMode.collectAsStateWithLifecycle()
@@ -512,12 +493,13 @@ private fun LyricsPreview(size: Int, spacing: Int, follow: Boolean, soften: Bool
                 else -> .7f
             }
             if (style == LyricsStyle.CHAT) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (i % 2 == 0) Arrangement.Start else Arrangement.End) {
+                val right = i % 2 == 1
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (!right) Arrangement.Start else Arrangement.End) {
                     Text(
                         line, Modifier.clip(RoundedCornerShape(14.dp))
-                            .background(scheme.surfaceContainerHigh.copy(alpha = if (i == 1) 1f else .6f))
+                            .background((if (right) scheme.primary else scheme.surfaceContainerHigh).copy(alpha = if (i == 1) 1f else .6f))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = (size * .55f).sp, color = scheme.onSurface.copy(alpha = alpha)),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = (size * .55f).sp, color = (if (right) scheme.onPrimary else scheme.onSurface).copy(alpha = alpha)),
                         maxLines = 1,
                     )
                 }

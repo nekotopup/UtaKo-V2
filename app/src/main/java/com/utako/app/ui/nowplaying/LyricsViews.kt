@@ -232,8 +232,13 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
     val whole = remember(line) { wholeWords(line.words) }
     val near = remember { derivedStateOf { abs(i - focus.value) < .8f } }
     val scheme = MaterialTheme.colorScheme
+    // chat: the right-hand bubble takes the app's colour palette; the left keeps the plain surface
+    val right = chat && i % 2 == 1
     val bubble = if (chat) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp))
-        .background(if (near.value) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh.copy(alpha = .72f))
+        .background(
+            if (right) scheme.primary.copy(alpha = if (near.value) 1f else .72f)
+            else if (near.value) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh.copy(alpha = .72f),
+        )
         .padding(horizontal = 14.dp, vertical = 6.dp) else Modifier
     Box(
         Modifier.fillMaxWidth()
@@ -258,7 +263,7 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 // lines well away from the focus are plainly unsung or sung: they don't watch the clock, so they don't redraw every frame
                 val p = if (abs(d) < 2f) pos.value else if (d > 0) Long.MIN_VALUE / 2 else Long.MAX_VALUE / 2
                 // while the reader scrolls by hand nothing is blurred or dimmed beyond a line away
-                drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, ink)
+                drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, if (right) scheme.onPrimary else ink)
             },
             style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start), onTextLayout = { boxes.set(it, line, offsets) },
         )

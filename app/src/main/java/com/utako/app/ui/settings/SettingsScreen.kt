@@ -75,7 +75,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     }
     val hideNonMusic by s.hideNonMusic.collectAsStateWithLifecycle()
     val lyricsOff by s.lyricsOff.collectAsStateWithLifecycle()
-    val streakOnHome by s.showStreakOnHome.collectAsStateWithLifecycle()
     val storage by vm.storage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -103,7 +102,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         Entry("Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything", Routes.SETTINGS_PHONE),
         Entry("Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on", Routes.SETTINGS_LYRICS),
         Entry("Performa", "Effects and animation", Routes.SETTINGS_PERF),
-        Entry("Streak", if (streakOnHome) "Ditampilkan di Beranda" else "Disembunyikan dari Beranda", Routes.SETTINGS_STREAK),
         Entry("Dynamic Island & widget", "Your song over other apps", Routes.SETTINGS_ISLAND),
         Entry("Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…", Routes.STORAGE),
         Entry("Listen Together", "Create or join a shared listening room", Routes.LISTEN_TOGETHER),
@@ -112,12 +110,15 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         Entry("Change log", "What's new in each version", Routes.SETTINGS_CHANGELOG),
     )
     val shown = if (query.isBlank()) entries else entries.filter { it.title.contains(query, true) || it.summary.contains(query, true) }
+    val matchedItems = if (query.isBlank()) emptyList() else SETTING_ITEMS.filter {
+        it.title.contains(query, true) || it.hint.contains(query, true) || it.page.contains(query, true)
+    }
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 24.dp)) {
         item { ScreenHeader("Settings", onBack = onBack, trailing = {
             IconButton({ onOpen(Routes.SETTINGS_ASK) }) { com.utako.app.ui.Icon(com.utako.app.ui.Icons.Info, "Ask", Modifier.size(22.dp)) }
         }) }
-        item { SearchField(query, { query = it }, {}, hint = "Search settings") }
+        item { SearchField(query, { query = it }, {}, Modifier.padding(horizontal = 8.dp, vertical = 8.dp), hint = "Search settings") }
         if (query.isBlank()) item { ProfileCard(onOpen) }
         if (updates != null && query.isBlank()) item { UpdateBanner(updates) }
         item {
@@ -125,7 +126,10 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
                 shown.forEach { e ->
                     NavRow(iconFor(e.title), e.title, e.summary) { onOpen(e.route) }
                 }
-                if (shown.isEmpty()) Text("No settings match \"$query\"", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                matchedItems.forEach { e ->
+                    NavRow(e.icon(), e.title, "${e.page} - ${e.hint}") { onOpen(e.route) }
+                }
+                if (shown.isEmpty() && matchedItems.isEmpty()) Text("No settings match \"$query\"", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (query.isBlank()) {
                 DiscordGroup()
@@ -135,21 +139,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
 }
 
 /** Pick the icon for a settings entry by its title. */
-private fun iconFor(title: String) = when {
-    title.startsWith("Sound") -> com.utako.app.ui.Icons.Mix
-    title == "Tampilan" -> com.utako.app.ui.Icons.Palette
-    title == "Tema" -> com.utako.app.ui.Icons.Sparkle
-    title.startsWith("Music on") -> com.utako.app.ui.Icons.Phone
-    title == "Lyrics" -> com.utako.app.ui.Icons.Lyrics
-    title == "Performa" -> com.utako.app.ui.Icons.Bolt
-    title == "Streak" -> com.utako.app.ui.Icons.Flame
-    title.startsWith("Dynamic") -> com.utako.app.ui.Icons.Island
-    title.startsWith("Storage") -> com.utako.app.ui.Icons.Storage
-    title.startsWith("Listen") -> com.utako.app.ui.Icons.Headphones
-    title == "History" -> com.utako.app.ui.Icons.History
-    title == "About" -> com.utako.app.ui.Icons.Info
-    else -> com.utako.app.ui.Icons.Note
-}
+private fun iconFor(title: String) = settingsIcon(title)
 
 /** Connect or disconnect the Discord profile card. Connecting says first what the user is taking on. */
 @Composable

@@ -438,11 +438,6 @@ class Settings(private val prefs: Prefs) {
     val lyricsStyle: StateFlow<LyricsStyle> = _lyricsStyle
     fun setLyricsStyle(style: LyricsStyle) { _lyricsStyle.value = style; prefs.edit().putString(LYRICS_STYLE, style.name).apply() }
 
-    private val _showStreakOnHome = MutableStateFlow(prefs.getBoolean(SHOW_STREAK_ON_HOME, true))
-    /** The day streak pill shows on Home, like Auvalys' "Tampilkan streak di Beranda". */
-    val showStreakOnHome: StateFlow<Boolean> = _showStreakOnHome
-    fun setShowStreakOnHome(on: Boolean) { _showStreakOnHome.value = on; prefs.edit().putBoolean(SHOW_STREAK_ON_HOME, on).apply() }
-
     private val _queueEnd = MutableStateFlow(settingChoice(prefs.getString(QUEUE_END, null), QueueEndAction.STOP))
     /** What happens when the queue ends: stop, repeat, or play similar songs. */
     val queueEnd: StateFlow<QueueEndAction> = _queueEnd
@@ -846,7 +841,6 @@ class Settings(private val prefs: Prefs) {
         const val LYRICS_SOFTEN = "lyrics_soften"
         const val LYRICS_TAP_SEEK = "lyrics_tap_seek"
         const val LYRICS_STYLE = "lyrics_style"
-        const val SHOW_STREAK_ON_HOME = "show_streak_on_home"
         const val QUALITY_PLAN = "quality_plan"
         const val QUEUE_END = "queue_end"
         const val OTHER_AUDIO = "other_audio"
