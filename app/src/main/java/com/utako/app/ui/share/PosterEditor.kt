@@ -9,6 +9,7 @@ import android.graphics.Color as AColor
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -110,16 +111,16 @@ import java.util.Random
 import kotlin.math.roundToInt
 
 /** Auvalys-style poster editor: live poster, ready looks, layouts, photo cut-out, HD enhance, glass, light, film, text, stickers and songs. */
-private enum class PosterFormat(val label: String, val ratio: Float, val short: String) {
-    STORY("Story", 9f / 16f, "9:16 story"),
-    PIN("Pin", 2f / 3f, "2:3 pin"),
-    CAMERA("Kamera", 3f / 4f, "3:4 kamera"),
-    FEED("Feed", 4f / 5f, "4:5 feed"),
-    SQUARE("Persegi", 1f, "1:1 persegi"),
-    CAMERA_WIDE("Kamera mendatar", 4f / 3f, "4:3 kamera mendatar"),
-    FILM("Film", 3f / 2f, "3:2 film"),
-    VIDEO("Video", 16f / 9f, "16:9 video"),
-    LINK("Tautan", 1.91f, "1.91:1 tautan");
+private enum class PosterFormat(val label: String, val ratio: Float, val short: String, val rw: Int, val rh: Int) {
+    STORY("Story", 9f / 16f, "9:16 story", 9, 16),
+    PIN("Pin", 2f / 3f, "2:3 pin", 2, 3),
+    CAMERA("Kamera", 3f / 4f, "3:4 kamera", 3, 4),
+    FEED("Feed", 4f / 5f, "4:5 feed", 4, 5),
+    SQUARE("Persegi", 1f, "1:1 persegi", 1, 1),
+    CAMERA_WIDE("Kamera mendatar", 4f / 3f, "4:3 kamera mendatar", 4, 3),
+    FILM("Film", 3f / 2f, "3:2 film", 3, 2),
+    VIDEO("Video", 16f / 9f, "16:9 video", 16, 9),
+    LINK("Tautan", 1.91f, "1.91:1 tautan", 191, 100);
 
     fun next() = entries[(ordinal + 1) % entries.size]
 }
@@ -1064,8 +1065,9 @@ private fun drawPoster(
 ): Bitmap {
     val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
-    val w = 1080f
-    val h = w / style.format.ratio
+    val base = posterBaseSize(style.format.rw.toDouble(), style.format.rh.toDouble())
+    val w = base.first.toFloat()
+    val h = base.second.toFloat()
     c.scale(outW / w, outH / h)
     val cover = covers.firstOrNull() ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     val tint = runCatching { tintOf(cover).let { AColor.rgb((it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) } }.getOrDefault(0xFF32263A.toInt())
@@ -1115,8 +1117,23 @@ private fun drawPoster(
     fun drawPhotoLayer() {
         if (photoBitmap == null || photo == null) return
         val isCutout = photo.cutout && photo.cutoutKey != null
+        val p = Paint(art)
         if (!isCutout) {
             c.drawRect(0f, 0f, w, h, Paint().apply { color = dark; alpha = 60 })
+            val m = posterPhotoMatrix(w.toInt(), h.toInt(), photoBitmap.width, photoBitmap.height, photo.zoom, photo.shiftX, photo.shiftY, photo.rotate, photo.mirror, photo.fill)
+            if (photo.blur > 0f) {
+                val small = Bitmap.createScaledBitmap(photoBitmap, 24, 24, true)
+                val sm = Matrix(m)
+                sm.preScale(photoBitmap.width / 24f, photoBitmap.height / 24f)
+                c.drawBitmap(small, sm, p)
+                small.recycle()
+            } else {
+                c.drawBitmap(photoBitmap, m, p)
+            }
+            val bounds = RectF(0f, 0f, photoBitmap.width.toFloat(), photoBitmap.height.toFloat())
+            m.mapRect(bounds)
+            c.drawRect(bounds, Paint().apply { color = AColor.BLACK; alpha = (photo.darken * 180).toInt() })
+            return
         }
         c.save()
         val cx = w / 2; val cy = h / 2
@@ -1124,125 +1141,45 @@ private fun drawPoster(
         c.rotate(photo.rotate)
         if (photo.mirror) c.scale(-1f, 1f)
         val srcW = photoBitmap.width.toFloat(); val srcH = photoBitmap.height.toFloat()
-        val base = (if (isCutout) minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom
-        else maxOf(w / srcW, h / srcH) * photo.zoom) * (1f + wave * .015f)
+        val base = minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom * (1f + wave * .015f)
         val dw = srcW * base; val dh = srcH * base
-        val p = Paint(art)
-        if (!isCutout && photo.blur > 0f) {
-            val small = Bitmap.createScaledBitmap(photoBitmap, 24, 24, true)
-            p.isFilterBitmap = true
-            c.drawBitmap(small, null, RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), p)
-            small.recycle()
-        } else {
-            c.drawBitmap(photoBitmap, null, RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), p)
-        }
-        if (!isCutout) c.drawRect(RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), Paint().apply { color = AColor.BLACK; alpha = (photo.darken * 180).toInt() })
+        c.drawBitmap(photoBitmap, null, RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), p)
         c.restore()
     }
     drawPhotoLayer()
 
-    // layout around the upper part of the poster; info card follows the layout
-    val top = 170f
-    val area = RectF(80f, top, w - 80f, (h - 390f).coerceAtLeast(top + 240f))
-    var card = RectF(w * .12f, h * .56f, w * .88f, h * .56f + 250f)
+    // cards: exact Auvalys layout spots + 3x3 card projection (qy0.b, t01.d)
     fun coverAt(i: Int): Bitmap = covers.getOrNull(i) ?: cover
-    when (style.layout) {
-        PosterLayout.HERO -> {
-            val s = minOf(area.width(), area.height()) * .70f * (style.cardWidth + .25f)
-            val r = RectF((w - s) / 2, area.top + 30f, (w + s) / 2, area.top + 30f + s)
-            drawCardFrame(c, coverAt(0), r, 32f, art, style, tint)
-            card = RectF(w * .12f, (r.bottom - 100f).coerceAtMost(h - 330f), w * .88f, (r.bottom - 100f).coerceAtMost(h - 330f) + 260f)
-        }
-        PosterLayout.GRID -> {
-            val gap = 20f; val side = (area.width() - gap) / 2; val cellH = side * .82f; val y = area.top + 30f
-            val n = covers.size.coerceIn(1, 4)
-            for (i in 0 until 4) {
-                val r = RectF(area.left + (i % 2) * (side + gap), y + (i / 2) * (cellH + gap), area.left + (i % 2) * (side + gap) + side, y + (i / 2) * (cellH + gap) + cellH)
-                if (i < n) drawCardFrame(c, coverAt(i), r, 26f, art, style, tint, cropShift = i * .12f)
-                else c.drawRoundRect(r, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(90, 255, 255, 255) })
-            }
-            val ct = (y + cellH * 2 + gap + 20f).coerceAtMost(h - 330f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
-        PosterLayout.SHELF -> {
-            val s = 560f * (style.cardWidth + .25f)
-            val r = RectF((w - s) / 2, area.top + 40f, (w + s) / 2, area.top + 40f + s)
-            drawCardFrame(c, coverAt(0), r, 20f, art, style, tint)
-            c.drawRect(r.left, r.bottom + 8f, r.right, r.bottom + 16f, Paint().apply { color = AColor.argb(70, 255, 255, 255) })
-            card = RectF(w * .12f, r.bottom + 40f, w * .88f, r.bottom + 290f)
-        }
-        PosterLayout.TOWER -> {
-            val s = 500f
-            for (k in 2 downTo 0) {
-                val r = RectF((w - s) / 2 + k * 26f - 26f, area.top + 30f + k * 64f, (w + s) / 2 + k * 26f - 26f, area.top + 30f + k * 64f + s * .72f)
-                if (k == 0) drawCardFrame(c, coverAt(0), r, 28f, art, style, tint)
-                else c.drawRoundRect(r, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(120, AColor.red(tint), AColor.green(tint), AColor.blue(tint)) })
-            }
-            val ct = (area.top + 30f + s * .72f + 110f).coerceAtMost(h - 320f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
-        PosterLayout.HALO -> {
-            val r = minOf(area.width(), area.height()) * .68f * (style.cardWidth + .22f)
-            c.drawCircle(w / 2, area.top + 30f + r / 2, r * .70f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(w / 2, area.top + 30f + r / 2, r, intArrayOf(AColor.argb(150, AColor.red(accent), AColor.green(accent), AColor.blue(accent)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP) })
-            val dst = RectF(w / 2 - r / 2, area.top + 30f, w / 2 + r / 2, area.top + 30f + r)
-            c.save(); c.clipPath(Path().apply { addOval(dst, Path.Direction.CW) }); c.drawBitmap(coverAt(0), centerCrop(coverAt(0), 1f), dst, art); c.restore()
-            c.drawCircle(w / 2, area.top + 30f + r / 2, r / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = 5f; color = AColor.argb(190, 255, 255, 255) })
-            val ct = (area.top + 30f + r + 30f).coerceAtMost(h - 330f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
-        PosterLayout.CAROUSEL -> {
-            val s = 520f
-            for (k in listOf(-1, 1)) {
-                c.save(); c.rotate(k * 11f, w / 2, area.top + 310f)
-                val r = RectF(w / 2 - s / 2 + k * 80f, area.top + 40f, w / 2 + s / 2 + k * 80f, area.top + 40f + s)
-                c.drawRoundRect(r, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(140, AColor.red(mix(tint, accent, .35f)), AColor.green(mix(tint, accent, .35f)), AColor.blue(mix(tint, accent, .35f))) })
-                c.restore()
-            }
-            val r = RectF(w / 2 - s / 2, area.top + 40f, w / 2 + s / 2, area.top + 40f + s)
-            drawCardFrame(c, coverAt(0), r, 26f, art, style, tint)
-            card = RectF(w * .12f, (r.bottom + 30f).coerceAtMost(h - 330f), w * .88f, (r.bottom + 30f).coerceAtMost(h - 330f) + 250f)
-        }
-        PosterLayout.PILE -> {
-            val s = 480f
-            for (k in listOf(-1, 1)) {
-                c.save(); c.rotate(k * 13f, w / 2, area.top + 290f)
-                val r = RectF(w / 2 - s / 2 + k * 34f, area.top + 70f, w / 2 + s / 2 + k * 34f, area.top + 70f + s)
-                c.save(); c.clipPath(Path().apply { addRoundRect(r, 24f, 24f, Path.Direction.CW) }); c.drawBitmap(coverAt(0), centerCrop(coverAt(0), 1f), r, Paint(art).apply { alpha = 140 }); c.restore()
-                c.restore()
-            }
-            val r = RectF(w / 2 - s / 2, area.top + 60f + style.cardFloat, w / 2 + s / 2, area.top + 60f + style.cardFloat + s)
-            drawCardFrame(c, coverAt(0), r, 24f, art, style, tint)
-            val ct = (r.bottom + 40f).coerceAtMost(h - 330f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
-        PosterLayout.RIBBON -> {
-            val r = RectF(60f, area.top + 110f, w - 60f, area.top + 430f)
-            c.save(); c.rotate(-6f, w / 2, r.centerY())
-            c.save(); c.clipPath(Path().apply { addRoundRect(r, 24f, 24f, Path.Direction.CW) }); c.drawBitmap(coverAt(0), centerCrop(coverAt(0), r.width() / r.height()), r, art); c.restore()
-            c.restore()
-            val ct = (area.top + 500f).coerceAtMost(h - 330f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
-        PosterLayout.STEPS -> {
-            val s = 400f
-            for (k in listOf(2, 1, 0)) {
-                val r = RectF(area.left + k * 120f, area.top + 30f + k * 100f, area.left + k * 120f + s, area.top + 30f + k * 100f + s)
-                drawCardFrame(c, coverAt(k), r, 24f, art, style, tint, cropShift = k * .1f)
-            }
-            val ct = (area.top + 30f + 300f + 300f).coerceAtMost(h - 330f)
-            card = RectF(w * .12f, ct, w * .88f, ct + 250f)
-        }
+    val cardCount = covers.size.coerceIn(1, 4)
+    val spots = posterLayoutSpots(posterLayoutOrdinalAuvalys(style.layout.name), cardCount, w.toInt(), h.toInt()).map { s ->
+        val widthScale = style.cardWidth / .72f
+        val unit = w / 1080f
+        clampSpot(
+            s.copy(
+                x = s.x + style.cardX * unit,
+                y = s.y + (style.cardFloat + style.cardY) * unit,
+                width = s.width * widthScale,
+                roll = s.roll + style.cardRoll,
+                yaw = s.yaw + style.cardYaw,
+                pitch = s.pitch + style.cardPitch,
+            ),
+            w.toInt(), h.toInt(),
+        )
+    }
+    spots.forEachIndexed { idx, spot ->
+        val cardBmp = Bitmap.createBitmap(960, 1440, Bitmap.Config.ARGB_8888)
+        val cc = Canvas(cardBmp)
+        cc.scale(2f, 2f)
+        val rect = RectF(0f, 0f, 480f, 720f)
+        val corner = (style.glassCorner.coerceIn(6f, 48f) * 480f / 1080f).coerceAtLeast(10f)
+        drawCardFrame(cc, coverAt(idx), rect, corner, art, style, tint, cropShift = idx * .12f)
+        drawGlassCard(cc, rect, style, tint, font, title, artist, maxOf(1, covers.size))
+        val m = cardAndroidMatrix(spot)
+        m.preScale(0.5f, 0.5f)
+        c.drawBitmap(cardBmp, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        cardBmp.recycle()
     }
 
-    // card transform
-    val cx = card.centerX(); val cy = card.centerY()
-    c.save()
-    c.translate(cx + style.cardX, cy + style.cardFloat + style.cardY + wave * 12f)
-    c.rotate(style.cardRoll + wave * 1.2f)
-    c.scale(style.cardWidth / .72f, 1f - kotlin.math.abs(style.cardPitch) * .001f + wave * .01f)
-    c.translate(-cx, -cy)
-    drawGlassCard(c, card, style, tint, font, title, artist, maxOf(1, covers.size))
-    c.restore()
     // cut-out person in front of the card
     if (photoBitmap != null && photo != null && photo.cutout && photo.cutoutKey != null && !style.cardOverPerson) drawPhotoLayer()
 
@@ -1338,7 +1275,7 @@ private fun drawCardFrame(c: Canvas, cover: Bitmap, r: RectF, corner: Float, art
 }
 
 private fun drawGlassCard(c: Canvas, r: RectF, style: PosterStyle, tint: Int, font: Typeface?, title: String, artist: String, songsCount: Int) {
-    val corner = style.glassCorner.coerceIn(8f, 48f)
+    val corner = (style.glassCorner.coerceIn(6f, 48f) * 480f / 1080f).coerceAtLeast(8f)
     val haze = style.glassHaze
     val shade = style.glassShade
     val base = when (style.glassKind) {
@@ -1375,7 +1312,7 @@ private fun drawGlassCard(c: Canvas, r: RectF, style: PosterStyle, tint: Int, fo
     val innerW = r.width() - pad * 2 - 66f
     fun drawLayout(text: String, p: TextPaint, x: Float, y: Float, maxLines: Int): Float {
         val l = StaticLayout.Builder.obtain(text, 0, text.length, p, innerW.toInt().coerceAtLeast(40))
-            .setMaxLines(maxLines).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
+            .setMaxLines(maxLines).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
         c.save(); c.translate(x, y); l.draw(c); c.restore()
         return y + l.height
     }

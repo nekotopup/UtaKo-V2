@@ -64,6 +64,31 @@ class PosterEditorTest {
         }
     }
 
+    @Test fun auvalysGeometryMatchesBaseSizesAndCardProjection() {
+        assertEquals(1080 to 1920, posterBaseSize(9.0, 16.0))
+        assertEquals(1663 to 1247, posterBaseSize(4.0, 3.0))
+        // A single hero card is centred and its local centre projects to its CardSpot.
+        val (w, h) = posterBaseSize(9.0, 16.0)
+        val hero = posterLayoutSpots(3, 1, w, h)
+        assertEquals(1, hero.size)
+        val spot = hero[0]
+        assertTrue(spot.x > 400f && spot.x < 680f && spot.y > 800f && spot.y < 1200f)
+        val m = cardMatrix(spot)
+        val p = projectCard(m, 240f, 360f)
+        assertEquals(spot.x, p.first, 0.5f)
+        assertEquals(spot.y, p.second, 0.5f)
+        // Every layout yields the requested number of clamped spots inside the safe area.
+        for (ord in 0..8) {
+            val spots = posterLayoutSpots(ord, 3, w, h)
+            assertEquals("layout $ord", 3, spots.size)
+            spots.forEach { s ->
+                assertTrue("layout $ord width", s.width in 160f..960f)
+                assertTrue("layout $ord x", s.x in 0f..w.toFloat())
+                assertTrue("layout $ord y", s.y >= 0f && s.y <= h.toFloat())
+            }
+        }
+    }
+
     @Test fun formatsAndVideoSizesMatchAuvalys() {
         assertEquals(9, posterFormatCount())
         val ratios = posterFormatRatios()
