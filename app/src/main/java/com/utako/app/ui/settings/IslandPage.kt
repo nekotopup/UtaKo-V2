@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -177,7 +179,7 @@ fun IslandPage(settings: Settings, onBack: () -> Unit, bottomInset: Dp) {
                         Slider(scale, { settings.setIslandScale(it) }, Modifier.fillMaxWidth(), valueRange = 0.7f..1.3f, steps = 11,
                             onValueChangeFinished = { settings.setIslandScale(scale) })
                     }
-                    Item("Kembali ke tengah", "Reset posisi.", onClick = { settings.setIslandDrop(12); settings.setIslandScale(1f) })
+                    Item("Kembali ke tengah", "Reset posisi.", onClick = { settings.setIslandDrop(8); settings.setIslandScale(1f) })
                 }
             }
             item {
@@ -235,9 +237,9 @@ fun IslandPage(settings: Settings, onBack: () -> Unit, bottomInset: Dp) {
         text = { Text("Size, position, touch and card settings go back to default. The island stays on.") },
         confirmButton = {
             TextButton({
-                settings.setIslandPillWidth(240); settings.setIslandPillHeight(36); settings.setIslandPillCorner(18)
-                settings.setIslandDocked(false); settings.setIslandCardWidth(320); settings.setIslandCardCorner(24)
-                settings.setIslandDrop(12); settings.setIslandScale(1f)
+                settings.setIslandPillWidth(180); settings.setIslandPillHeight(36); settings.setIslandPillCorner(18)
+                settings.setIslandDocked(false); settings.setIslandCardWidth(344); settings.setIslandCardCorner(24)
+                settings.setIslandDrop(8); settings.setIslandScale(1f)
                 settings.setIslandTap("expand"); settings.setIslandHold("close"); settings.setIslandStay(5)
                 settings.setIslandHaptics(true); settings.setIslandShowLandscape(true); settings.setIslandShowFullscreen(true)
                 confirmReset = false
@@ -254,6 +256,7 @@ private fun IslandPreview(
     content: IslandContent, docked: Boolean, drop: Int, scale: Float,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val glass = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1B1C22), Color(0xFF060607), Color.Black))
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -265,31 +268,47 @@ private fun IslandPreview(
                 .padding(top = (drop * scale).dp)
                 .size((pillWidth * scale).dp, (pillHeight * scale).dp)
                 .clip(RoundedCornerShape((pillCorner * scale).dp))
-                .background(scheme.surfaceContainerHigh),
+                .background(glass),
             Alignment.Center,
         ) {
-            when (content) {
-                IslandContent.COVER -> Box(Modifier.size((pillHeight * scale * .7f).dp).clip(CircleShape).background(scheme.primary))
-                IslandContent.TEXT -> Text("Song title", style = MaterialTheme.typography.labelSmall, color = scheme.onSurface, maxLines = 1)
-                IslandContent.BARS -> Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                    repeat(4) { i -> Box(Modifier.size(width = 3.dp, height = ((6 + i * 3) * scale).dp).background(scheme.primary)) }
+            Row(Modifier.fillMaxSize().padding(horizontal = (5 * scale).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy((7 * scale).dp)) {
+                Box(Modifier.size(((pillHeight - 8) * scale).dp).clip(RoundedCornerShape((8 * scale).dp)).background(scheme.primary.copy(alpha = .85f)))
+                when (content) {
+                    IslandContent.COVER -> Unit
+                    IslandContent.TEXT -> Text("Song title", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+                    IslandContent.BARS -> Row(Modifier.weight(1f), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, verticalAlignment = Alignment.Bottom) {
+                        repeat(4) { i -> Box(Modifier.padding(horizontal = 1.dp).size(width = (2.5 * scale).dp, height = ((5 + (i % 3) * 3 + 3) * scale).dp).background(scheme.primary)) }
+                    }
                 }
+                if (content == IslandContent.COVER) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             }
         }
         // card preview
-        Box(
+        Column(
             Modifier
-                .size((cardWidth * scale).dp, (90 * scale).dp)
+                .size((cardWidth * scale).dp, (150 * scale).dp)
                 .clip(RoundedCornerShape((cardCorner * scale).dp))
-                .background(scheme.surfaceContainerHigh)
-                .padding(12.dp),
+                .background(glass)
+                .padding((14 * scale).dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size((48 * scale).dp).clip(RoundedCornerShape(8.dp)).background(scheme.primary))
-                Column {
-                    Text("Song title", style = MaterialTheme.typography.bodySmall, color = scheme.onSurface, maxLines = 1)
-                    Text("Artist", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy((11 * scale).dp)) {
+                Box(Modifier.size((54 * scale).dp).clip(RoundedCornerShape((11 * scale).dp)).background(scheme.primary.copy(alpha = .85f)))
+                Column(Modifier.weight(1f)) {
+                    Text("Song title", style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1)
+                    Text("Artist", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .62f), maxLines = 1)
                 }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().height((4 * scale).dp).clip(CircleShape).background(Color.White.copy(alpha = .18f))) {
+                Box(Modifier.fillMaxWidth(.48f).height((4 * scale).dp).clip(CircleShape).background(scheme.primary))
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height((10 * scale).dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size((30 * scale).dp).clip(CircleShape).background(Color.White.copy(alpha = .1f)))
+                androidx.compose.foundation.layout.Spacer(Modifier.width((26 * scale).dp))
+                Box(Modifier.size((38 * scale).dp).clip(CircleShape).background(scheme.primary))
+                androidx.compose.foundation.layout.Spacer(Modifier.width((26 * scale).dp))
+                Box(Modifier.size((30 * scale).dp).clip(CircleShape).background(Color.White.copy(alpha = .1f)))
             }
         }
         if (docked) Text("Melingkari kamera depan", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)

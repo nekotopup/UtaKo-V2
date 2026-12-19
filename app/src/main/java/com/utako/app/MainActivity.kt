@@ -261,6 +261,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     val npVm: NowPlayingViewModel = viewModel(factory = viewModelFactory { initializer { NowPlayingViewModel(c.player, c.downloads, c.db.songs(), c.lyrics, c.db.notes(), picks = c.settings.lyricsPick) } })
 
     val player by c.player.state.collectAsStateWithLifecycle()
+    val accountProfile by c.account.profile.collectAsStateWithLifecycle()
     // not read here, only inside the progress bars and lyrics, so its ticks don't redraw the whole app
     val positionState = c.player.position.collectAsStateWithLifecycle()
     val position = remember { { positionState.value } }
@@ -437,7 +438,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                             val homePlaylists by plVm.playlists.collectAsStateWithLifecycle()
                             val homePlaylistsRead by plVm.playlistsRead.collectAsStateWithLifecycle()
                             val homeListensRead by listeningRow.anyRead.collectAsStateWithLifecycle()
-                            HomeScreen(home, openMenu, inset, onForYouMore = { menu = MenuTarget(it, forYou = true) }, player = player, onToggle = c.player::toggle, onPause = c.player::pause, onOpenPlayer = { showPlayer = true }, playlists = homePlaylists, libraryRead = homePlaylistsRead && homeListensRead, covers = plCovers, onOpenPlaylist = { nav.navigate(Routes.playlist(it)) }, onPlayPlaylist = plVm::playAll, onSearch = { home.onQueryChanged(""); goTo(Routes.SEARCH) }, onImport = {
+                            HomeScreen(home, openMenu, inset, onForYouMore = { menu = MenuTarget(it, forYou = true) }, player = player, onOpenProfile = { nav.navigate(Routes.PROFILE) }, profileUrl = accountProfile?.avatarUrl, onToggle = c.player::toggle, onPause = c.player::pause, onOpenPlayer = { showPlayer = true }, playlists = homePlaylists, libraryRead = homePlaylistsRead && homeListensRead, covers = plCovers, onOpenPlaylist = { nav.navigate(Routes.playlist(it)) }, onPlayPlaylist = plVm::playAll, onSearch = { home.onQueryChanged(""); goTo(Routes.SEARCH) }, onImport = {
                                 // not restored: a playlist left open on that tab would hide the sheet, which lives on the tab's first page
                                 importVm.open()
                                 nav.navigate(Routes.PLAYLISTS) { popUpTo(Routes.LISTEN) { saveState = true }; launchSingleTop = true }

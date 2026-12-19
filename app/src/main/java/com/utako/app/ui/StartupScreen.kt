@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,8 +46,8 @@ internal fun StartupScreen(ready: Boolean, onFinished: () -> Unit) {
                 .clearAndSetSemantics { contentDescription = "Loading Utako" },
         ) {
             Image(
-                painterResource(R.drawable.utako_mark), contentDescription = null,
-                modifier = Modifier.align(Alignment.Center).width(108.dp).height(133.dp),
+                painterResource(R.drawable.ic_launcher_preview), contentDescription = null,
+                modifier = Modifier.align(Alignment.Center).size(88.dp).clip(RoundedCornerShape(22.dp)),
             )
             Column(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 48.dp),

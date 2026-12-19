@@ -81,7 +81,7 @@ private fun SplashOverlay(start: SplashStart, onDone: () -> Unit) {
     val alpha = remember { Animatable(1f) }
     val rise = remember { Animatable(.62f) }
     val motion = remember { Animatable(0f) }
-    val image = ImageBitmap.imageResource(R.drawable.utako_mark)
+    val image = ImageBitmap.imageResource(R.drawable.ic_launcher_preview)
     remember { SplashTargets.start() }
     LaunchedEffect(Unit) {
         try {
@@ -101,11 +101,10 @@ private fun SplashOverlay(start: SplashStart, onDone: () -> Unit) {
     // Decorative only: touches and screen readers reach the screen underneath.
     Canvas(Modifier.fillMaxSize()) {
         val c = start.icon.value ?: center
-        // the mark's own 265:327 shape, so the U is never stretched
-        val side = 112.dp.roundToPx()
+        val side = 96.dp.roundToPx()
         val scale = rise.value
         val w = (side * scale).toInt()
-        val h = (w * 327f / 265f).toInt()
+        val h = w
         drawRect(Color(0xFF0C0D10), alpha = alpha.value)
         val accent = Color(0xFFFF8A3D)
         drawCircle(accent, radius = (92f + motion.value * 12f).dp.toPx(), center = c,
@@ -113,7 +112,7 @@ private fun SplashOverlay(start: SplashStart, onDone: () -> Unit) {
         drawImage(image, dstOffset = IntOffset((c.x - w / 2f).toInt(), (c.y - h / 2f).toInt()), dstSize = IntSize(w, h), alpha = alpha.value)
         repeat(5) { bar ->
             val height = (6f + 18f * splashBarLevel(motion.value, bar)).dp.toPx()
-            drawRoundRect(accent, topLeft = Offset(c.x + ((bar - 2) * 10 - 2).dp.toPx(), c.y + 112.dp.toPx() - height / 2),
+            drawRoundRect(accent, topLeft = Offset(c.x + ((bar - 2) * 10 - 2).dp.toPx(), c.y + 84.dp.toPx() - height / 2),
                 size = androidx.compose.ui.geometry.Size(4.dp.toPx(), height),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), alpha = alpha.value)
         }

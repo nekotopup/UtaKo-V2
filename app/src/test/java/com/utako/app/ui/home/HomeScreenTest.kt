@@ -137,7 +137,9 @@ class HomeScreenTest {
     @Test fun anotherSongInThePlayerTakesTheHeroAndTheLastOneMovesToTheRow() {
         home(PlayerUiState(current = second, isPlaying = true, wantsPlay = true))
         compose.onAllNodesWithText("Second").assertCountEquals(1)
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Recently played"))
+        val list = compose.onAllNodes(hasScrollToNodeAction()).onFirst()
+        list.performScrollToNode(hasText("Recently played"))
+        list.performScrollToNode(hasText("Title"))
         compose.onAllNodesWithText("Title").assertCountEquals(1)
     }
 
@@ -153,9 +155,13 @@ class HomeScreenTest {
         assertEquals(2L, play?.id)
         compose.onNodeWithText("Road trip").performClick()
         assertEquals(2L, open)
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Your playlists"))
-        compose.onAllNodesWithText("Road trip").assertCountEquals(1)
+        val shelfList = compose.onAllNodes(hasScrollToNodeAction()).onFirst()
+        shelfList.performScrollToNode(hasText("Your playlists"))
+        shelfList.performScrollToNode(hasText("Older"))
         compose.onAllNodesWithText("Older").assertCountEquals(1)
+        // the hero playlist is not repeated in the row
+        shelfList.performScrollToNode(hasText("Road trip"))
+        compose.onAllNodesWithText("Road trip").assertCountEquals(1)
     }
 
     @Test fun moodsLeaveOnceThereIsEnoughHistory() {

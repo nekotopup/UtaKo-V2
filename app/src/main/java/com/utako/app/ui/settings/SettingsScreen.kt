@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -249,6 +251,29 @@ internal fun Item(
 @Composable
 internal fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier, fill: Boolean = false, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    if (options.size > 3) {
+        // more than three choices read better as a dropdown than as slivers
+        var open by remember { mutableStateOf(false) }
+        Box(modifier) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerHigh)
+                    .clickable(role = Role.DropdownList) { open = true }.padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(options.getOrElse(selected) { options.first() }, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
+                com.utako.app.ui.Icon(com.utako.app.ui.Icons.Chevron, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEachIndexed { i, label ->
+                    DropdownMenuItem(
+                        text = { Text(label, color = if (i == selected) scheme.primary else scheme.onSurface) },
+                        onClick = { open = false; onPick(i) },
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(modifier.clip(CircleShape).background(scheme.surfaceContainerHigh).padding(3.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected

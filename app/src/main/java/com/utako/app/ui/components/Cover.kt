@@ -77,7 +77,7 @@ fun CoverArt(seed: String, thumbnailUrl: String?, localPath: String?, modifier: 
         // grey stays under a cover that is fading in, so nothing flashes empty in between
         val grey = shelf && !instant && thumbnailUrl != null && client != null && !isFileArt(thumbnailUrl) && (img != null || !failed)
         if (grey) LoadingBox(Modifier.matchParentSize().then(if (img == null) Modifier.testTag("cover_grey") else Modifier), RoundedCornerShape(0.dp))
-        if (img != null) Image(img, contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.Center, modifier = Modifier.matchParentSize().fadeIn(grey))
+        if (img != null) Image(img, contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.Center, modifier = Modifier.matchParentSize().fadeIn(grey), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         else if (isFileArt(thumbnailUrl)) NoCover(Modifier.matchParentSize())
         // a station with no logo (or one that won't load) says so, instead of looking like a cover still loading
         else if (com.utako.app.data.source.isRadioId(seed) && (thumbnailUrl == null || failed)) NoLogo(label, Modifier.matchParentSize())

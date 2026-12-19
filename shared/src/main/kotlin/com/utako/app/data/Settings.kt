@@ -538,12 +538,12 @@ class Settings(private val prefs: Prefs) {
     val island: StateFlow<Boolean> = _island
     fun setIsland(on: Boolean) { _island.value = on; prefs.edit().putBoolean(ISLAND, on).apply() }
 
-    private val _islandContent = MutableStateFlow(settingChoice(prefs.getString(ISLAND_CONTENT, null), IslandContent.TEXT))
+    private val _islandContent = MutableStateFlow(settingChoice(prefs.getString(ISLAND_CONTENT, null), IslandContent.BARS))
     /** What the island's pill shows beside the cover: cover only, text, or equaliser bars. */
     val islandContent: StateFlow<IslandContent> = _islandContent
     fun setIslandContent(content: IslandContent) { _islandContent.value = content; prefs.edit().putString(ISLAND_CONTENT, content.name).apply() }
 
-    private val _islandCardParts = MutableStateFlow(prefs.getStringSet(ISLAND_CARD_PARTS, null)?.toSet() ?: emptySet())
+    private val _islandCardParts = MutableStateFlow(prefs.getStringSet(ISLAND_CARD_PARTS, null)?.toSet() ?: setOf(IslandCardPart.ARTIST.name, IslandCardPart.PROGRESS.name, IslandCardPart.BUTTONS.name))
     /** Which parts the island's expanded card shows. */
     val islandCardParts: StateFlow<Set<String>> = _islandCardParts
     fun setIslandCardPart(part: String, on: Boolean) {
@@ -552,7 +552,7 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putStringSet(ISLAND_CARD_PARTS, next).apply()
     }
 
-    private val _islandPillWidth = MutableStateFlow(prefs.getInt(ISLAND_PILL_WIDTH, 240))
+    private val _islandPillWidth = MutableStateFlow(prefs.getInt(ISLAND_PILL_WIDTH, 180))
     /** Pill width in dp. */
     val islandPillWidth: StateFlow<Int> = _islandPillWidth
     fun setIslandPillWidth(dp: Int) { _islandPillWidth.value = dp; prefs.edit().putInt(ISLAND_PILL_WIDTH, dp).apply() }
@@ -572,7 +572,7 @@ class Settings(private val prefs: Prefs) {
     val islandDocked: StateFlow<Boolean> = _islandDocked
     fun setIslandDocked(on: Boolean) { _islandDocked.value = on; prefs.edit().putBoolean(ISLAND_DOCKED, on).apply() }
 
-    private val _islandCardWidth = MutableStateFlow(prefs.getInt(ISLAND_CARD_WIDTH, 320))
+    private val _islandCardWidth = MutableStateFlow(prefs.getInt(ISLAND_CARD_WIDTH, 344))
     /** Card width in dp. */
     val islandCardWidth: StateFlow<Int> = _islandCardWidth
     fun setIslandCardWidth(dp: Int) { _islandCardWidth.value = dp; prefs.edit().putInt(ISLAND_CARD_WIDTH, dp).apply() }
@@ -582,7 +582,7 @@ class Settings(private val prefs: Prefs) {
     val islandCardCorner: StateFlow<Int> = _islandCardCorner
     fun setIslandCardCorner(dp: Int) { _islandCardCorner.value = dp; prefs.edit().putInt(ISLAND_CARD_CORNER, dp).apply() }
 
-    private val _islandDrop = MutableStateFlow(prefs.getInt(ISLAND_DROP, 12))
+    private val _islandDrop = MutableStateFlow(prefs.getInt(ISLAND_DROP, 8))
     /** Distance from the top in dp. */
     val islandDrop: StateFlow<Int> = _islandDrop
     fun setIslandDrop(dp: Int) { _islandDrop.value = dp; prefs.edit().putInt(ISLAND_DROP, dp).apply() }

@@ -310,8 +310,8 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(20.dp),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), null,
-                    Modifier.size(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.ic_launcher_preview), null,
+                    Modifier.size(52.dp).clip(com.utako.app.ui.theme.uiShape(14.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                 androidx.compose.foundation.layout.Column {
                     Text("Utako", style = MaterialTheme.typography.headlineLarge)
                     Text("${BuildConfig.VERSION_NAME} · Android", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -370,8 +370,8 @@ private fun AboutHero() {
             Text("Pembuat", style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
         }
         androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), "Utako",
-            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.ic_launcher_preview), "Utako",
+            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(com.utako.app.ui.theme.uiShape(15.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
     }
 }
 
@@ -412,8 +412,8 @@ private fun DeveloperHero() {
                 ),
             ),
         )
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.utako_mark), "Utako",
-            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.utako.app.R.drawable.ic_launcher_preview), "Utako",
+            Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(com.utako.app.ui.theme.uiShape(15.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(18.dp)) {
             Text("Nakooo. (Ako)", style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
             Text("Developer", style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))

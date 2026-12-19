@@ -1,6 +1,18 @@
 package com.utako.app.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import com.utako.app.ui.components.LocalImageClient
+import com.utako.app.ui.components.coverBitmap
+import com.utako.app.ui.components.tintOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -102,7 +114,7 @@ import java.time.LocalTime
 @Composable
 fun HomeScreen(
     vm: HomeViewModel, onMore: (Song) -> Unit, bottomInset: Dp,
-    modifier: Modifier = Modifier, onOpenSettings: () -> Unit = {},
+    modifier: Modifier = Modifier, onOpenSettings: () -> Unit = {}, onOpenProfile: () -> Unit = {}, profileUrl: String? = null,
     listening: @Composable () -> Unit = {}, top: @Composable () -> Unit = {},
     artists: ArtistsHome = ArtistsHome(), onOpenArtist: (com.utako.app.data.PickedArtist) -> Unit = {}, onPickArtists: () -> Unit = {},
     player: PlayerUiState = PlayerUiState(), onToggle: () -> Unit = {}, onPause: () -> Unit = {}, onOpenPlayer: () -> Unit = {},
@@ -131,7 +143,7 @@ fun HomeScreen(
     HomeContent(
         recent = recent.orEmpty(), loading = recent == null || !savedRead || !libraryRead, savedIds = saved, mostPlayed = most.orEmpty(), mostRead = most != null, timeMixes = pickTimeMixes(mixes, LocalTime.now().hour), listState = listState,
         onPlay = vm::play, onMore = onMore, modifier = modifier, bottomInset = bottomInset,
-        onOpenSettings = onOpenSettings, listening = listening, top = top,
+        onOpenSettings = onOpenSettings, onOpenProfile = onOpenProfile, profileUrl = profileUrl, listening = listening, top = top,
         artists = artists, onOpenArtist = onOpenArtist, onPickArtists = onPickArtists,
         player = player, onToggle = onToggle, onPause = onPause, onOpenPlayer = onOpenPlayer, playlists = playlists, covers = covers,
         onOpenPlaylist = onOpenPlaylist, onPlayPlaylist = onPlayPlaylist, onSearch = onSearch, onImport = onImport, onMood = onMood,
@@ -145,6 +157,7 @@ fun HomeContent(
     onPlay: (List<Song>, Int, String) -> Unit, onMore: (Song) -> Unit,
     modifier: Modifier = Modifier, bottomInset: Dp = 0.dp,
     mostPlayed: List<SongEntity> = emptyList(), mostRead: Boolean = true, onOpenSettings: () -> Unit = {},
+    onOpenProfile: () -> Unit = {}, profileUrl: String? = null,
     /** The history, saved songs or playlists aren't read yet, so nothing can be said about this person. */
     loading: Boolean = false,
     /** Shown under the greeting: the update card when there is one. */
@@ -179,15 +192,13 @@ fun HomeContent(
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(shapes) { if (shapes) hadShapes = true else { delay(FADE_MS + 100L); settled = true } }
     val fade = hadShapes && !settled
-    LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
+    Box(modifier.fillMaxSize()) {
+        HomeBackdrop(heroSong, Modifier.matchParentSize())
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 20.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Greeting(Modifier.weight(1f).splashTarget("greeting"))
-                val neo = LocalNeoStyle.current
-                Box(
-                    Modifier.size(44.dp).then(if (neo) Modifier.clip(CircleShape).neoPanel(shape = CircleShape) else Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface)).clickable(onClickLabel = "Settings", onClick = onOpenSettings),
-                    Alignment.Center,
-                ) { Icon(Icons.Settings, "Settings", Modifier.size(22.dp)) }
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                HomeTopRow(profileUrl, onOpenProfile, onOpenSettings)
+                Greeting(if (heroSong != null) "Pick up where you left off" else "Let's find your first song")
             }
         }
         streak?.let { item { HomeStreak(it, onRecoverStreak) } }
@@ -236,13 +247,13 @@ fun HomeContent(
             item { CardRowShape(132.dp, 8.dp, title = "Your playlists") }
             artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists)
             mostPlayedShape()
-            item { LoadingShapes { SectionTitle("Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(86.dp), RoundedCornerShape(20.dp)) } }
+            item { LoadingShapes { HomeSection(null, "Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(86.dp), RoundedCornerShape(20.dp)) } }
             // the moods depend on how much was played, so they wait for the read
             return@LazyColumn
         }
         item { listening() }
         if (otherSongs.isNotEmpty()) {
-            item { SectionTitle("Recently played") }
+            item { HomeSection("Jump back in", "Recently played") }
             item {
                 LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     itemsIndexed(otherSongs, key = { _, it -> it.value.id }) { at, (i, s) ->
@@ -253,7 +264,7 @@ fun HomeContent(
         }
         if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
         else if (forYou.isNotEmpty()) {
-            item { SectionTitle("For you") }
+            item { HomeSection("New songs close to what you play", "For you") }
             item {
                 val row = rememberLazyListState()
                 LaunchedEffect(row) { snapshotFlow { row.isScrollInProgress }.collect { if (it) onForYouTouched() } }
@@ -265,7 +276,7 @@ fun HomeContent(
             }
         }
         if (otherLists.isNotEmpty()) {
-            item { SectionTitle("Your playlists") }
+            item { HomeSection("Made by you", "Your playlists") }
             item {
                 LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(otherLists, key = { it.id }) { p -> PlaylistTile(p, covers[p.id].orEmpty(), { onOpenPlaylist(p.id) }, Modifier.width(132.dp), large = false) }
@@ -282,16 +293,30 @@ fun HomeContent(
         if (!mostRead) mostPlayedShape()
         // five or nothing: a top list of two isn't a top list yet
         else if (mostPlayed.size >= 5) {
-            item { SectionTitle("Most played") }
-            val top = mostPlayed.map { it.toSong() }
-            itemsIndexed(top, key = { _, s -> "most-" + s.id }) { i, s ->
-                Row(Modifier.fadeIn(fade).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}", Modifier.width(22.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SongRow(s, s.id in savedIds, { onPlay(top, i, "Most played") }, { onMore(s) }, Modifier.padding(start = 6.dp, end = 8.dp), localCover = mostPlayed[i].thumbPath)
+            item { HomeSection("The ones you play most", "Most played") }
+            item {
+                val top = mostPlayed.map { it.toSong() }
+                Row(Modifier.fadeIn(fade).fillMaxWidth().padding(start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (col in 0 until 2) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val end = minOf(top.size, 10)
+                            var i = col
+                            while (i < end) {
+                                val s = top[i]
+                                MostPlayedCell(
+                                    s, mostPlayed[i].thumbPath, s.id in savedIds,
+                                    onPlay = { onPlay(top, i, "Most played") },
+                                    onMore = { onMore(s) },
+                                    modifier = Modifier.fadeIn(fade),
+                                )
+                                i += 2
+                            }
+                        }
+                    }
                 }
             }
         }
-        if (songs.isNotEmpty() || timeMixes.isNotEmpty()) item { SectionTitle("Keep listening") }
+        if (songs.isNotEmpty() || timeMixes.isNotEmpty()) item { HomeSection("More like what you play", "Keep listening") }
         if (songs.isNotEmpty()) item {
             val s = recent[0]
             // one song queued alone: when it ends, the player adds similar songs, so this plays as a mix
@@ -300,7 +325,7 @@ fun HomeContent(
             }
         }
         items(timeMixes, key = { "time-" + it.kind }) { m ->
-            MixCard({ CoverMosaic(m.songs.take(4), it.clip(RoundedCornerShape(10.dp)), large = false) }, m.title, m.line, Modifier.fadeIn(fade).padding(top = 10.dp)) {
+            TimeMixBanner(m, Modifier.fadeIn(fade).padding(top = 10.dp)) {
                 onPlay(m.songs.map { it.toSong() }, 0, m.title)
             }
         }
@@ -309,11 +334,169 @@ fun HomeContent(
             item { MoodsTitle(onSearch) }
             moodTiles(MOODS.take(if (recent.isEmpty() && artists.songs.isEmpty()) 6 else 4), onMood)
         }
+        }
     }
 }
 
 private fun LazyListScope.mostPlayedShape() {
     item { LoadingShapes { SectionTitle("Most played"); repeat(5) { LoadingRow(Modifier.padding(start = 48.dp, end = 20.dp)) } } }
+}
+
+/** Full-screen tinted cover behind Home, like Spotifry: the playing song's cover blurred into the page. */
+@Composable
+private fun HomeBackdrop(song: Song?, modifier: Modifier = Modifier) {
+    val bg = MaterialTheme.colorScheme.background
+    val primary = MaterialTheme.colorScheme.primary
+    val context = LocalContext.current
+    val client = LocalImageClient.current
+    val resolver = context.contentResolver
+    val cover by produceState<android.graphics.Bitmap?>(null, song?.id, song?.thumbnailUrl, client) {
+        value = song?.let { s -> withContext(Dispatchers.IO) { runCatching { coverBitmap(client, s.thumbnailUrl, s.localThumbPath, resolver) }.getOrNull() } }
+    }
+    val tint by produceState<Color?>(null, cover) {
+        value = cover?.let { bmp -> withContext(Dispatchers.Default) { runCatching { tintOf(bmp) }.getOrNull() } }
+    }
+    Box(modifier) {
+        cover?.let { bmp ->
+            Image(
+                bmp.asImageBitmap(), null,
+                Modifier.fillMaxSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f; alpha = .5f }.blur(42.dp),
+                contentScale = ContentScale.Crop,
+            )
+            tint?.let { t ->
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to t.copy(alpha = .34f), .55f to Color.Transparent, 1f to bg)))
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to Color.Transparent,
+                .18f to bg.copy(alpha = .28f),
+                .48f to bg.copy(alpha = .86f),
+                .72f to bg,
+                1f to bg,
+            )))
+        } ?: Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to primary.copy(alpha = .22f),
+            .32f to primary.copy(alpha = .07f),
+            .66f to bg,
+            1f to bg,
+        )))
+    }
+}
+
+/** Spotifry's top bar: profile picture on the left, the settings button in glass on the right. */
+@Composable
+private fun HomeTopRow(profileUrl: String?, onOpenProfile: () -> Unit, onOpenSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Profile", role = Role.Button, onClick = onOpenProfile),
+            Alignment.Center,
+        ) {
+            if (profileUrl != null) {
+                CoverArt("profile", profileUrl, null, Modifier.matchParentSize(), shape = CircleShape, label = "Profile")
+            } else {
+                Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                    Icon(Icons.Profile, "Profile", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        val neo = LocalNeoStyle.current
+        Box(
+            Modifier.size(44.dp).then(
+                if (neo) Modifier.clip(CircleShape).neoPanel(shape = CircleShape)
+                else Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            ).clickable(onClickLabel = "Settings", role = Role.Button, onClick = onOpenSettings),
+            Alignment.Center,
+        ) { Icon(Icons.Settings, "Settings", Modifier.size(22.dp)) }
+    }
+}
+
+/** Spotifry-style two-line section heading: a small overline over the bold title. */
+@Composable
+private fun HomeSection(overline: String?, title: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
+        if (overline != null) Text(
+            overline, Modifier.padding(bottom = 2.dp),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.22).sp),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** One compact cell in Spotifry's two-column Most played grid. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MostPlayedCell(
+    s: Song, localPath: String?, saved: Boolean, onPlay: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+            .combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onPlay)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CoverArt(s.id, s.thumbnailUrl, localPath, Modifier.size(48.dp), RoundedCornerShape(10.dp), large = false, shelf = false)
+        Column(Modifier.weight(1f)) {
+            Text(
+                s.title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (saved) Icon(Icons.Download, "Saved on this phone", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    s.artist,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Spotifry's time-of-day banner: big gradient card, three stacked covers and the mix title. */
+@Composable
+private fun TimeMixBanner(m: TimeMix, modifier: Modifier = Modifier, onPlay: () -> Unit) {
+    val dark = com.utako.app.ui.theme.isDark()
+    val colors = when (m.kind) {
+        "Morning" -> if (dark) listOf(Color(0xFF7A3E57), Color(0xFF472A56), Color(0xFF1D1F42)) else listOf(Color(0xFFFFE2C6), Color(0xFFFFD2B0), Color(0xFFF7B98B))
+        "Afternoon" -> if (dark) listOf(Color(0xFF9A4A35), Color(0xFF5A2E3A), Color(0xFF1F2238)) else listOf(Color(0xFFFFD7B8), Color(0xFFFFBE90), Color(0xFFF39A67))
+        "Evening" -> if (dark) listOf(Color(0xFF7D3555), Color(0xFF3D2452), Color(0xFF161A36)) else listOf(Color(0xFFFFC8D4), Color(0xFFF7A8BC), Color(0xFFE58AA5))
+        else -> if (dark) listOf(Color(0xFF23307A), Color(0xFF171E4A), Color(0xFF0B0E26)) else listOf(Color(0xFF2C3E8F), Color(0xFF2A3172), Color(0xFF1A1D4A))
+    }
+    val textColor = if (dark || m.kind == "Night") Color.White else Color(0xFF201720)
+    Box(
+        modifier.padding(horizontal = 20.dp).fillMaxWidth().height(100.dp).clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(colors))
+            .clickable(onClickLabel = "Play ${m.title}", role = Role.Button, onClick = onPlay)
+            .padding(horizontal = 18.dp),
+        Alignment.CenterStart,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.width(100.dp).height(72.dp)) {
+                m.songs.take(3).forEachIndexed { i, s ->
+                    CoverArt(
+                        s.id, s.thumbnailUrl, s.thumbPath,
+                        Modifier.align(Alignment.TopStart).padding(start = (i * 23).dp, top = 8.dp).size(54.dp),
+                        RoundedCornerShape(10.dp), large = false, shelf = false,
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(m.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    m.line, Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+                    color = textColor.copy(alpha = .8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 /** Past this many songs in the history, Home has enough of your own to show. */
@@ -344,13 +527,17 @@ private fun HomeStreak(streak: com.utako.app.data.ListeningStreak, onRecover: ()
 }
 
 @Composable
-private fun Greeting(modifier: Modifier = Modifier) {
-    val now = java.time.LocalDate.now()
-    val day = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))
-    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy"))
-    Column(modifier) {
-        Text(greetingText(LocalTime.now().hour, MaterialTheme.colorScheme.primary), style = MaterialTheme.typography.displaySmall)
-        Text("$day · $date", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Greeting(subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 2.dp).splashTarget("greeting")) {
+        Text(
+            greetingText(LocalTime.now().hour, MaterialTheme.colorScheme.primary),
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 30.sp, lineHeight = 37.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.45).sp),
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = .52f),
+        )
     }
 }
 
@@ -387,7 +574,7 @@ private fun Hero(
     title: String, subtitle: String, art: @Composable () -> Unit, tag: String,
     controlIcon: ImageVector, controlLabel: String, openLabel: String, onOpen: () -> Unit, onControl: () -> Unit, accent: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(if (LocalNeoStyle.current) com.utako.app.ui.theme.NeoRadius else 22.dp)
+    val shape = RoundedCornerShape(if (LocalNeoStyle.current) com.utako.app.ui.theme.NeoRadius else 26.dp)
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).fillMaxWidth().splashTarget("hero")
@@ -485,7 +672,7 @@ private fun MoodsTitle(onSeeAll: () -> Unit) {
 private fun RecentCard(s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, splashKey: String? = null) {
     Column(Modifier.width(140.dp).combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onPlay)) {
         Box {
-            CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(140.dp).splashTarget(splashKey), RoundedCornerShape(14.dp), shelf = true)
+            CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(140.dp).splashTarget(splashKey), RoundedCornerShape(18.dp), shelf = true)
             Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(if (LocalNeoStyle.current) RoundedCornerShape(com.utako.app.ui.theme.NeoRadius) else CircleShape).background(Color(0xB80C0D10)), Alignment.Center) {
                 Icon(Icons.Play, null, Modifier.size(18.dp), tint = Color.White)
             }

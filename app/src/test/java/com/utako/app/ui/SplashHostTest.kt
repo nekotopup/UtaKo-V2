@@ -109,8 +109,8 @@ class SplashHostTest {
                 val v = view!!
                 val shot = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
                 compose.runOnUiThread { v.draw(android.graphics.Canvas(shot)) }
-                // The mark is the U alone on the splash's own dark background: its middle is the empty bowl, not the old brown square.
-                if (t == 100L) assertEquals(android.graphics.Color.rgb(12, 13, 16), shot.getPixel(v.width / 2, v.height / 2))
+                // The app icon is drawn on the splash's own dark background, not the empty background alone.
+                if (t == 100L) assertTrue(shot.getPixel(v.width / 2, v.height / 2) != android.graphics.Color.rgb(12, 13, 16))
             }
         }
         assertTrue(SplashTargets.rects.keys.toString(), SplashTargets.rects.keys.containsAll(listOf("welcome", "fresh", "record")))
