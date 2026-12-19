@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color as AColor
 import android.graphics.ColorMatrix
@@ -1166,13 +1167,38 @@ private fun drawPoster(
             w.toInt(), h.toInt(),
         )
     }
+    // shadows layer: rounded card silhouettes projected with t01.d, cast opposite the light (qy0/pw2.e0/W)
+    val lightVx = (if (style.lightPinned) style.lightX else .22f) - .5f
+    val lightVy = (if (style.lightPinned) style.lightY else .1f) - .5f
+    val lightHyp = kotlin.math.hypot(lightVx.toDouble(), lightVy.toDouble()).toFloat().coerceAtMost(1f)
+    if (style.lightDepth > 0.01f && spots.isNotEmpty()) {
+        val reach = 192f
+        val shadowAngle = Math.toDegrees(kotlin.math.atan2(lightVy.toDouble(), lightVx.toDouble())).toFloat() + 180f
+        val fTan = reach / kotlin.math.tan(Math.toRadians((90.0 - lightHyp * 75.0).toDouble())).toFloat()
+        val dx = kotlin.math.cos(Math.toRadians((((shadowAngle % 360f) + 360f) % 360f).toDouble())).toFloat() * fTan
+        val dy = kotlin.math.sin(Math.toRadians((((shadowAngle % 360f) + 360f) % 360f).toDouble())).toFloat() * fTan
+        val blur = reach * kotlin.math.tan(Math.toRadians((Math.pow(113.20755, style.lightSpread.coerceIn(0f, 1f).toDouble()) * 0.53) / 2.0)).toFloat() + 1f
+        val shadow = posterShadowColor(style.lightCast, tint)
+        val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AColor.argb((style.lightDepth.coerceIn(0f, 1f) * 255f * .75f).toInt().coerceIn(0, 255), AColor.red(shadow), AColor.green(shadow), AColor.blue(shadow))
+            maskFilter = BlurMaskFilter(blur.coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        }
+        val corner = posterCardCorner(style)
+        val localPath = Path().apply { addRoundRect(RectF(0f, 0f, 480f, 720f), corner, corner, Path.Direction.CW) }
+        spots.forEach { spot ->
+            c.save()
+            c.translate(dx, dy)
+            c.concat(cardAndroidMatrix(spot))
+            c.drawPath(localPath, sp)
+            c.restore()
+        }
+    }
     spots.forEachIndexed { idx, spot ->
         val cardBmp = Bitmap.createBitmap(960, 1440, Bitmap.Config.ARGB_8888)
         val cc = Canvas(cardBmp)
         cc.scale(2f, 2f)
         val rect = RectF(0f, 0f, 480f, 720f)
-        val corner = (style.glassCorner.coerceIn(6f, 48f) * 480f / 1080f).coerceAtLeast(10f)
-        drawCardFrame(cc, coverAt(idx), rect, corner, art, style, tint, cropShift = idx * .12f)
+        drawCardFrame(cc, coverAt(idx), rect, posterCardCorner(style), art, style, tint, cropShift = idx * .12f)
         drawGlassCard(cc, rect, style, tint, font, title, artist, maxOf(1, covers.size))
         val m = cardAndroidMatrix(spot)
         m.preScale(0.5f, 0.5f)
@@ -1182,6 +1208,30 @@ private fun drawPoster(
 
     // cut-out person in front of the card
     if (photoBitmap != null && photo != null && photo.cutout && photo.cutoutKey != null && !style.cardOverPerson) drawPhotoLayer()
+
+    // glints layer: sparkles around card corners, twinkling while moving
+    if (style.glints > 0f && spots.isNotEmpty()) {
+        val rnd = Random(7)
+        val baseAlpha = (style.glints * 210).toInt().coerceIn(0, 255)
+        val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(baseAlpha, 255, 245, 220) }
+        val count = (12 * style.glints).roundToInt().coerceIn(2, 24)
+        repeat(count) { idx ->
+            val spot = spots[idx % spots.size]
+            val m = cardMatrix(spot)
+            val cornerX = if (idx % 2 == 0) 480f else 0f
+            val cornerY = if ((idx / 2) % 2 == 0) 720f else 0f
+            val jitterX = (rnd.nextFloat() - .5f) * 120f
+            val jitterY = (rnd.nextFloat() - .5f) * 120f
+            val p = projectCard(m, cornerX + jitterX, cornerY + jitterY)
+            val x = p.first; val y = p.second
+            val s = 5f + rnd.nextFloat() * 10f
+            if (x < 0f || y < 0f || x > w || y > h) return@repeat
+            if (anim) gp.alpha = (baseAlpha * (.65f + .35f * kotlin.math.sin(phase * 6.2831855f * 3f + idx * 1.7f).toFloat())).toInt().coerceIn(0, 255)
+            c.drawCircle(x, y, s, gp)
+            c.drawRect(x - s * 2.4f, y - 1.2f, x + s * 2.4f, y + 1.2f, gp)
+            c.drawRect(x - 1.2f, y - s * 2.4f, x + 1.2f, y + s * 2.4f, gp)
+        }
+    }
 
     // custom texts
     style.texts.forEach { t ->
@@ -1228,16 +1278,11 @@ private fun drawPoster(
         c.restore()
     }
 
-    // watermark "Utako"
+    // mark layer: Auvalys's centered bottom mark (xi0.a), with Utako in place of Auvalys
     val ink = CardInk(Color(dark), Color(mix(dark, 0xFF000000.toInt(), .4f)), Color.White, Color.White.copy(alpha = .8f), Color(accent))
-    drawWatermark(c, font, w / 20f, 70f, 105f, ink)
+    drawPosterMark(c, font, w, h, ink)
 
-    // film
-    if (style.vignette > 0f) {
-        c.drawRect(0f, 0f, w, h, Paint().apply {
-            shader = RadialGradient(w / 2, h / 2, kotlin.math.hypot(w / 2.0, h / 2.0).toFloat(), intArrayOf(AColor.TRANSPARENT, AColor.argb((style.vignette * 210).toInt(), 0, 0, 0)), floatArrayOf(.52f, 1f), Shader.TileMode.CLAMP)
-        })
-    }
+    // lens + film layers
     if (style.bloom > 0f) c.drawRect(0f, 0f, w, h, Paint().apply { shader = RadialGradient(w * .5f, h * .28f, w * .7f, intArrayOf(AColor.argb((style.bloom * 130).toInt(), 255, 255, 255), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP) })
     if (style.flare > 0f) {
         val fp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1245,17 +1290,10 @@ private fun drawPoster(
         }
         c.save(); c.rotate(-22f, w / 2, h / 2); c.drawOval(RectF(-w * .2f, h * .18f, w * 1.2f, h * .34f), fp); c.restore()
     }
-    if (style.glints > 0f) {
-        val rnd = Random(7)
-        val baseAlpha = (style.glints * 210).toInt().coerceIn(0, 255)
-        val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(baseAlpha, 255, 245, 220) }
-        repeat((14 * style.glints).toInt().coerceAtLeast(2)) { idx ->
-            val x = 80f + rnd.nextFloat() * (w - 160f); val y = 160f + rnd.nextFloat() * (h - 320f); val s = 5f + rnd.nextFloat() * 10f
-            if (anim) gp.alpha = (baseAlpha * (.65f + .35f * kotlin.math.sin(phase * 6.2831855f * 3f + idx * 1.7f).toFloat())).toInt().coerceIn(0, 255)
-            c.drawCircle(x, y, s, gp)
-            c.drawRect(x - s * 2.4f, y - 1.2f, x + s * 2.4f, y + 1.2f, gp)
-            c.drawRect(x - 1.2f, y - s * 2.4f, x + 1.2f, y + s * 2.4f, gp)
-        }
+    if (style.vignette > 0f) {
+        c.drawRect(0f, 0f, w, h, Paint().apply {
+            shader = RadialGradient(w / 2, h / 2, kotlin.math.hypot(w / 2.0, h / 2.0).toFloat(), intArrayOf(AColor.TRANSPARENT, AColor.argb((style.vignette * 210).toInt(), 0, 0, 0)), floatArrayOf(.52f, 1f), Shader.TileMode.CLAMP)
+        })
     }
     if (style.grain > 0f) {
         val rnd = Random(42)
@@ -1263,6 +1301,53 @@ private fun drawPoster(
         repeat(1600) { c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, 1.2f + rnd.nextFloat(), gp) }
     }
     return out
+}
+
+/** t01.g: default card corner radius in 480x720 local units, mapped from the glass corner slider. */
+private fun posterCardCorner(style: PosterStyle): Float =
+    (style.glassCorner.coerceIn(6f, 48f) / 26f * 50.63f).coerceIn(8f, 120f)
+
+/** a25.d: dark cast colour at tone 15 from the cover hue (or the fixed cast hues). */
+private fun posterShadowColor(cast: PosterCast, cover: Int): Int {
+    val hsv = FloatArray(3)
+    AColor.colorToHSV(cover, hsv)
+    val hue = when (cast) {
+        PosterCast.INK -> 245f
+        PosterCast.AMBER -> 65f
+        PosterCast.DUSK -> 245f
+        PosterCast.COVER -> hsv[0]
+    }
+    val sat = when (cast) {
+        PosterCast.INK -> 5f
+        PosterCast.AMBER, PosterCast.DUSK -> 24f
+        PosterCast.COVER -> minOf(hsv[1], 48f)
+    } / 100f
+    return AColor.HSVToColor(floatArrayOf(hue, sat, 0.15f))
+}
+
+/** xi0.a: bottom band mark, centred horizontally, text 15 * (w/1080 * 3) px, icon 20 * (w/1080 * 3) px. */
+private fun drawPosterMark(c: Canvas, font: Typeface?, w: Float, h: Float, ink: CardInk) {
+    val k = w / 1080f
+    val f2 = k * 3f
+    val icon = 20f * f2
+    val gap = icon / 4f
+    val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = font ?: Typeface.DEFAULT; textSize = 15f * f2
+        color = AColor.argb(225, 255, 255, 255)
+        setShadowLayer(k * 6f, 0f, k * 1.5f, AColor.argb(160, 0, 0, 0))
+    }
+    val label = "Utako"
+    val textW = tp.measureText(label)
+    val left = (w - (icon + gap + textW)) / 2f
+    val top = h - (k * 28f) - icon
+    val fm = tp.fontMetrics
+    val baseline = top + icon / 2f - (fm.ascent + fm.descent) / 2f
+    val bars = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(225, 255, 255, 255) }
+    listOf(.55f, 1f, .7f).forEachIndexed { i, bh ->
+        val x = left + i * .34f * icon
+        c.drawRoundRect(x, top + icon - icon * bh, x + .2f * icon, top + icon, .1f * icon, .1f * icon, bars)
+    }
+    c.drawText(label, left + icon + gap, baseline, tp)
 }
 
 private fun drawCardFrame(c: Canvas, cover: Bitmap, r: RectF, corner: Float, art: Paint, style: PosterStyle, tint: Int, cropShift: Float = 0f) {
@@ -1275,7 +1360,7 @@ private fun drawCardFrame(c: Canvas, cover: Bitmap, r: RectF, corner: Float, art
 }
 
 private fun drawGlassCard(c: Canvas, r: RectF, style: PosterStyle, tint: Int, font: Typeface?, title: String, artist: String, songsCount: Int) {
-    val corner = (style.glassCorner.coerceIn(6f, 48f) * 480f / 1080f).coerceAtLeast(8f)
+    val corner = posterCardCorner(style)
     val haze = style.glassHaze
     val shade = style.glassShade
     val base = when (style.glassKind) {
