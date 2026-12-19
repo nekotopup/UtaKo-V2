@@ -104,8 +104,6 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
     val paper by settings.paperStyle.collectAsStateWithLifecycle()
     val sakuga by settings.sakugaStyle.collectAsStateWithLifecycle()
     val neo by settings.neoStyle.collectAsStateWithLifecycle()
-    var launcher by remember { mutableStateOf(currentLauncherIcon(context)) }
-    var launcherError by remember { mutableStateOf(false) }
     var pickAccent by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -238,23 +236,6 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                         settings.setGlassBlur(EffectLevel.entries[it])
                     }
                     Text(if (glass) "Uses a tinted fallback on devices without backdrop blur." else "Turn on Liquid Glass to adjust its lens and blur.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-            item {
-                AppearanceCard("Home screen") {
-                    AppearanceDropdown("App icon", LauncherIcon.entries.map { it.label }, launcher.ordinal, preview = { i ->
-                        val style = LauncherIcon.entries[i]
-                        // Layer-list dimensions are in dp; render all styles on the same density-correct canvas.
-                        val icon = remember(context, style) {
-                            val size = (108 * context.resources.displayMetrics.density).toInt()
-                            context.getDrawable(style.preview)!!.toBitmap(size, size).asImageBitmap()
-                        }
-                        Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
-                    }) { i ->
-                        launcherError = !setLauncherIcon(context, LauncherIcon.entries[i])
-                        launcher = currentLauncherIcon(context)
-                    }
-                    Text(if (launcherError) "Could not change the app icon." else "Your launcher may take a moment to refresh.", style = MaterialTheme.typography.bodySmall, color = if (launcherError) scheme.error else scheme.onSurfaceVariant)
                 }
             }
             item {

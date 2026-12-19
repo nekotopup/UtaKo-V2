@@ -392,7 +392,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     LaunchedEffect(Unit) {
         if (!firstSeen && fresh == null) {
             // a failed check counts as "not fresh": nobody is shown first launch by mistake
-            val isFresh = try { com.utako.app.data.isFreshInstall(com.utako.app.data.neverUpdated(context), c.db.history(), c.db.songs(), c.db.playlists()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
+            val isFresh = try { com.utako.app.data.isFreshInstall(c.db.history(), c.db.songs(), c.db.playlists()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
             fresh = isFresh
             if (!isFresh) c.settings.markFirstLaunchSeen()
         }

@@ -23,9 +23,8 @@ val STARTER_ARTISTS = listOf(
 )
 
 /**
- * Only an install that was never updated can be fresh ([neverUpdated]: Android's first-install and last-update times are
- * equal), and even then only with nothing played, saved or made. Anyone who updated, or who cleared their history, is
- * never shown the first-launch screens, whatever the "seen" flag says.
+ * Fresh when nothing has been played, saved or made yet. The seen flag in Settings already keeps updates from showing
+ * the first-launch pages, while a fresh install or cleared data starts with an empty database and no flag.
  */
-suspend fun isFreshInstall(neverUpdated: Boolean, history: HistoryDao, songs: SongDao, playlists: PlaylistDao): Boolean =
-    neverUpdated && history.observeRecent().first().isEmpty() && songs.savedCount() == 0 && playlists.observePlaylists().first().isEmpty()
+suspend fun isFreshInstall(history: HistoryDao, songs: SongDao, playlists: PlaylistDao): Boolean =
+    history.observeRecent().first().isEmpty() && songs.savedCount() == 0 && playlists.observePlaylists().first().isEmpty()

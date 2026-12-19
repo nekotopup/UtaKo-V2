@@ -22,13 +22,13 @@ class FirstLaunchTest {
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
     @After fun tearDown() = db.close()
 
-    private suspend fun fresh(neverUpdated: Boolean = true) = isFreshInstall(neverUpdated, db.history(), db.songs(), db.playlists())
+    private suspend fun fresh() = isFreshInstall(db.history(), db.songs(), db.playlists())
 
     @Test fun emptyPhoneIsAFreshInstall() = runBlocking { assertTrue(fresh()) }
 
-    @Test fun anUpdatedPhoneIsNeverFreshEvenWithNothingLeftInTheDatabase() = runBlocking {
-        // history cleared in Settings, nothing saved: the install times still say it was updated
-        assertFalse(fresh(neverUpdated = false))
+    @Test fun clearedDataIsFreshAgain() = runBlocking {
+        // cleared data removes history, saved songs, playlists and the seen flag
+        assertTrue(fresh())
     }
 
     @Test fun anUpdatedPhoneWithHistoryIsNot() = runBlocking {

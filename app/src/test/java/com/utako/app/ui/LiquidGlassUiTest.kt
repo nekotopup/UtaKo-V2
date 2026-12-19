@@ -67,7 +67,7 @@ class LiquidGlassUiTest {
             Triple(ThemeMode.DARK, true, false), Triple(ThemeMode.DARK, false, true),
         ).forEach { (theme, pureBlack, paperStyle) ->
             compose.runOnIdle { mode = theme; black = pureBlack; settings.setPaperStyle(paperStyle) }
-            val option = if (paperStyle) "App icon" else "Theme mode"
+            val option = if (paperStyle) "Player slider" else "Theme mode"
             val optionIndex = if (paperStyle) 6 else 1
             listOf("Tampilan" to 0, "Terang dan gelap" to 1, option to optionIndex).forEach { (label, index) ->
                 compose.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
@@ -155,31 +155,6 @@ class LiquidGlassUiTest {
         compose.onNodeWithText("Close").assertDoesNotExist()
         compose.onNodeWithText("Strong").performClick()
         compose.runOnIdle { assertEquals(EffectLevel.STRONG, settings.glassBlur.value) }
-    }
-
-    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w411dp-h891dp-xhdpi")
-    @Test fun appIconPickerReplacesIconStyleAndThemeChoicePersists() {
-        val prefs = MemoryPrefs()
-        val settings = Settings(prefs)
-        compose.setContent {
-            MusicTheme(mode = ThemeMode.DARK) { AppearancePage(settings, {}, 0.dp) }
-        }
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
-        compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Icon style").assertDoesNotExist()
-        compose.onNode(hasText("Aoi") and hasClickAction()).performScrollTo().performClick()
-        compose.runOnIdle {
-            val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
-            val shot = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
-            view.draw(android.graphics.Canvas(shot))
-            java.io.File("build/utako-picker-check.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        com.utako.app.ui.settings.LauncherIcon.entries.drop(1).forEach { icon ->
-            compose.onNodeWithText(icon.label).performScrollTo().assertIsDisplayed()
-        }
-        compose.onNodeWithText("Sumi").performClick()
-        compose.onNodeWithText("Sumi").assertIsDisplayed()
     }
 
     @Test
