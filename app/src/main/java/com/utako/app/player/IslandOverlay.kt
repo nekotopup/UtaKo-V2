@@ -72,43 +72,45 @@ internal class IslandOverlay(
     /** Re-add the view whenever a setting or the song changed; cheap, only while a song plays. */
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     private fun rebuild() {
-        remove()
-        if (!settings.island.value || !playingNow) return
-        val manager = wm ?: context.getSystemService(WindowManager::class.java) ?: return
-        if (!AndroidSettings.canDrawOverlays(context)) return
-        val content = settings.islandContent.value
-        val width = settings.islandPillWidth.value
-        val height = settings.islandPillHeight.value
-        val corner = settings.islandPillCorner.value
-        val drop = settings.islandDrop.value
-        val scale = settings.islandScale.value
-        val current = song.value
-        val cv = ComposeView(context).apply {
-            // a service has no activity: give the view its own lifecycle and stores
-            val owner = object : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, androidx.savedstate.SavedStateRegistryOwner {
-                override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-                override val viewModelStore = ViewModelStore()
-                override val savedStateRegistry = SavedStateRegistryController.create(this).also { it.performRestore(null) }.savedStateRegistry
+        runCatching {
+            remove()
+            if (!settings.island.value || !playingNow) return@runCatching
+            val manager = wm ?: context.getSystemService(WindowManager::class.java) ?: return@runCatching
+            if (!AndroidSettings.canDrawOverlays(context)) return@runCatching
+            val content = settings.islandContent.value
+            val width = settings.islandPillWidth.value
+            val height = settings.islandPillHeight.value
+            val corner = settings.islandPillCorner.value
+            val drop = settings.islandDrop.value
+            val scale = settings.islandScale.value
+            val current = song.value
+            val cv = ComposeView(context).apply {
+                // a service has no activity: give the view its own lifecycle and stores
+                val owner = object : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, androidx.savedstate.SavedStateRegistryOwner {
+                    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                    override val viewModelStore = ViewModelStore()
+                    override val savedStateRegistry = SavedStateRegistryController.create(this).also { it.performRestore(null) }.savedStateRegistry
+                }
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeViewModelStoreOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+                setContent { MaterialTheme { IslandPill(current, content, width, height, corner, scale) } }
             }
-            setViewTreeLifecycleOwner(owner)
-            setViewTreeViewModelStoreOwner(owner)
-            setViewTreeSavedStateRegistryOwner(owner)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent { MaterialTheme { IslandPill(current, content, width, height, corner, scale) } }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = (drop * scale).toInt()
+            }
+            runCatching { manager.addView(cv, params) }
+                .onSuccess { wm = manager; view = cv; showing = true }
+                .onFailure { /* overlay permission or window gone */ }
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (drop * scale).toInt()
-        }
-        runCatching { manager.addView(cv, params) }
-            .onSuccess { wm = manager; view = cv; showing = true }
-            .onFailure { /* no overlay permission yet, or the window is gone */ }
     }
 
     private fun remove() {
