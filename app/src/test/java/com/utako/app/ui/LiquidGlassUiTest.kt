@@ -168,7 +168,7 @@ class LiquidGlassUiTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(7)
         compose.onNodeWithText("App icon").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Icon style").assertDoesNotExist()
-        compose.onNode(hasText("Default") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Aoi") and hasClickAction()).performScrollTo().performClick()
         compose.runOnIdle {
             val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
             val shot = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
@@ -178,8 +178,8 @@ class LiquidGlassUiTest {
         com.utako.app.ui.settings.LauncherIcon.entries.drop(1).forEach { icon ->
             compose.onNodeWithText(icon.label).performScrollTo().assertIsDisplayed()
         }
-        compose.onNodeWithText("Mono").performClick()
-        compose.onNodeWithText("Mono").assertIsDisplayed()
+        compose.onNodeWithText("Sumi").performClick()
+        compose.onNodeWithText("Sumi").assertIsDisplayed()
     }
 
     @Test

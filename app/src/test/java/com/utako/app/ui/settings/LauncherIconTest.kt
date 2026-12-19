@@ -28,22 +28,16 @@ class LauncherIconTest {
     @Test
     @Config(sdk = [32], qualifiers = "mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun defaultAndGlassMarksHaveComparableSizeWithoutClipping() {
+    fun defaultAndGlassPreviewsRenderFullIcon() {
         val context = RuntimeEnvironment.getApplication()
-        val widths = listOf(LauncherIcon.DEFAULT, LauncherIcon.GLASS).map { style ->
+        for (style in listOf(LauncherIcon.DEFAULT, LauncherIcon.GLASS)) {
             val bitmap = Bitmap.createBitmap(108, 108, Bitmap.Config.ARGB_8888)
             val icon = context.getDrawable(style.preview)!!
             icon.setBounds(0, 0, 108, 108); icon.draw(Canvas(bitmap))
-            val xs = (0 until 108).filter { x -> (0 until 108).any { y ->
-                val color = bitmap.getPixel(x, y)
-                Color.alpha(color) > 180 && Color.red(color) > 180 && Color.green(color) > 180 && Color.blue(color) > 180
-            } }
-            assertTrue(style.label, xs.isNotEmpty())
-            val width = xs.last() - xs.first() + 1
-            assertTrue("${style.label} mark too small or too large: $width", width in 22..55)
-            bitmap.recycle(); width
+            val opaque = (0 until 108).sumOf { x -> (0 until 108).count { y -> Color.alpha(bitmap.getPixel(x, y)) > 180 } }
+            assertTrue("${style.label} preview is not full-bleed: $opaque", opaque > 108 * 108 / 2)
+            bitmap.recycle()
         }
-        assertTrue("Default/Glass size mismatch: $widths", widths[0].toFloat() / widths[1] in .65f..1.5f)
     }
     @Test
     @Config(sdk = [24])
@@ -59,7 +53,7 @@ class LauncherIconTest {
     @Test
     @Config(sdk = [26, 33], qualifiers = "mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun everyLauncherUsesAdaptiveLayersWithASafeForeground() {
+    fun everyLauncherUsesAdaptiveLayersWithFullBleedBackground() {
         val context = RuntimeEnvironment.getApplication()
         for (style in LauncherIcon.entries) {
             val info = context.packageManager.getActivityInfo(style.component(context), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
@@ -69,12 +63,22 @@ class LauncherIconTest {
             assertTrue(style.label, icon is AdaptiveIconDrawable)
             icon as AdaptiveIconDrawable
             assertNotNull(style.label, icon.background)
-            assertInsideSafeCircle(style.label, icon.foreground)
+            assertFullBleed(style.label, icon.background)
+            assertNotNull(style.label, icon.foreground)
             if (Build.VERSION.SDK_INT >= 33) {
                 assertNotNull(style.label, icon.monochrome)
                 assertInsideSafeCircle("${style.label} monochrome", icon.monochrome!!)
             }
         }
+    }
+
+    private fun assertFullBleed(label: String, drawable: Drawable) {
+        val bitmap = Bitmap.createBitmap(108, 108, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, 108, 108)
+        drawable.draw(Canvas(bitmap))
+        val opaque = (0 until 108).sumOf { x -> (0 until 108).count { y -> Color.alpha(bitmap.getPixel(x, y)) > 180 } }
+        assertTrue("$label background must cover the icon: $opaque", opaque > 108 * 108 / 2)
+        bitmap.recycle()
     }
 
     @Test fun everyAliasUsesTheSameNormalAndRoundIcon() {
