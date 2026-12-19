@@ -64,6 +64,61 @@ class PosterEditorTest {
         }
     }
 
+    @Test fun formatsAndVideoSizesMatchAuvalys() {
+        assertEquals(9, posterFormatCount())
+        val ratios = posterFormatRatios()
+        assertEquals(9f / 16f, ratios[0], 1e-4f)
+        assertEquals(4f / 3f, ratios[5], 1e-4f)
+        assertEquals(3f / 2f, ratios[6], 1e-4f)
+        assertEquals(16f / 9f, ratios[7], 1e-4f)
+        assertEquals(1080 to 1920, posterVideoSize(9f / 16f, 1080))
+        assertEquals(1440 to 1080, posterVideoSize(4f / 3f, 1080))
+        assertEquals(1080 to 1080, posterVideoSize(1f, 1080))
+    }
+
+    @Test fun cutoutMaskCleanupDropsSpecksAndKeepsPerson() {
+        val mask = ByteArray(100)
+        mask[2 * 10 + 2] = 255.toByte()
+        for (y in 5..8) for (x in 5..8) mask[y * 10 + x] = 255.toByte()
+        PosterModels.cleanMask(10, 10, mask)
+        assertEquals(0, mask[2 * 10 + 2].toInt() and 255)
+        assertTrue((mask[6 * 10 + 6].toInt() and 255) > 200)
+    }
+
+    @Test fun retouchMaskErasesRestoresAndUndoes() {
+        val rgb = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val cut = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.TRANSPARENT)
+            for (y in 0 until 20) for (x in 0 until 20) if (x in 5..14 && y in 5..14) setPixel(x, y, Color.WHITE)
+        }
+        val mask = PosterMask(rgb, cut)
+        assertEquals(255, mask.alphaAt(10, 10))
+        assertEquals(0, mask.alphaAt(1, 1))
+        mask.tap(10f, 10f, 3f)
+        assertEquals(0, mask.alphaAt(10, 10))
+        assertTrue(mask.undo())
+        assertEquals(255, mask.alphaAt(10, 10))
+        mask.lasso(listOf(0f to 0f, 20f to 0f, 20f to 10f, 0f to 10f))
+        assertEquals(255, mask.alphaAt(6, 6))
+        assertEquals(0, mask.alphaAt(6, 18))
+        val out = mask.resultBitmap()
+        assertEquals(0, Color.alpha(out.getPixel(6, 18)))
+        assertEquals(255, Color.alpha(out.getPixel(6, 6)))
+        out.recycle(); rgb.recycle(); cut.recycle()
+    }
+
+    @Test fun motionPhotoPacksXmpAndVideo() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x04, 0x00, 0x00, 0xFF.toByte(), 0xD9.toByte())
+        val mp4 = java.io.File.createTempFile("poster-test", ".mp4").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+        val out = java.io.File.createTempFile("poster-test", ".jpg")
+        packMotionPhoto(jpeg, mp4, out)
+        val packed = out.readBytes()
+        assertTrue(packed.size > jpeg.size + mp4.length())
+        assertTrue(String(packed, Charsets.ISO_8859_1).contains("MotionPhoto"))
+        assertTrue(packed.takeLast(5).toByteArray().contentEquals(mp4.readBytes()))
+        out.delete(); mp4.delete()
+    }
+
     @Test fun cutoutPersonDrawsInFrontAndBehind() {
         val context = RuntimeEnvironment.getApplication()
         val cover = cover()

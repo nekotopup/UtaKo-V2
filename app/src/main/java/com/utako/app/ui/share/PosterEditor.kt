@@ -28,10 +28,17 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,9 +60,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -68,13 +77,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +105,9 @@ import com.utako.app.ui.components.tintOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Random
+import kotlin.math.roundToInt
 
 /** Auvalys-style poster editor: live poster, ready looks, layouts, photo cut-out, HD enhance, glass, light, film, text, stickers and songs. */
 private enum class PosterFormat(val label: String, val ratio: Float, val short: String) {
@@ -101,8 +116,9 @@ private enum class PosterFormat(val label: String, val ratio: Float, val short: 
     CAMERA("Kamera", 3f / 4f, "3:4 kamera"),
     FEED("Feed", 4f / 5f, "4:5 feed"),
     SQUARE("Persegi", 1f, "1:1 persegi"),
-    CAMERA_WIDE("Kamera mendatar", 16f / 9f, "16:9 kamera"),
-    FILM("Film", 16f / 9f, "16:9 film"),
+    CAMERA_WIDE("Kamera mendatar", 4f / 3f, "4:3 kamera mendatar"),
+    FILM("Film", 3f / 2f, "3:2 film"),
+    VIDEO("Video", 16f / 9f, "16:9 video"),
     LINK("Tautan", 1.91f, "1.91:1 tautan");
 
     fun next() = entries[(ordinal + 1) % entries.size]
@@ -146,7 +162,7 @@ private data class PosterText(
 )
 
 private data class PosterSticker(
-    val id: Int, val emoji: String? = null, val imageId: Int? = null,
+    val id: Int, val kind: String? = null, val imageId: Int? = null,
     val x: Float = .82f, val y: Float = .16f, val scale: Float = 1f, val angle: Float = 0f,
 )
 
@@ -172,6 +188,8 @@ private data class PosterStyle(
     val glassBokeh: Float = .3f,
     val glassTint: Boolean = true,
     val lightPinned: Boolean = false,
+    val lightX: Float = .35f,
+    val lightY: Float = .12f,
     val lightSpread: Float = .5f,
     val lightDepth: Float = .5f,
     val lightKey: Float = .55f,
@@ -208,10 +226,18 @@ private enum class PosterLook(val label: String, val apply: (PosterStyle) -> Pos
 }
 
 private val posterTools = PosterTool.entries
-private val posterBuiltInStickers = listOf("🐦" to "Burung", "✨" to "Kilau", "⭐" to "Bintang", "🌙" to "Bulan", "🔥" to "Api", "💫" to "Pusar", "🫧" to "Gelembung", "🎧" to "Headphone")
+private val posterBuiltInStickers = listOf(
+    "bird" to "Burung", "sparkle" to "Kilau", "bars" to "Bar suara",
+    "disc" to "Piringan", "tape" to "Kaset", "wave" to "Gelombang",
+)
+private fun stickerGlyph(kind: String?): String = when (kind) {
+    "bird" -> "🐦"; "sparkle" -> "✨"; "bars" -> "▥"; "disc" -> "◉"; "tape" -> "▭"; "wave" -> "〰"; else -> "✨"
+}
 
 internal fun posterLayoutCount() = PosterLayout.entries.size
 internal fun posterLookCount() = PosterLook.entries.size
+internal fun posterFormatCount() = PosterFormat.entries.size
+internal fun posterFormatRatios() = PosterFormat.entries.map { it.ratio }
 
 /** Test hook: draws a poster for one layout at a small size. */
 internal fun renderPosterForTest(context: Context, cover: Bitmap, layout: Int): Bitmap =
@@ -242,12 +268,22 @@ fun PosterEditorPage(
     var selectedText by remember { mutableStateOf<Int?>(null) }
     var selectedSticker by remember { mutableStateOf<Int?>(null) }
     var textDraft by remember { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
     var askLeave by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<Pair<String, Float>?>(null) }
     var undo by remember { mutableStateOf(listOf<PosterStyle>()) }
     var redo by remember { mutableStateOf(listOf<PosterStyle>()) }
     var nextId by remember { mutableStateOf(1) }
+    var retouchKey by remember { mutableStateOf<Int?>(null) }
+    var motionOn by remember { mutableStateOf(true) }
+    var showExport by remember { mutableStateOf(false) }
+    var outKind by remember { mutableStateOf(PosterOut.PICTURE) }
+    var outRes by remember { mutableStateOf(1080) }
+    var outFps by remember { mutableStateOf(30) }
+    var outDur by remember { mutableStateOf(10) }
+    var outFormat by remember { mutableStateOf("PNG") }
+    var outJpegQ by remember { mutableStateOf(95) }
+    var outBusy by remember { mutableStateOf<Pair<String, Float>?>(null) }
+    var outDone by remember { mutableStateOf<ExportedPoster?>(null) }
     val photoBitmaps = remember { mutableStateMapOf<Int, Bitmap>() }
     val stickerBitmaps = remember { mutableStateMapOf<Int, Bitmap>() }
     fun apply(next: PosterStyle) {
@@ -307,6 +343,8 @@ fun PosterEditorPage(
     val title = songs.firstOrNull()?.title ?: target.title
     val artist = songs.firstOrNull()?.artist ?: target.subtitle
     val tick = busy?.second
+    val infinite = rememberInfiniteTransition(label = "posterMotion")
+    val motionPhase by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "posterPhase")
 
     val preview by produceState<Bitmap?>(null, style, cover, covers, title, artist, photoBitmaps.size, stickerBitmaps.size, tick) {
         val c = cover ?: return@produceState
@@ -331,16 +369,23 @@ fun PosterEditorPage(
         dismissButton = { TextButton({ askLeave = false }) { Text("Tetap di sini", color = Color.White.copy(alpha = .7f)) } },
     )
 
-    fun runCutout() {
+    fun runCutout(openRetouch: Boolean = false) {
         val p = style.photo ?: return
         val src = photoBitmaps[p.key] ?: return
         busy = "Memotong latar…" to 0f
         scope.launch {
-            val out = withContext(Dispatchers.Default) { runCatching { PosterModels.cutout(context, src) { f -> busy = "Memotong latar…" to f } }.getOrNull() }
+            var out = withContext(Dispatchers.Default) { runCatching { PosterModels.cutout(context, src) { f -> busy = "Memotong latar…" to f } }.getOrNull() }
+            var byColour = false
+            if (out == null) {
+                out = withContext(Dispatchers.Default) { runCatching { PosterModels.removeBackgroundByColour(src) }.getOrNull() }
+                byColour = out != null
+            }
             busy = null
-            if (out == null) { Toast.makeText(context, "Tidak ada orang yang terdeteksi", Toast.LENGTH_SHORT).show(); return@launch }
+            if (out == null) { Toast.makeText(context, "Orang tidak terlihat di foto ini", Toast.LENGTH_SHORT).show(); return@launch }
+            if (byColour) Toast.makeText(context, "Tidak ada orang. Latar dihapus berdasarkan warna.", Toast.LENGTH_LONG).show()
             val key = nextId++; photoBitmaps[key] = out
             apply(style.copy(photo = (style.photo ?: p).copy(cutoutKey = key, cutout = true)))
+            if (openRetouch) retouchKey = key
         }
     }
     fun runEnhance() {
@@ -356,6 +401,83 @@ fun PosterEditorPage(
         }
     }
 
+    val retouchCut = retouchKey?.let { photoBitmaps[it] }
+    val retouchRgb = style.photo?.let { photoBitmaps[it.key] }
+    if (retouchCut != null && retouchRgb != null) {
+        PosterRetouchScreen(
+            retouchRgb, retouchCut, busy,
+            onRecut = { runCutout(openRetouch = true) },
+            onCancel = { retouchKey = null },
+            onDone = { bmp ->
+                val key = nextId++; photoBitmaps[key] = bmp
+                apply(style.copy(photo = (style.photo ?: PosterPhoto(key = key)).copy(cutoutKey = key, cutout = true)))
+                retouchKey = null
+            },
+        )
+        return
+    }
+
+    fun startExport() {
+        if (outBusy != null) return
+        val c0 = cover ?: return
+        val coversNow = covers.ifEmpty { listOf(c0) }
+        val photosNow = photoBitmaps.toMap()
+        val stickersNow = stickerBitmaps.toMap()
+        val styleNow = style
+        val titleNow = title
+        val artistNow = artist
+        val kind = outKind
+        val res = outRes; val fps = outFps; val dur = outDur; val fmt = outFormat; val jq = outJpegQ
+        outDone = null
+        outBusy = (when (kind) {
+            PosterOut.PICTURE -> "Membuat gambar…"
+            PosterOut.VIDEO -> "Membuat video… 0%"
+            PosterOut.MOTION_PHOTO -> "Membuat foto bergerak… 0%"
+        }) to 0f
+        scope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching {
+                    when (kind) {
+                        PosterOut.PICTURE -> {
+                            val w = 1080
+                            val h = (w / styleNow.format.ratio).roundToInt().coerceAtLeast(2)
+                            val bmp = drawPoster(context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h)
+                            val (bytes, mime) = savePosterBitmapBytes(bmp, fmt, jq)
+                            bmp.recycle()
+                            val name = "utako-poster-${System.currentTimeMillis()}.${if (fmt == "JPEG") "jpg" else "png"}"
+                            savePosterFile(context, bytes, PosterOut.PICTURE, name, mime, pictures = true)?.let { ExportedPoster(it, PosterOut.PICTURE, mime) }
+                        }
+                        PosterOut.VIDEO, PosterOut.MOTION_PHOTO -> {
+                            val (w, h) = posterVideoSize(styleNow.format.ratio, res)
+                            val stamp = System.currentTimeMillis()
+                            val tmp = File(context.cacheDir, "poster-$stamp.mp4")
+                            val prefix = if (kind == PosterOut.VIDEO) "Membuat video…" else "Membuat foto bergerak…"
+                            val ok = encodePosterMp4(tmp, w, h, fps, dur, { phase ->
+                                drawPoster(context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h, phase)
+                            }) { f -> outBusy = "$prefix ${(f * 100).toInt()}%" to f }
+                            if (!ok) { tmp.delete(); null }
+                            else if (kind == PosterOut.VIDEO) {
+                                val bytes = tmp.readBytes(); tmp.delete()
+                                val name = "utako-poster-$stamp.mp4"
+                                savePosterFile(context, bytes, PosterOut.VIDEO, name, "video/mp4", pictures = false)?.let { ExportedPoster(it, PosterOut.VIDEO, "video/mp4") }
+                            } else {
+                                val bmp = drawPoster(context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h, 0f)
+                                val jpeg = jpegBytes(bmp, jq); bmp.recycle()
+                                val packed = File(context.cacheDir, "poster-$stamp.MP.jpg")
+                                packMotionPhoto(jpeg, tmp, packed); tmp.delete()
+                                val bytes = packed.readBytes(); packed.delete()
+                                val name = "utako-poster-$stamp.MP.jpg"
+                                savePosterFile(context, bytes, PosterOut.MOTION_PHOTO, name, "image/jpeg", pictures = true)?.let { ExportedPoster(it, PosterOut.MOTION_PHOTO, "image/jpeg") }
+                            }
+                        }
+                    }
+                }.getOrNull()
+            }
+            outBusy = null
+            if (result != null) outDone = result else Toast.makeText(context, "Poster tidak bisa dibuat. Coba lagi.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Surface(Modifier.fillMaxSize(), color = Color(0xFF0E0F12)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -368,37 +490,74 @@ fun PosterEditorPage(
                 IconButton({ if (redo.isNotEmpty()) { undo = (undo + style).takeLast(24); style = redo.last(); redo = redo.dropLast(1) } }, enabled = redo.isNotEmpty()) {
                     Icon(Icons.Repeat, "Ulangi", tint = if (redo.isNotEmpty()) Color.White else Color.White.copy(alpha = .3f))
                 }
-                TextButton(enabled = preview != null && !saving && busy == null, onClick = {
-                    saving = true
-                    scope.launch {
-                        val ok = runCatching { fullBitmap()?.let { withContext(Dispatchers.IO) { savePoster(context, it) } } }.getOrNull() == true
-                        saving = false
-                        Toast.makeText(context, if (ok) "Poster disimpan di Galeri (Pictures/Utako)" else "Tidak bisa menyimpan. Coba lagi.", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text(if (saving) "Menyimpan" else "Simpan", color = Color.White, fontWeight = FontWeight.Bold) }
+                TextButton(enabled = preview != null && busy == null, onClick = { outDone = null; showExport = true }) {
+                    Text("Simpan", color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
+            val latestStyle by rememberUpdatedState(style)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), Alignment.Center) {
                 Box(
                     Modifier.aspectRatio(style.format.ratio).clip(RoundedCornerShape(18.dp)).background(Color(0xFF17191E))
                         .clickable {
                             if (tool == PosterTool.TEXT || tool == PosterTool.STICKER || tool == PosterTool.ARRANGE) cardEditing = true
                             tool = PosterTool.ARRANGE
+                        }
+                        .pointerInput(tool, style.lightPinned) {
+                            if (tool == PosterTool.LIGHT && latestStyle.lightPinned) {
+                                fun move(o: Offset) {
+                                    apply(latestStyle.copy(
+                                        lightX = (o.x / size.width).coerceIn(.02f, .98f),
+                                        lightY = (o.y / size.height).coerceIn(.02f, .98f),
+                                    ))
+                                }
+                                detectDragGestures(onDragStart = { move(it) }) { change, _ -> move(change.position); change.consume() }
+                            }
                         },
                 ) {
-                    preview?.let { bmp -> Image(bmp.asImageBitmap(), "Pratinjau poster", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    preview?.let { bmp ->
+                        Image(
+                            bmp.asImageBitmap(), "Pratinjau poster",
+                            Modifier.fillMaxSize().graphicsLayer {
+                                if (motionOn) {
+                                    val a = kotlin.math.sin(motionPhase * 6.2831855f).toFloat()
+                                    val s = 1f + .022f * a
+                                    scaleX = s; scaleY = s
+                                    translationY = 5.dp.toPx() * a
+                                    rotationZ = .6f * a
+                                }
+                            },
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    if (tool == PosterTool.LIGHT && style.lightPinned) {
+                        Canvas(Modifier.matchParentSize()) {
+                            val p = Offset(size.width * style.lightX, size.height * style.lightY)
+                            drawCircle(Color(0xFFFFE0B0).copy(alpha = .25f), 18.dp.toPx(), p)
+                            drawCircle(Color(0xFFFFE0B0), 6.dp.toPx(), p)
+                            drawCircle(Color.White.copy(alpha = .7f), 10.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                        }
+                    }
                     Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text(
                             style.format.short, Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { apply(style.copy(format = style.format.next())) }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                         )
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { apply(randomLook(style)) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Shuffle, null, Modifier.size(16.dp), tint = Color.White)
-                            Text("Acak", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (motionOn) "Bergerak" else "Diam",
+                                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { motionOn = !motionOn }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                            )
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).clickable { apply(randomLook(style)) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Shuffle, null, Modifier.size(16.dp), tint = Color.White)
+                                Text("Acak", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                     busy?.let { (label, frac) ->
@@ -430,8 +589,8 @@ fun PosterEditorPage(
                     Text(toolTitle(tool, cardEditing), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
                     Spacer(Modifier.height(6.dp))
                     when (tool) {
-                        PosterTool.ARRANGE -> if (cardEditing) CardArrangePanel(style, title, artist, ::apply) else ArrangePanel(style, title, ::apply)
-                        PosterTool.BACKDROP -> BackdropPanel(style, ::apply, { pendingPhoto = true; photoPicker.launch("image/*") }, ::runCutout, ::runEnhance, busy != null)
+                        PosterTool.ARRANGE -> if (cardEditing) CardArrangePanel(style, title, artist, ::apply, { if (songs.size > 1) songs = songs.drop(1) + songs.first() }) else ArrangePanel(style, title, ::apply)
+                        PosterTool.BACKDROP -> BackdropPanel(style, ::apply, { pendingPhoto = true; photoPicker.launch("image/*") }, ::runCutout, ::runEnhance, { retouchKey = style.photo?.cutoutKey }, busy != null)
                         PosterTool.GLASS -> GlassPanel(style, ::apply)
                         PosterTool.LIGHT -> LightPanel(style, ::apply)
                         PosterTool.FILM -> FilmPanel(style, ::apply)
@@ -455,6 +614,99 @@ fun PosterEditorPage(
             }
         }
     }
+    if (showExport) PosterExportSheet(
+        kind = outKind, onKind = { outKind = it; outDone = null },
+        format = outFormat, onFormat = { outFormat = it },
+        jpegQ = outJpegQ, onJpegQ = { outJpegQ = it },
+        res = outRes, onRes = { outRes = it },
+        fps = outFps, onFps = { outFps = it },
+        dur = outDur, onDur = { outDur = it },
+        ratio = style.format.ratio, formatLabel = style.format.short,
+        busy = outBusy, done = outDone,
+        onMake = ::startExport,
+        onShare = { outDone?.let { sharePoster(context, it.uri, it.mime) } },
+        onMakeAgain = { outDone = null },
+        onDismiss = { if (outBusy == null) { showExport = false; outDone = null } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PosterExportSheet(
+    kind: PosterOut, onKind: (PosterOut) -> Unit,
+    format: String, onFormat: (String) -> Unit,
+    jpegQ: Int, onJpegQ: (Int) -> Unit,
+    res: Int, onRes: (Int) -> Unit,
+    fps: Int, onFps: (Int) -> Unit,
+    dur: Int, onDur: (Int) -> Unit,
+    ratio: Float, formatLabel: String,
+    busy: Pair<String, Float>?, done: ExportedPoster?,
+    onMake: () -> Unit, onShare: () -> Unit, onMakeAgain: () -> Unit, onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF17191E)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Bagikan poster", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            if (done != null) {
+                Text(done.out.readyLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                val (w, h) = if (done.out == PosterOut.PICTURE) 1080 to (1080 / ratio).roundToInt() else posterVideoSize(ratio, res)
+                val info = if (done.out == PosterOut.PICTURE) "Ukuran $w × $h px ($formatLabel)"
+                else "$w × $h px • $fps fps • $dur dtk"
+                Text(info, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .65f))
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                    SheetButton("Bagikan", true, Modifier.weight(1f), onShare)
+                    SheetButton("Buat lagi", false, Modifier.weight(1f), onMakeAgain)
+                }
+            } else {
+                ChipsRow(PosterOut.entries.map { it.label }, kind.ordinal) { onKind(PosterOut.entries[it]) }
+                Spacer(Modifier.height(4.dp))
+                if (kind == PosterOut.PICTURE) {
+                    Text("Format", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                    ChipsRow(listOf("PNG", "JPEG"), if (format == "JPEG") 1 else 0) { onFormat(if (it == 0) "PNG" else "JPEG") }
+                    if (format == "JPEG") {
+                        Text("Kualitas", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                        ChipsRow(listOf("Hemat", "Seimbang", "Terbaik"), posterJpegQuality.indexOf(jpegQ).coerceAtLeast(0)) { onJpegQ(posterJpegQuality[it]) }
+                    }
+                    val w = 1080
+                    val h = (w / ratio).roundToInt().coerceAtLeast(2)
+                    Text("Ukuran $w × $h px ($formatLabel)", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .65f))
+                } else {
+                    Text("Durasi", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                    ChipsRow(posterDurations.map { "$it dtk" }, posterDurations.indexOf(dur).coerceAtLeast(0)) { onDur(posterDurations[it]) }
+                    Text("Suara", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                    ChipsRow(listOf("Tanpa suara"), 0) {}
+                    Text("Kualitas", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                    ChipsRow(posterResolutions.map { if (it >= 1440) "2K" else "${it}p" }, posterResolutions.indexOf(res).coerceAtLeast(0)) { onRes(posterResolutions[it]) }
+                    Text("FPS", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+                    ChipsRow(posterFpsList.map { "$it" }, posterFpsList.indexOf(fps).coerceAtLeast(0)) { onFps(posterFpsList[it]) }
+                    val (w, h) = posterVideoSize(ratio, res)
+                    Text("$w × $h px • $fps fps • $dur dtk", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .65f))
+                }
+                busy?.let { (label, frac) ->
+                    Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .8f))
+                    if (frac > 0f) LinearProgressIndicator(progress = { frac.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(6.dp), color = Color(0xFFFF8A3D))
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp), color = Color(0xFFFF8A3D))
+                }
+                Spacer(Modifier.height(4.dp))
+                val makeLabel = when (kind) {
+                    PosterOut.PICTURE -> "Buat gambar"
+                    PosterOut.VIDEO -> "Buat video"
+                    PosterOut.MOTION_PHOTO -> "Buat foto bergerak"
+                }
+                SheetButton(makeLabel, true, Modifier.fillMaxWidth(), onMake, enabled = busy == null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetButton(label: String, primary: Boolean, modifier: Modifier, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(
+        modifier.height(48.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (primary) Color(0xFFFF8A3D).copy(alpha = if (enabled) 1f else .4f) else Color.White.copy(alpha = .1f))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = if (primary) Color(0xFF2A1205) else Color.White, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)) }
 }
 
 private fun toolTitle(tool: PosterTool, cardEditing: Boolean) = when (tool) {
@@ -541,7 +793,7 @@ private fun ArrangePanel(style: PosterStyle, title: String, set: (PosterStyle) -
 }
 
 @Composable
-private fun CardArrangePanel(style: PosterStyle, title: String, artist: String, set: (PosterStyle) -> Unit) {
+private fun CardArrangePanel(style: PosterStyle, title: String, artist: String, set: (PosterStyle) -> Unit, onSwap: () -> Unit) {
     PosterSlider("Lebar", style.cardWidth, 0.5f..0.95f) { set(style.copy(cardWidth = it)) }
     PosterSlider("Putar", style.cardRoll, -30f..30f) { set(style.copy(cardRoll = it)) }
     PosterSlider("Miring kiri-kanan", style.cardYaw, -35f..35f) { set(style.copy(cardYaw = it)) }
@@ -552,11 +804,12 @@ private fun CardArrangePanel(style: PosterStyle, title: String, artist: String, 
         TextButton({ set(style.copy(cardRoll = 0f, cardYaw = 0f, cardPitch = 0f, cardWidth = .72f, cardFloat = 0f)) }) { Text("Luruskan", color = Color(0xFFFF8A3D)) }
         TextButton({ set(style.copy(cardOverPerson = !style.cardOverPerson)) }) { Text(if (style.cardOverPerson) "Di depan orang" else "Di belakang orang", color = Color(0xFFFF8A3D)) }
         TextButton({ set(style.copy(cardX = 0f, cardY = 0f)) }) { Text("Ke tengah", color = Color(0xFFFF8A3D)) }
+        TextButton(onClick = onSwap) { Text("Ganti lagu", color = Color(0xFFFF8A3D)) }
     }
 }
 
 @Composable
-private fun BackdropPanel(style: PosterStyle, set: (PosterStyle) -> Unit, onPickPhoto: () -> Unit, onCutout: () -> Unit, onEnhance: () -> Unit, busy: Boolean) {
+private fun BackdropPanel(style: PosterStyle, set: (PosterStyle) -> Unit, onPickPhoto: () -> Unit, onCutout: () -> Unit, onEnhance: () -> Unit, onRetouch: () -> Unit, busy: Boolean) {
     Text("Dasar", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
     Spacer(Modifier.height(4.dp))
     ChipsRow(PosterGround.entries.map { it.label }, style.ground.ordinal) { set(style.copy(ground = PosterGround.entries[it])) }
@@ -565,6 +818,7 @@ private fun BackdropPanel(style: PosterStyle, set: (PosterStyle) -> Unit, onPick
         TextButton(onClick = onPickPhoto, enabled = !busy) { Text(if (style.photo == null) "Pilih foto" else "Ganti foto", color = Color(0xFFFF8A3D)) }
         if (style.photo != null) {
             TextButton(onClick = onCutout, enabled = !busy && !style.photo.cutout) { Text(if (style.photo.cutout) "Potongan aktif" else "Potong latar", color = Color(0xFFFF8A3D)) }
+            if (style.photo.cutout) TextButton(onClick = onRetouch, enabled = !busy) { Text("Rapikan", color = Color(0xFFFF8A3D)) }
             TextButton(onClick = onEnhance, enabled = !busy) { Text("Perjelas foto", color = Color(0xFFFF8A3D)) }
             TextButton(onClick = { set(style.copy(photo = null)) }, enabled = !busy) { Text("Hapus foto", color = Color.White.copy(alpha = .65f)) }
         }
@@ -610,6 +864,7 @@ private fun GlassPanel(style: PosterStyle, set: (PosterStyle) -> Unit) {
 @Composable
 private fun LightPanel(style: PosterStyle, set: (PosterStyle) -> Unit) {
     ChipsRow(listOf("Ikuti sampul", "Ditambatkan"), if (style.lightPinned) 1 else 0) { set(style.copy(lightPinned = it == 1)) }
+    if (style.lightPinned) Text("Geser titik untuk memindah cahaya. Potong latar akan menyesuaikannya.", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .5f))
     Spacer(Modifier.height(4.dp))
     PosterSlider("Luas cahaya", style.lightSpread, 0f..1f) { set(style.copy(lightSpread = it)) }
     PosterSlider("Gelap bayangan", style.lightDepth, 0f..1f) { set(style.copy(lightDepth = it)) }
@@ -620,7 +875,7 @@ private fun LightPanel(style: PosterStyle, set: (PosterStyle) -> Unit) {
     Text("Warna cahaya", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
     Spacer(Modifier.height(4.dp))
     ChipsRow(PosterCast.entries.map { it.label }, style.lightCast.ordinal) { set(style.copy(lightCast = PosterCast.entries[it])) }
-    TextButton({ set(style.copy(lightPinned = false, lightSpread = .5f, lightDepth = .5f, lightKey = .55f, lightRim = .35f, lightPool = .35f, lightTone = .5f, lightCast = PosterCast.COVER)) }) { Text("Pakai cahaya awal", color = Color(0xFFFF8A3D)) }
+    TextButton({ set(style.copy(lightPinned = false, lightX = .35f, lightY = .12f, lightSpread = .5f, lightDepth = .5f, lightKey = .55f, lightRim = .35f, lightPool = .35f, lightTone = .5f, lightCast = PosterCast.COVER)) }) { Text("Pakai cahaya awal", color = Color(0xFFFF8A3D)) }
 }
 
 @Composable
@@ -663,6 +918,13 @@ private fun TextPanel(style: PosterStyle, draft: String, onDraft: (String) -> Un
             TextButton({ if (sel != null) set(style.copy(texts = style.texts.filterNot { it.id == sel.id })); onSelect(null) }) { Text("Hapus teks", color = Color.White.copy(alpha = .6f)) }
         }
         if (sel != null) {
+            OutlinedTextField(
+                sel.text, { v -> set(style.copy(texts = style.texts.map { if (it.id == sel.id) it.copy(text = v) else it })) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp), singleLine = true,
+                placeholder = { Text("Tulis sesuatu", color = Color.White.copy(alpha = .45f)) },
+                label = { Text("Ubah teks", color = Color.White.copy(alpha = .55f)) },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+            )
             Spacer(Modifier.height(4.dp))
             Text("Gaya huruf", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
             Spacer(Modifier.height(4.dp))
@@ -691,15 +953,16 @@ private fun StickerPanel(style: PosterStyle, selected: Int?, onSelect: (Int?) ->
     Text("Bawaan", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
     Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        posterBuiltInStickers.forEach { (e, _) ->
+        posterBuiltInStickers.forEach { (kind, label) ->
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .1f)).clickable {
-                if (style.stickers.size < 8) { val id = (style.stickers.maxOfOrNull { it.id } ?: 0) + 1; set(style.copy(stickers = style.stickers + PosterSticker(id = id, emoji = e))); onSelect(id) }
-            }, Alignment.Center) { Text(e, fontSize = 20.sp) }
+                if (style.stickers.size < 8) { val id = (style.stickers.maxOfOrNull { it.id } ?: 0) + 1; set(style.copy(stickers = style.stickers + PosterSticker(id = id, kind = kind))); onSelect(id) }
+            }, Alignment.Center) { Text(stickerGlyph(kind), fontSize = 20.sp) }
         }
         TextButton(onClick = onAddPhoto) { Text("Tambah stiker", color = Color(0xFFFF8A3D)) }
     }
     if (style.stickers.isEmpty()) {
         Spacer(Modifier.height(4.dp))
+        Text("Stiker kamu", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
         Text("Belum ada stiker. Tambahkan dari foto kamu.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .5f))
         return
     }
@@ -712,7 +975,7 @@ private fun StickerPanel(style: PosterStyle, selected: Int?, onSelect: (Int?) ->
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
-                else Text(s.emoji ?: "✨", fontSize = 14.sp)
+                else Text(stickerGlyph(s.kind), fontSize = 14.sp)
                 Text("${i + 1}", color = if (on) Color(0xFF2A1205) else Color.White, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -797,6 +1060,7 @@ private fun savePoster(context: Context, bitmap: Bitmap): Boolean = runCatching 
 private fun drawPoster(
     context: Context, title: String, artist: String, covers: List<Bitmap>, style: PosterStyle,
     photos: Map<Int, Bitmap>, stickers: Map<Int, Bitmap>, outW: Int, outH: Int,
+    phase: Float = -1f,
 ): Bitmap {
     val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
@@ -808,6 +1072,8 @@ private fun drawPoster(
     val dark = mix(tint, 0xFF07070A.toInt(), .62f)
     val accent = AColor.rgb(0xFF, 0x8A, 0x3D)
     val font = ResourcesCompat.getFont(context, R.font.albertsans)
+    val anim = phase >= 0f
+    val wave = if (anim) kotlin.math.sin(phase * 6.2831855f).toFloat() else 0f
     val photo = style.photo
     val photoBitmap = photo?.let { photos[if (it.cutout && it.cutoutKey != null) it.cutoutKey else it.key] }
 
@@ -833,8 +1099,10 @@ private fun drawPoster(
     // light
     val cast = if (style.lightCast == PosterCast.COVER) tint else style.lightCast.argb
     val keyAlpha = (style.lightKey * (140 + style.lightTone * 70)).toInt().coerceIn(0, 235)
+    val lightX = if (style.lightPinned) style.lightX else .22f
+    val lightY = if (style.lightPinned) style.lightY else .1f
     c.drawRect(0f, 0f, w, h, Paint().apply {
-        shader = RadialGradient(w * (if (style.lightPinned) .35f else .22f), h * .1f, w * (.55f + style.lightSpread * .8f), intArrayOf(AColor.argb(keyAlpha, AColor.red(cast), AColor.green(cast), AColor.blue(cast)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
+        shader = RadialGradient(w * lightX, h * lightY, w * (.55f + style.lightSpread * .8f) * (1f + wave * .04f), intArrayOf(AColor.argb((keyAlpha * (1f + wave * .08f)).toInt().coerceIn(0, 255), AColor.red(cast), AColor.green(cast), AColor.blue(cast)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
     })
     c.drawRect(0f, 0f, w, h, Paint().apply {
         shader = RadialGradient(w * .92f, h * .28f, w * (.35f + style.lightRim * .5f), intArrayOf(AColor.argb((style.lightRim * 190).toInt(), 255, 235, 210), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
@@ -856,8 +1124,8 @@ private fun drawPoster(
         c.rotate(photo.rotate)
         if (photo.mirror) c.scale(-1f, 1f)
         val srcW = photoBitmap.width.toFloat(); val srcH = photoBitmap.height.toFloat()
-        val base = if (isCutout) minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom
-        else maxOf(w / srcW, h / srcH) * photo.zoom
+        val base = (if (isCutout) minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom
+        else maxOf(w / srcW, h / srcH) * photo.zoom) * (1f + wave * .015f)
         val dw = srcW * base; val dh = srcH * base
         val p = Paint(art)
         if (!isCutout && photo.blur > 0f) {
@@ -969,9 +1237,9 @@ private fun drawPoster(
     // card transform
     val cx = card.centerX(); val cy = card.centerY()
     c.save()
-    c.translate(cx + style.cardX, cy + style.cardFloat + style.cardY)
-    c.rotate(style.cardRoll)
-    c.scale(style.cardWidth / .72f, 1f - kotlin.math.abs(style.cardPitch) * .001f)
+    c.translate(cx + style.cardX, cy + style.cardFloat + style.cardY + wave * 12f)
+    c.rotate(style.cardRoll + wave * 1.2f)
+    c.scale(style.cardWidth / .72f, 1f - kotlin.math.abs(style.cardPitch) * .001f + wave * .01f)
     c.translate(-cx, -cy)
     drawGlassCard(c, card, style, tint, font, title, artist, maxOf(1, covers.size))
     c.restore()
@@ -1007,16 +1275,18 @@ private fun drawPoster(
         c.restore()
     }
     // stickers
-    style.stickers.forEachIndexed { i, st ->
+    style.stickers.forEach { st ->
         val x = w * st.x; val y = h * st.y
         val bmp = st.imageId?.let { stickers[it] }
         c.save(); c.rotate(st.angle, x, y)
         if (bmp != null) {
             val sz = 130f * st.scale
             c.drawBitmap(bmp, null, RectF(x - sz / 2, y - sz / 2, x + sz / 2, y + sz / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        } else if (st.kind != null) {
+            drawBuiltInSticker(c, st.kind, x, y, 160f * st.scale, accent)
         } else {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 92f * st.scale; textAlign = Paint.Align.CENTER }
-            c.drawText(st.emoji ?: "✨", x, y + 30f * st.scale, p)
+            c.drawText("✨", x, y + 30f * st.scale, p)
         }
         c.restore()
     }
@@ -1040,9 +1310,11 @@ private fun drawPoster(
     }
     if (style.glints > 0f) {
         val rnd = Random(7)
-        val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb((style.glints * 210).toInt(), 255, 245, 220) }
-        repeat((14 * style.glints).toInt().coerceAtLeast(2)) {
+        val baseAlpha = (style.glints * 210).toInt().coerceIn(0, 255)
+        val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(baseAlpha, 255, 245, 220) }
+        repeat((14 * style.glints).toInt().coerceAtLeast(2)) { idx ->
             val x = 80f + rnd.nextFloat() * (w - 160f); val y = 160f + rnd.nextFloat() * (h - 320f); val s = 5f + rnd.nextFloat() * 10f
+            if (anim) gp.alpha = (baseAlpha * (.65f + .35f * kotlin.math.sin(phase * 6.2831855f * 3f + idx * 1.7f).toFloat())).toInt().coerceIn(0, 255)
             c.drawCircle(x, y, s, gp)
             c.drawRect(x - s * 2.4f, y - 1.2f, x + s * 2.4f, y + 1.2f, gp)
             c.drawRect(x - 1.2f, y - s * 2.4f, x + 1.2f, y + s * 2.4f, gp)
@@ -1120,6 +1392,76 @@ private fun drawGlassCard(c: Canvas, r: RectF, style: PosterStyle, tint: Int, fo
     val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.argb(190, 255, 255, 255); this.style = Paint.Style.STROKE; strokeWidth = 4f }
     for (k in 0 until 3) c.drawCircle(r.left + pad + 18f + k * 28f, r.bottom - 42f, if (k == 1) 8f else 5f, muted)
     c.drawRoundRect(RectF(r.left + pad, r.bottom - 26f, r.left + pad + 84f, r.bottom - 21f), 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF8A3D.toInt() })
+}
+
+private fun drawBuiltInSticker(c: Canvas, kind: String, x: Float, y: Float, size: Float, accent: Int) {
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.WHITE }
+    val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.WHITE; style = Paint.Style.STROKE; strokeWidth = size * .07f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    val r = size * .42f
+    when (kind) {
+        "bird" -> {
+            val p = Path()
+            val wing = size * .26f
+            p.moveTo(x - r, y + size * .2f)
+            p.quadTo(x - wing, y - wing, x, y)
+            p.quadTo(x + wing, y - wing, x + r, y + size * .2f)
+            p.quadTo(x + wing, y, x, y + size * .08f)
+            p.quadTo(x - wing, y, x - r, y + size * .2f)
+            p.close()
+            c.drawPath(p, fill)
+            c.drawCircle(x, y + size * .26f, size * .055f, accentPaint)
+        }
+        "sparkle" -> {
+            val p = Path()
+            val a = size * .48f; val b = size * .1f
+            p.moveTo(x, y - a); p.quadTo(x + b, y - b, x + a, y)
+            p.quadTo(x + b, y + b, x, y + a); p.quadTo(x - b, y + b, x - a, y)
+            p.quadTo(x - b, y - b, x, y - a); p.close()
+            c.drawPath(p, fill)
+            c.drawCircle(x + size * .34f, y - size * .3f, size * .05f, accentPaint)
+        }
+        "bars" -> {
+            val hs = floatArrayOf(.38f, .68f, .96f, .72f, .46f)
+            val bw = size * .11f; val gap = size * .055f
+            val left = x - (bw * 5 + gap * 4) / 2
+            for (i in hs.indices) {
+                val bh = size * .8f * hs[i]
+                val l = left + i * (bw + gap)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (i == 2) accent else AColor.WHITE }
+                c.drawRoundRect(RectF(l, y + size * .42f - bh, l + bw, y + size * .42f), bw / 2, bw / 2, p)
+            }
+        }
+        "disc" -> {
+            c.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF15171D.toInt() })
+            c.drawCircle(x, y, r * .92f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.WHITE; style = Paint.Style.STROKE; strokeWidth = size * .04f })
+            c.drawCircle(x, y, r * .62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.WHITE; style = Paint.Style.STROKE; strokeWidth = size * .025f })
+            c.drawCircle(x, y, r * .3f, accentPaint)
+            c.drawCircle(x, y, r * .08f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF15171D.toInt() })
+        }
+        "tape" -> {
+            val rect = RectF(x - r, y - r * .62f, x + r, y + r * .62f)
+            c.drawRoundRect(rect, size * .1f, size * .1f, fill)
+            c.drawRoundRect(RectF(x - r * .76f, y - r * .36f, x + r * .76f, y + r * .34f), size * .06f, size * .06f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF15171D.toInt() })
+            c.drawCircle(x - r * .38f, y, r * .22f, accentPaint)
+            c.drawCircle(x + r * .38f, y, r * .22f, accentPaint)
+            c.drawRoundRect(RectF(x - r * .3f, y + r * .42f, x + r * .3f, y + r * .54f), 3f, 3f, accentPaint)
+        }
+        "wave" -> {
+            val p = Path()
+            p.moveTo(x - r, y)
+            var px = x - r
+            val step = size * .16f
+            var up = true
+            while (px < x + r - 1f) {
+                val nx = (px + step).coerceAtMost(x + r)
+                p.cubicTo(px + step * .35f, y + if (up) -size * .3f else size * .3f, nx - step * .35f, y + if (up) -size * .3f else size * .3f, nx, y)
+                px = nx; up = !up
+            }
+            c.drawPath(p, stroke)
+            c.drawCircle(x + r, y, size * .055f, accentPaint)
+        }
+    }
 }
 
 private fun drawBlurredCover(c: Canvas, cover: Bitmap, x: Float, y: Float, w: Float, h: Float, down: Int) {
