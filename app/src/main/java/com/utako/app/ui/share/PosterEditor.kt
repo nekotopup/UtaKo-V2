@@ -143,7 +143,7 @@ private enum class PosterGlassKind(val label: String) {
     ICE("Es"), SATIN("Satin"), WINDOW("Jendela"), CRYSTAL("Kristal"), TINTED("Riben")
 }
 
-private enum class PosterCast(val label: String, val argb: Int) {
+internal enum class PosterCast(val label: String, val argb: Int) {
     INK("Tinta", 0xFF0B0B0C.toInt()), AMBER("Kuning", 0xFFFFB84D.toInt()),
     DUSK("Senja", 0xFFFF7A59.toInt()), COVER("Sampul", 0)
 }
@@ -1080,39 +1080,32 @@ private fun drawPoster(
     val photo = style.photo
     val photoBitmap = photo?.let { photos[if (it.cutout && it.cutoutKey != null) it.cutoutKey else it.key] }
 
-    // ground
-    val ground = if (style.ground == PosterGround.AUTO) PosterGround.MIST else style.ground
-    when (ground) {
-        PosterGround.MIST, PosterGround.AUTO -> {
-            drawBlurredCover(c, cover, 0f, 0f, w, h, 24)
-            c.drawRect(0f, 0f, w, h, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, AColor.argb(110, 0, 0, 0), AColor.argb(220, 0, 0, 0), Shader.TileMode.CLAMP) })
-            c.drawRect(0f, 0f, w, h, Paint().apply { color = dark; alpha = 70 })
-        }
-        PosterGround.MESH -> {
-            c.drawRect(0f, 0f, w, h, Paint().apply { color = dark })
-            c.drawRect(0f, 0f, w, h, Paint().apply { shader = RadialGradient(w * .15f, h * .12f, w * .9f, intArrayOf(AColor.argb(210, AColor.red(tint), AColor.green(tint), AColor.blue(tint)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP) })
-            c.drawRect(0f, 0f, w, h, Paint().apply { shader = RadialGradient(w * .9f, h * .75f, w * .8f, intArrayOf(AColor.argb(160, AColor.red(accent), AColor.green(accent), AColor.blue(accent)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP) })
-        }
-        PosterGround.FLAT -> c.drawRect(0f, 0f, w, h, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, dark, mix(dark, 0xFF000000.toInt(), .45f), Shader.TileMode.CLAMP) })
-        PosterGround.DUOTONE -> c.drawRect(0f, 0f, w, h, Paint().apply { shader = LinearGradient(0f, 0f, w, h, mix(tint, 0xFF000000.toInt(), .35f), mix(tint, accent, .55f), Shader.TileMode.CLAMP) })
+    // layout spots first: ground AUTO, light glow, shadows and cards all use them
+    fun coverAt(i: Int): Bitmap = covers.getOrNull(i) ?: cover
+    val cardCount = covers.size.coerceIn(1, 4)
+    val spots = posterLayoutSpots(posterLayoutOrdinalAuvalys(style.layout.name), cardCount, w.toInt(), h.toInt()).map { s ->
+        val widthScale = style.cardWidth / .72f
+        val unit = w / 1080f
+        clampSpot(
+            s.copy(
+                x = s.x + style.cardX * unit,
+                y = s.y + (style.cardFloat + style.cardY) * unit,
+                width = s.width * widthScale,
+                roll = s.roll + style.cardRoll,
+                yaw = s.yaw + style.cardYaw,
+                pitch = s.pitch + style.cardPitch,
+            ),
+            w.toInt(), h.toInt(),
+        )
     }
-    drawBlurredCover(c, cover, 0f, 0f, w, h, 30)
-    c.drawRect(0f, 0f, w, h, Paint().apply { color = dark; alpha = if (ground == PosterGround.MIST) 70 else 135 })
+    val palette = PosterColor.palette(cover)
 
-    // light
-    val cast = if (style.lightCast == PosterCast.COVER) tint else style.lightCast.argb
-    val keyAlpha = (style.lightKey * (140 + style.lightTone * 70)).toInt().coerceIn(0, 235)
-    val lightX = if (style.lightPinned) style.lightX else .22f
-    val lightY = if (style.lightPinned) style.lightY else .1f
-    c.drawRect(0f, 0f, w, h, Paint().apply {
-        shader = RadialGradient(w * lightX, h * lightY, w * (.55f + style.lightSpread * .8f) * (1f + wave * .04f), intArrayOf(AColor.argb((keyAlpha * (1f + wave * .08f)).toInt().coerceIn(0, 255), AColor.red(cast), AColor.green(cast), AColor.blue(cast)), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
-    })
-    c.drawRect(0f, 0f, w, h, Paint().apply {
-        shader = RadialGradient(w * .92f, h * .28f, w * (.35f + style.lightRim * .5f), intArrayOf(AColor.argb((style.lightRim * 190).toInt(), 255, 235, 210), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
-    })
-    c.drawRect(0f, 0f, w, h, Paint().apply {
-        shader = RadialGradient(w * .5f, h * (1.05f - style.lightDepth * .2f), w * (.55f + style.lightPool * .5f), intArrayOf(AColor.argb((style.lightPool * 180).toInt(), AColor.red(mix(accent, cast, .5f)), AColor.green(mix(accent, cast, .5f)), AColor.blue(mix(accent, cast, .5f))), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP)
-    })
+    // ground layer (eq7.c / vn3.c): AUTO radial, COVER_MIST blur, MESH + DUOTONE 3x3 palette mesh, FLAT tone 15
+    drawPosterGround(c, style.ground, cover, palette, spots, w, h)
+
+    val lightVx = (if (style.lightPinned) style.lightX else .22f) - .5f
+    val lightVy = (if (style.lightPinned) style.lightY else .1f) - .5f
+    val lightHyp = kotlin.math.hypot(lightVx.toDouble(), lightVy.toDouble()).toFloat().coerceAtMost(1f)
 
     val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(gradeMatrix(style.grade)) }
     fun drawPhotoLayer() {
@@ -1149,28 +1142,10 @@ private fun drawPoster(
     }
     drawPhotoLayer()
 
-    // cards: exact Auvalys layout spots + 3x3 card projection (qy0.b, t01.d)
-    fun coverAt(i: Int): Bitmap = covers.getOrNull(i) ?: cover
-    val cardCount = covers.size.coerceIn(1, 4)
-    val spots = posterLayoutSpots(posterLayoutOrdinalAuvalys(style.layout.name), cardCount, w.toInt(), h.toInt()).map { s ->
-        val widthScale = style.cardWidth / .72f
-        val unit = w / 1080f
-        clampSpot(
-            s.copy(
-                x = s.x + style.cardX * unit,
-                y = s.y + (style.cardFloat + style.cardY) * unit,
-                width = s.width * widthScale,
-                roll = s.roll + style.cardRoll,
-                yaw = s.yaw + style.cardYaw,
-                pitch = s.pitch + style.cardPitch,
-            ),
-            w.toInt(), h.toInt(),
-        )
-    }
+    // light layer: vn3.d glow around cards (SCREEN) + film flare pool/bokeh along the light direction
+    drawPosterLight(c, style, spots, palette, lightVx, lightVy, lightHyp, tint, w, h)
+
     // shadows layer: rounded card silhouettes projected with t01.d, cast opposite the light (qy0/pw2.e0/W)
-    val lightVx = (if (style.lightPinned) style.lightX else .22f) - .5f
-    val lightVy = (if (style.lightPinned) style.lightY else .1f) - .5f
-    val lightHyp = kotlin.math.hypot(lightVx.toDouble(), lightVy.toDouble()).toFloat().coerceAtMost(1f)
     if (style.lightDepth > 0.01f && spots.isNotEmpty()) {
         val reach = 192f
         val shadowAngle = Math.toDegrees(kotlin.math.atan2(lightVy.toDouble(), lightVx.toDouble())).toFloat() + 180f
@@ -1284,12 +1259,6 @@ private fun drawPoster(
 
     // lens + film layers
     if (style.bloom > 0f) c.drawRect(0f, 0f, w, h, Paint().apply { shader = RadialGradient(w * .5f, h * .28f, w * .7f, intArrayOf(AColor.argb((style.bloom * 130).toInt(), 255, 255, 255), AColor.TRANSPARENT), null, Shader.TileMode.CLAMP) })
-    if (style.flare > 0f) {
-        val fp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(w * .1f, h * .15f, w * .9f, h * .7f, intArrayOf(AColor.TRANSPARENT, AColor.argb((style.flare * 150).toInt(), 255, 225, 190), AColor.TRANSPARENT), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
-        }
-        c.save(); c.rotate(-22f, w / 2, h / 2); c.drawOval(RectF(-w * .2f, h * .18f, w * 1.2f, h * .34f), fp); c.restore()
-    }
     if (style.vignette > 0f) {
         c.drawRect(0f, 0f, w, h, Paint().apply {
             shader = RadialGradient(w / 2, h / 2, kotlin.math.hypot(w / 2.0, h / 2.0).toFloat(), intArrayOf(AColor.TRANSPARENT, AColor.argb((style.vignette * 210).toInt(), 0, 0, 0)), floatArrayOf(.52f, 1f), Shader.TileMode.CLAMP)
@@ -1301,6 +1270,110 @@ private fun drawPoster(
         repeat(1600) { c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, 1.2f + rnd.nextFloat(), gp) }
     }
     return out
+}
+
+/** eq7.c / vn3.c ground layer. */
+private fun drawPosterGround(c: Canvas, ground: PosterGround, cover: Bitmap, palette: List<Int>, spots: List<CardSpot>, w: Float, h: Float) {
+    when (ground) {
+        PosterGround.AUTO -> {
+            val cx = if (spots.isEmpty()) w / 2f else spots.map { it.x }.sorted()[spots.size / 2]
+            val cy = if (spots.isEmpty()) h / 2f else spots.map { it.y }.sorted()[spots.size / 2]
+            val lch = PosterColor.rgbToLch(palette.first())
+            val hue = lch[0]
+            val chroma = lch[1].coerceIn(8f, 48f)
+            val colors = intArrayOf(
+                PosterColor.lchToArgb(hue, chroma, 20f),
+                PosterColor.lchToArgb(hue, chroma, 15f),
+                PosterColor.lchToArgb(hue, chroma, 5f),
+            )
+            c.drawRect(0f, 0f, w, h, Paint().apply {
+                shader = RadialGradient(cx, cy, kotlin.math.hypot(w / 2.0, h / 2.0).toFloat(), colors, floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
+            })
+        }
+        PosterGround.MIST -> {
+            val small = Bitmap.createScaledBitmap(cover, 32, 32, true)
+            c.drawBitmap(small, null, RectF(0f, 0f, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            small.recycle()
+            c.drawRect(0f, 0f, w, h, Paint().apply { color = AColor.argb(69, 0, 0, 0) })
+        }
+        PosterGround.MESH, PosterGround.DUOTONE -> {
+            val verts = IntArray(9)
+            for (i in 0 until 9) {
+                val lch = PosterColor.rgbToLch(palette[i % palette.size])
+                val odd = (((i / 3) + (i % 3)) % 2) != 0
+                verts[i] = PosterColor.lchToArgb(lch[0], lch[1].coerceAtMost(48f), if (odd) 30f else 20f)
+            }
+            val bmp = Bitmap.createBitmap(verts, 3, 3, Bitmap.Config.ARGB_8888)
+            val m = Matrix()
+            m.setRectToRect(RectF(0.5f, 0.5f, 2.5f, 2.5f), RectF(0f, 0f, w, h), Matrix.ScaleToFit.FILL)
+            c.drawBitmap(bmp, m, Paint(Paint.FILTER_BITMAP_FLAG))
+            bmp.recycle()
+        }
+        PosterGround.FLAT -> {
+            val lch = PosterColor.rgbToLch(palette.first())
+            c.drawRect(0f, 0f, w, h, Paint().apply { color = PosterColor.lchToArgb(lch[0], lch[1].coerceAtMost(48f), 15f) })
+        }
+    }
+}
+
+/** vn3.d light glow around cards + the flare pool/bokeh hexagons along the light direction. */
+private fun drawPosterLight(
+    c: Canvas, style: PosterStyle, spots: List<CardSpot>, palette: List<Int>,
+    lightVx: Float, lightVy: Float, lightHyp: Float, coverTint: Int, w: Float, h: Float,
+) {
+    val screen = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+    val rim = style.lightRim.coerceIn(0f, 1f)
+    if (rim > 0f) {
+        spots.forEachIndexed { i, s ->
+            val color = PosterColor.lightToneColor(style.lightCast, i, palette, style.lightTone, coverTint)
+            val radius = s.elevation * 2f + kotlin.math.hypot(s.width.toDouble(), (s.width * 1.5f).toDouble()).toFloat() / 2f
+            val centerAlpha = (255f * 0.5f * rim).toInt().coerceIn(0, 255)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(s.x, s.y, radius, AColor.argb(centerAlpha, AColor.red(color), AColor.green(color), AColor.blue(color)), AColor.argb(0, AColor.red(color), AColor.green(color), AColor.blue(color)), Shader.TileMode.CLAMP)
+                xfermode = screen
+            }
+            c.drawCircle(s.x, s.y, radius, p)
+        }
+    }
+    val flare = style.flare.coerceIn(0f, 1f)
+    if (flare <= 0.0039f) return
+    val fI = flare * kotlin.math.cos(Math.toRadians((90.0 - lightHyp * 75.0))).toFloat()
+    if (fI <= 0.0039f) return
+    val cx = w / 2f; val cy = h / 2f
+    val diag = kotlin.math.hypot(cx.toDouble(), cy.toDouble()).toFloat()
+    val angle = Math.toDegrees(kotlin.math.atan2(lightVy.toDouble(), lightVx.toDouble())).toFloat()
+    val rad = Math.toRadians(angle.toDouble())
+    val lx = cx + kotlin.math.cos(rad).toFloat() * diag
+    val ly = cy + kotlin.math.sin(rad).toFloat() * diag
+    val pool = PosterColor.lightToneColor(style.lightCast, 0, palette, style.lightTone, coverTint)
+    val alpha = (255f * fI * 0.25f).toInt().coerceIn(0, 255)
+    val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(lx, ly, diag / 2f, AColor.argb((alpha * 2).coerceAtMost(255), AColor.red(pool), AColor.green(pool), AColor.blue(pool)), AColor.argb(0, AColor.red(pool), AColor.green(pool), AColor.blue(pool)), Shader.TileMode.CLAMP)
+        xfermode = screen
+    }
+    c.drawCircle(lx, ly, diag / 2f, p1)
+    val factors = floatArrayOf(0.381966f, -0.618034f, -1f, -1.618034f)
+    val minSide = minOf(w, h)
+    factors.forEachIndexed { idx, f ->
+        val px = cx + (lx - cx) * f
+        val py = cy + (ly - cy) * f
+        val hexR = ((kotlin.math.abs(f) / 2f) + 0.5f) * (1f / 12f) * minSide
+        val col = PosterColor.lightToneColor(style.lightCast, idx, palette, style.lightTone, coverTint)
+        val edge = (alpha / 3).coerceAtLeast(1)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(px, py, hexR, AColor.argb(alpha, AColor.red(col), AColor.green(col), AColor.blue(col)), AColor.argb(edge, AColor.red(col), AColor.green(col), AColor.blue(col)), Shader.TileMode.CLAMP)
+            xfermode = screen
+        }
+        val path = Path()
+        for (k in 0 until 6) {
+            val a = rad + k * Math.PI / 3.0
+            val vx = px + kotlin.math.cos(a).toFloat() * hexR
+            val vy = py + kotlin.math.sin(a).toFloat() * hexR
+            if (k == 0) path.moveTo(vx, vy) else path.lineTo(vx, vy)
+        }
+        path.close()
+        c.drawPath(path, p)
+    }
 }
 
 /** t01.g: default card corner radius in 480x720 local units, mapped from the glass corner slider. */
