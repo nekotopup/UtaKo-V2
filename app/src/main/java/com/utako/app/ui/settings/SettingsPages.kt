@@ -1,7 +1,11 @@
 package com.utako.app.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.BuildConfig
 import com.utako.app.data.Lyrics
+import com.utako.app.data.LyricsStyle
 import com.utako.app.data.UpdateState
 import com.utako.app.ui.Icon
 import com.utako.app.ui.Icons
@@ -187,9 +192,15 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val follow by vm.settings.lyricsFollow.collectAsStateWithLifecycle()
     val soften by vm.settings.lyricsSoften.collectAsStateWithLifecycle()
     val tapSeek by vm.settings.lyricsTapSeek.collectAsStateWithLifecycle()
+    val style by vm.settings.lyricsStyle.collectAsStateWithLifecycle()
     Page("Lyrics", onBack, bottomInset) {
-        LyricsPreview(size, spacing, follow, soften)
+        LyricsPreview(size, spacing, follow, soften, style)
         Group("Tampilan lirik") {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                AppearanceDropdown("Gaya lirik", LyricsStyle.entries.map { it.label }, style.ordinal) {
+                    vm.settings.setLyricsStyle(LyricsStyle.entries[it])
+                }
+            }
             Item("Ukuran huruf", "$size sp", below = true) {
                 Slider(size.toFloat(), { vm.settings.setLyricsSize(it.toInt()) }, valueRange = 18f..36f, steps = 17,
                     modifier = Modifier.semantics { contentDescription = "Lyrics letter size" })
@@ -201,6 +212,9 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
             SwitchItem("Ikuti baris yang dinyanyikan", "Off: the lyrics stay where you scrolled them.", follow, vm.settings::setLyricsFollow)
             SwitchItem("Baris lain dibuat samar", "Soften the other lines while the song plays.", soften, vm.settings::setLyricsSoften)
             SwitchItem("Ketuk baris untuk putar dari situ", "Tap a timed line to play from there.", tapSeek, vm.settings::setLyricsTapSeek)
+        }
+        Group("Outside the lyrics screen") {
+            LockScreenLyricsSettings(vm.settings)
         }
         Group("Sources") {
             Lyrics.SOURCES.forEach { name ->
@@ -220,11 +234,27 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
                 ) { vm.settings.setLyricsSource(name, it) }
             }
         }
-        Group("Outside the lyrics screen") {
-            LockScreenLyricsSettings(vm.settings)
+    }
+}
+@Composable
+fun StreakSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
+    val showOnHome by vm.settings.showStreakOnHome.collectAsStateWithLifecycle()
+    Page("Streak", onBack, bottomInset) {
+        Group("Streak") {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                AppearanceDropdown("Tampilkan streak", listOf("Di Beranda", "Sembunyi"), if (showOnHome) 0 else 1) {
+                    vm.settings.setShowStreakOnHome(it == 0)
+                }
+            }
+            Text(
+                "Streak menyala kalau kamu memutar musik setiap hari.",
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
+
 @Composable
 fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
@@ -467,7 +497,7 @@ private fun logDate(iso: String): String? = runCatching {
 
 /** A small preview of the lyrics look, like Auvalys shows at the top of its lyrics page. */
 @Composable
-private fun LyricsPreview(size: Int, spacing: Int, follow: Boolean, soften: Boolean) {
+private fun LyricsPreview(size: Int, spacing: Int, follow: Boolean, soften: Boolean, style: LyricsStyle) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -481,7 +511,17 @@ private fun LyricsPreview(size: Int, spacing: Int, follow: Boolean, soften: Bool
                 soften -> .45f
                 else -> .7f
             }
-            Text(
+            if (style == LyricsStyle.CHAT) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (i % 2 == 0) Arrangement.Start else Arrangement.End) {
+                    Text(
+                        line, Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(scheme.surfaceContainerHigh.copy(alpha = if (i == 1) 1f else .6f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = (size * .55f).sp, color = scheme.onSurface.copy(alpha = alpha)),
+                        maxLines = 1,
+                    )
+                }
+            } else Text(
                 line,
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = size.sp, color = scheme.onSurface.copy(alpha = alpha)),
                 maxLines = 1,

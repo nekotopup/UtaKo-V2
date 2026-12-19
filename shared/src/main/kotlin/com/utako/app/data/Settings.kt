@@ -46,6 +46,8 @@ enum class PerformanceMode(val label: String, val note: String) {
 enum class IslandContent(val label: String) { COVER("Cover only"), TEXT("Text"), BARS("Equaliser") }
 /** What the Dynamic Island's card shows. */
 enum class IslandCardPart(val label: String) { ARTIST("Artist"), LYRICS("Lyrics"), PROGRESS("Progress"), BUTTONS("Buttons"), LIKE("Like") }
+/** How the lyrics page draws its lines, like Auvalys' Gaya lirik. */
+enum class LyricsStyle(val label: String) { LINES("Baris"), CHAT("Chat") }
 
 private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == value } ?: fallback
@@ -430,6 +432,16 @@ class Settings(private val prefs: Prefs) {
     /** Tapping a timed lyric line plays the song from there. */
     val lyricsTapSeek: StateFlow<Boolean> = _lyricsTapSeek
     fun setLyricsTapSeek(on: Boolean) { _lyricsTapSeek.value = on; prefs.edit().putBoolean(LYRICS_TAP_SEEK, on).apply() }
+
+    private val _lyricsStyle = MutableStateFlow(settingChoice(prefs.getString(LYRICS_STYLE, null), LyricsStyle.LINES))
+    /** Lyrics drawn as plain lines or as chat bubbles. */
+    val lyricsStyle: StateFlow<LyricsStyle> = _lyricsStyle
+    fun setLyricsStyle(style: LyricsStyle) { _lyricsStyle.value = style; prefs.edit().putString(LYRICS_STYLE, style.name).apply() }
+
+    private val _showStreakOnHome = MutableStateFlow(prefs.getBoolean(SHOW_STREAK_ON_HOME, true))
+    /** The day streak pill shows on Home, like Auvalys' "Tampilkan streak di Beranda". */
+    val showStreakOnHome: StateFlow<Boolean> = _showStreakOnHome
+    fun setShowStreakOnHome(on: Boolean) { _showStreakOnHome.value = on; prefs.edit().putBoolean(SHOW_STREAK_ON_HOME, on).apply() }
 
     private val _queueEnd = MutableStateFlow(settingChoice(prefs.getString(QUEUE_END, null), QueueEndAction.STOP))
     /** What happens when the queue ends: stop, repeat, or play similar songs. */
@@ -833,6 +845,8 @@ class Settings(private val prefs: Prefs) {
         const val LYRICS_FOLLOW = "lyrics_follow"
         const val LYRICS_SOFTEN = "lyrics_soften"
         const val LYRICS_TAP_SEEK = "lyrics_tap_seek"
+        const val LYRICS_STYLE = "lyrics_style"
+        const val SHOW_STREAK_ON_HOME = "show_streak_on_home"
         const val QUALITY_PLAN = "quality_plan"
         const val QUEUE_END = "queue_end"
         const val OTHER_AUDIO = "other_audio"

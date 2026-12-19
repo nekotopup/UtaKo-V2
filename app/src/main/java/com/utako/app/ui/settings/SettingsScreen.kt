@@ -75,6 +75,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
     }
     val hideNonMusic by s.hideNonMusic.collectAsStateWithLifecycle()
     val lyricsOff by s.lyricsOff.collectAsStateWithLifecycle()
+    val streakOnHome by s.showStreakOnHome.collectAsStateWithLifecycle()
     val storage by vm.storage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -102,6 +103,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         Entry("Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything", Routes.SETTINGS_PHONE),
         Entry("Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on", Routes.SETTINGS_LYRICS),
         Entry("Performa", "Effects and animation", Routes.SETTINGS_PERF),
+        Entry("Streak", if (streakOnHome) "Ditampilkan di Beranda" else "Disembunyikan dari Beranda", Routes.SETTINGS_STREAK),
         Entry("Dynamic Island & widget", "Your song over other apps", Routes.SETTINGS_ISLAND),
         Entry("Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…", Routes.STORAGE),
         Entry("Listen Together", "Create or join a shared listening room", Routes.LISTEN_TOGETHER),
@@ -140,6 +142,7 @@ private fun iconFor(title: String) = when {
     title.startsWith("Music on") -> com.utako.app.ui.Icons.Phone
     title == "Lyrics" -> com.utako.app.ui.Icons.Lyrics
     title == "Performa" -> com.utako.app.ui.Icons.Bolt
+    title == "Streak" -> com.utako.app.ui.Icons.Flame
     title.startsWith("Dynamic") -> com.utako.app.ui.Icons.Island
     title.startsWith("Storage") -> com.utako.app.ui.Icons.Storage
     title.startsWith("Listen") -> com.utako.app.ui.Icons.Headphones

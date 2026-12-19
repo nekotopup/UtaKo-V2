@@ -45,6 +45,7 @@ fun ProfileScreen(
     bottomInset: androidx.compose.ui.unit.Dp,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
+    onTitikTemu: () -> Unit = {},
 ) {
     val profile by account.profile.collectAsStateWithLifecycle()
     val signedIn by account.signedIn.collectAsStateWithLifecycle()
@@ -116,9 +117,7 @@ fun ProfileScreen(
 
         // Titik Temu: invite a friend, see the songs you both like
         item {
-            ProfileRow(Icons.Sparkle, "Titik Temu", "Invite a friend to see the songs you both like.", null) {
-                // TODO: blend screen
-            }
+            ProfileRow(Icons.Sparkle, "Titik Temu", "Invite a friend to see the songs you both like.", null, onClick = onTitikTemu)
         }
 
         // public profile

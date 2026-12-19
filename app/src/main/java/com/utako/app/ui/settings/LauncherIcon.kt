@@ -13,15 +13,15 @@ import androidx.annotation.DrawableRes
 import com.utako.app.R
 
 internal enum class LauncherIcon(val label: String, @DrawableRes val preview: Int, private val alias: String) {
-    DEFAULT("Default", R.drawable.ic_launcher_preview, "LauncherDefault"),
-    GLASS("Glass", R.drawable.ic_launcher_glass, "LauncherGlass"),
-    ROUND("Round", R.drawable.ic_launcher_round, "LauncherRound"),
-    MIDNIGHT("Midnight", R.drawable.ic_launcher_midnight, "LauncherMidnight"),
+    DEFAULT("Aoi", R.drawable.ic_launcher_preview, "LauncherDefault"),
+    GLASS("Kaca", R.drawable.ic_launcher_glass, "LauncherGlass"),
+    ROUND("Tsuki", R.drawable.ic_launcher_round, "LauncherRound"),
+    MIDNIGHT("Yoru", R.drawable.ic_launcher_midnight, "LauncherMidnight"),
     SAKURA("Sakura", R.drawable.ic_launcher_sakura, "LauncherSakura"),
-    OCEAN("Ocean", R.drawable.ic_launcher_ocean, "LauncherOcean"),
-    FOREST("Forest", R.drawable.ic_launcher_forest, "LauncherForest"),
-    SUNSET("Sunset", R.drawable.ic_launcher_sunset, "LauncherSunset"),
-    MONO("Mono", R.drawable.ic_launcher_mono, "LauncherMono");
+    OCEAN("Umi", R.drawable.ic_launcher_ocean, "LauncherOcean"),
+    FOREST("Matcha", R.drawable.ic_launcher_forest, "LauncherForest"),
+    SUNSET("Senja", R.drawable.ic_launcher_sunset, "LauncherSunset"),
+    MONO("Sumi", R.drawable.ic_launcher_mono, "LauncherMono");
 
     internal fun component(context: Context) = ComponentName(context, "com.utako.app.$alias")
 }

@@ -149,6 +149,8 @@ internal fun WelcomeStep(
     val intro = rememberEntrance()
     val signedInState = account?.signedIn
     val signedIn = signedInState?.collectAsStateWithLifecycle()?.value ?: false
+    // Google sign-in finishes in the browser: once the account flips to signed in, move on
+    LaunchedEffect(signedIn, supabase) { if (signedIn && supabase?.configured == true) onSignInDone() }
     Column(Modifier.fillMaxSize()) {
         TopRow(null, "", false, {})
         Collage(Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp), 440f) { Welcome(starters, intro) }

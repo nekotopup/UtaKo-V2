@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -94,6 +95,7 @@ import com.utako.app.data.nudgeShift
 import com.utako.app.data.shiftLabel
 import com.utako.app.data.LyricWord
 import com.utako.app.data.Lyrics
+import com.utako.app.data.LyricsStyle
 import com.utako.app.data.indexAt
 import com.utako.app.player.PlayerUiState
 import com.utako.app.ui.Icons
@@ -212,7 +214,7 @@ private fun DrawScope.drawLyric(layout: TextLayoutResult, line: LyricLine, rects
  * A page move ([bus]) starts every line [Shift.px] off its place and lets it travel home after its turn in the chain.
  */
 @Composable
-private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Long>, bus: ShiftBus, calm: Boolean, blurOn: Boolean, ink: Color, reading: () -> Boolean, textSize: Int, centered: Boolean, seekEnabled: Boolean, onClick: () -> Unit) {
+private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Long>, bus: ShiftBus, calm: Boolean, blurOn: Boolean, ink: Color, reading: () -> Boolean, textSize: Int, centered: Boolean, seekEnabled: Boolean, chat: Boolean, onClick: () -> Unit) {
     val offset = remember { Animatable(0f) }
     LaunchedEffect(bus, calm) {
         if (calm) { offset.snapTo(0f); return@LaunchedEffect }
@@ -228,6 +230,11 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
     val offsets = remember(line) { wordOffsets(line) }
     val boxes = remember(line.text) { Boxes() }
     val whole = remember(line) { wholeWords(line.words) }
+    val near = remember { derivedStateOf { abs(i - focus.value) < .8f } }
+    val scheme = MaterialTheme.colorScheme
+    val bubble = if (chat) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp))
+        .background(if (near.value) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh.copy(alpha = .72f))
+        .padding(horizontal = 14.dp, vertical = 6.dp) else Modifier
     Box(
         Modifier.fillMaxWidth()
             .graphicsLayer {
@@ -235,15 +242,16 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 translationY = offset.value
                 val s = if (calm) 1f else focusScale(d)
                 scaleX = s; scaleY = s
-                transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
+                transformOrigin = TransformOrigin(if (centered || chat) .5f else 0f, .5f)
                 renderEffect = if (blurOn && !reading()) blurOf(blurDp(d) * density) else null
             }
             .clickable(enabled = seekEnabled, onClickLabel = "Play from here", onClick = onClick),
+        contentAlignment = when { !chat -> Alignment.TopStart; i % 2 == 0 -> Alignment.CenterStart; else -> Alignment.CenterEnd },
     ) {
         // the text is laid out (and read out by a screen reader) here, but drawn by hand below
         Text(
             line.text,
-            Modifier.fillMaxWidth(if (centered) 1f else .9f).drawWithContent {
+            (if (chat) bubble else Modifier.fillMaxWidth(if (centered) 1f else .9f)).drawWithContent {
                 boxes.place(line, offsets)
                 val l = boxes.layout ?: return@drawWithContent
                 val d = if (calm) i - Math.round(focus.value).toFloat() else i - focus.value
@@ -269,7 +277,9 @@ internal fun LyricsLines(
     shift: Int = 0, onReading: (Boolean) -> Unit = {},
     textSize: Int = 26, lineSpacing: Int = 14, centered: Boolean = false,
     motion: Boolean = true, blur: Boolean = true, seekEnabled: Boolean = true, follow: Boolean = true,
+    style: LyricsStyle = LyricsStyle.LINES,
 ) {
+    val chat = style == LyricsStyle.CHAT
     val timed = lyrics as? Lyrics.Timed
     val lines = timed?.lines.orEmpty()
     // lyric times count from the whole song's start, the player from the trim's
@@ -333,16 +343,21 @@ internal fun LyricsLines(
     }
     LazyColumn(
         modifier.fillMaxSize().onSizeChanged { height = it.height }, state = list,
-        contentPadding = if (timed != null) PaddingValues(start = 24.dp, end = 24.dp, top = with(density) { rest.toDp() }, bottom = with(density) { (height * .7f).toDp() }) else PaddingValues(horizontal = 24.dp, vertical = 28.dp),
+        contentPadding = if (timed != null) PaddingValues(start = if (chat) 16.dp else 24.dp, end = if (chat) 16.dp else 24.dp, top = with(density) { rest.toDp() }, bottom = with(density) { (height * .7f).toDp() }) else PaddingValues(horizontal = if (chat) 16.dp else 24.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(lineSpacing.dp),
     ) {
         if (timed != null) itemsIndexed(timed.lines) { i, line ->
-            LyricRow(i, line, focus, smooth, bus, calm, blurOn, ink, { manual }, textSize, centered, seekEnabled) {
+            LyricRow(i, line, focus, smooth, bus, calm, blurOn, ink, { manual }, textSize, centered, seekEnabled, chat) {
                 manual = false
                 onSeek((line.atMs - trimStart - shift).coerceAtLeast(0))
             }
         }
-        else itemsIndexed((lyrics as Lyrics.Plain).lines) { _, line -> Text(line, style = BigLine) }
+        else itemsIndexed((lyrics as Lyrics.Plain).lines) { _, line ->
+            Text(
+                line, style = BigLine,
+                modifier = if (chat) Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 6.dp) else Modifier,
+            )
+        }
     }
 }
 

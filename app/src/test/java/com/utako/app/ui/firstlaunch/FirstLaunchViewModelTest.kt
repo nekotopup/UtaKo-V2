@@ -93,6 +93,14 @@ class FirstLaunchViewModelTest {
         vm.back(); assertEquals(Intro.WELCOME, vm.intro.value)
     }
 
+    @Test fun signingInSkipsTheNamePageOnlyWhenANameIsAlreadySaved() {
+        val vm = FirstLaunchViewModel(Source(), settings())
+        vm.afterSignIn(); assertEquals(Intro.NAME, vm.intro.value)
+        val saved = settings(); saved.setName("Ali")
+        val vm2 = FirstLaunchViewModel(Source(), saved)
+        vm2.afterSignIn(); assertEquals(Intro.DONE, vm2.intro.value); assertEquals("Ali", vm2.name.value)
+    }
+
     @Test fun anEmptyNameDoesNotContinueAndSkipKeepsNone() {
         val s = settings(); val vm = FirstLaunchViewModel(Source(), s)
         vm.startFresh(); vm.name.value = "   "; vm.saveName()

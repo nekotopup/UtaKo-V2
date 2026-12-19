@@ -126,6 +126,12 @@ class FirstLaunchViewModel(
     /** "Start fresh". */
     fun startFresh() { intro.value = Intro.NAME }
 
+    /** After signing in (or skipping it): ask for a name only when none is saved, otherwise straight to the artists. */
+    fun afterSignIn() {
+        if (cleanName(settings.name.value).isEmpty()) intro.value = Intro.NAME
+        else { name.value = settings.name.value; intro.value = Intro.DONE }
+    }
+
     /** "Continue" on the name page: the name is kept at once, as the artists are on theirs. */
     fun saveName() {
         if (cleanName(name.value).isEmpty()) return

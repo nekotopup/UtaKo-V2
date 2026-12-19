@@ -140,6 +140,7 @@ object Routes {
     const val SETTINGS_PHONE = "settings/phone"
     const val SETTINGS_LYRICS = "settings/lyrics"
     const val SETTINGS_PERF = "settings/perf"
+    const val SETTINGS_STREAK = "settings/streak"
     const val SETTINGS_ISLAND = "settings/island"
     const val SETTINGS_SEARCH = "settings/search"
     const val SETTINGS_ASK = "settings/ask"
@@ -148,6 +149,7 @@ object Routes {
     const val SETTINGS_CHANGELOG = "settings/changelog"
     const val ACCOUNT = "settings/account"
     const val PROFILE = "profile"
+    const val TITIK_TEMU = "profile/titik-temu"
     const val SAVED = "saved"
     const val PLAYLISTS = "playlists"
     const val PLAYLIST = "playlist/{id}"
@@ -265,6 +267,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     val position = remember { { positionState.value } }
     val saved by savedVm.saved.collectAsStateWithLifecycle()
     val homeStreak by settingsVm.streak.collectAsStateWithLifecycle()
+    val streakOnHome by c.settings.showStreakOnHome.collectAsStateWithLifecycle()
     val playlists by plVm.playlists.collectAsStateWithLifecycle()
     val save by npVm.save.collectAsStateWithLifecycle()
     val keepScreenOn by c.settings.keepScreenOn.collectAsStateWithLifecycle()
@@ -439,7 +442,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                 // not restored: a playlist left open on that tab would hide the sheet, which lives on the tab's first page
                                 importVm.open()
                                 nav.navigate(Routes.PLAYLISTS) { popUpTo(Routes.LISTEN) { saveState = true }; launchSingleTop = true }
-                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, streak = homeStreak, onRecoverStreak = { settingsVm.refreshStreak(recover = true) }, onRefreshStreak = { settingsVm.refreshStreak() }, onScrollProgress = { barScrollProgress = it }, listening = {
+                            }, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, artists = artistsHome, onOpenArtist = { nav.navigate(Routes.page(it.link)) }, onPickArtists = { pickArtists++ }, onOpenSettings = { nav.navigate(Routes.SETTINGS) }, streak = if (streakOnHome) homeStreak else null, onRecoverStreak = { settingsVm.refreshStreak(recover = true) }, onRefreshStreak = { settingsVm.refreshStreak() }, onScrollProgress = { barScrollProgress = it }, listening = {
                                 // both entrances in one card split by a wave; with nothing heard yet Your rotation isn't there and Radio is alone
                                 val heard by listeningRow.any.collectAsStateWithLifecycle()
                                 val stationOn = player.current?.takeIf { it.isRadio && player.isPlaying }?.title
@@ -484,6 +487,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_LYRICS) { com.utako.app.ui.settings.LyricsSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PERF) { com.utako.app.ui.settings.PerfSettings(settingsVm, { nav.popBackStack() }, inset) }
+                        composable(Routes.SETTINGS_STREAK) { com.utako.app.ui.settings.StreakSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_ISLAND) { com.utako.app.ui.settings.IslandPage(c.settings, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_SEARCH) { com.utako.app.ui.settings.SettingsSearch({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
                         composable(Routes.SETTINGS_ASK) { com.utako.app.ui.settings.AskPage({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
@@ -512,7 +516,20 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                             }
                             com.utako.app.ui.account.ProfileScreen(c.supabase, c.account, stats, homeStreak, { nav.popBackStack() }, inset,
                                 onSignOut = { nav.popBackStack(Routes.SETTINGS, inclusive = false) },
-                                onDeleteAccount = { nav.popBackStack(Routes.SETTINGS, inclusive = false) })
+                                onDeleteAccount = { nav.popBackStack(Routes.SETTINGS, inclusive = false) },
+                                onTitikTemu = { nav.navigate(Routes.TITIK_TEMU) })
+                        }
+                        composable(Routes.TITIK_TEMU) {
+                            val liked by remember { c.db.songs().observeSaved() }.collectAsStateWithLifecycle(emptyList())
+                            com.utako.app.ui.account.TitikTemuScreen(
+                                liked, { nav.popBackStack() }, inset,
+                                onInvite = {
+                                    val who = c.account.profile.value?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                        ?: c.settings.name.value.takeIf { it.isNotBlank() }
+                                    com.utako.app.ui.share.sendText(context, "Yuk dengerin bareng di Utako" + (who?.let { " — $it" } ?: "") + ". Lagu yang kita sama-sama suka ada di Titik Temu.")
+                                },
+                                onPlay = plVm::play,
+                            )
                         }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
                         composable(Routes.SEARCH) { SearchScreen(home, openMenu, inset, pageActions, onMood = { nav.navigate(Routes.mood(it)) { launchSingleTop = true } }, onScrollProgress = { barScrollProgress = it }) }
@@ -575,6 +592,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                 val lyricsFollow by c.settings.lyricsFollow.collectAsStateWithLifecycle()
                 val lyricsSoften by c.settings.lyricsSoften.collectAsStateWithLifecycle()
                 val lyricsTapSeek by c.settings.lyricsTapSeek.collectAsStateWithLifecycle()
+                val lyricsStyle by c.settings.lyricsStyle.collectAsStateWithLifecycle()
                 NowPlayingContent(
                     player, save,
                     onClose = { showPlayer = false }, onToggle = c.player::toggle, onNext = c.player::next, onPrev = c.player::previous,
@@ -582,7 +600,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     starred = player.current?.let { s -> radioStars.any { "radio:" + it.uuid == s.id } } == true,
                     onStar = { player.current?.takeIf { it.isRadio }?.let { s -> (radioStars.firstOrNull { "radio:" + it.uuid == s.id } ?: s.toStation()).let(c.radioFavourites::toggle) } },
                     ambient = ambient,
-                    lyricsSize = lyricsSize, lyricsSpacing = lyricsSpacing, lyricsFollow = lyricsFollow, lyricsSoften = lyricsSoften, lyricsTapSeek = lyricsTapSeek,
+                    lyricsSize = lyricsSize, lyricsSpacing = lyricsSpacing, lyricsFollow = lyricsFollow, lyricsSoften = lyricsSoften, lyricsTapSeek = lyricsTapSeek, lyricsStyle = lyricsStyle,
                     onPoster = { player.current?.let { picture = ShareTarget.of(it) } },
                     onSave = npVm::onSave, onMore = { player.current?.let { menu = MenuTarget(it, fromPlayer = true, queueIndex = player.currentIndex) } },
                     saved = saved.map { it.id }.toSet(), onPick = c.player::skipTo,

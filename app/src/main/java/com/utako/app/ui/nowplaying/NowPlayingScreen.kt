@@ -148,6 +148,7 @@ fun NowPlayingContent(
     ambient: Boolean = false,
     /** Lyrics look: letter size, line spacing, whether to follow, soften other lines and tap to seek. */
     lyricsSize: Int = 26, lyricsSpacing: Int = 14, lyricsFollow: Boolean = true, lyricsSoften: Boolean = true, lyricsTapSeek: Boolean = true,
+    lyricsStyle: com.utako.app.data.LyricsStyle = com.utako.app.data.LyricsStyle.LINES,
     /** The poster button in the bottom row: opens the Make a picture page for this song. */
     onPoster: () -> Unit = {},
 ) {
@@ -234,7 +235,7 @@ fun NowPlayingContent(
                 m, state, lyrics, onRetryLyrics, position, speed, lyricsShift, onLyricsShift, onLyricsSource, onSeek, onTrim, onQuality,
                 onToggle, onNext, onPrev, onShuffle, onRepeat, onMore, onMode, output, onOutput, saved, onPick, onSuggestionMore, onMove, onRemove,
                 if (ambientVisible && ambientColors != null) ambientInk(ambientColors, top) else top,
-                lyricsSize, lyricsSpacing, lyricsFollow, lyricsSoften, lyricsTapSeek, onPoster,
+                lyricsSize, lyricsSpacing, lyricsFollow, lyricsSoften, lyricsTapSeek, lyricsStyle, onPoster,
             )
             }
         }
@@ -514,6 +515,7 @@ private fun ModeView(
     onMode: (NowPlayingMode) -> Unit, output: OutputInfo, onOutput: () -> Unit,
     saved: Set<String>, onPick: (Int) -> Unit, onSuggestionMore: (Int) -> Unit, onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit, rowColor: Color,
     lyricsSize: Int = 26, lyricsSpacing: Int = 14, lyricsFollow: Boolean = true, lyricsSoften: Boolean = true, lyricsTapSeek: Boolean = true,
+    lyricsStyle: com.utako.app.data.LyricsStyle = com.utako.app.data.LyricsStyle.LINES,
     onPoster: () -> Unit = {},
 ) {
     val song = state.current ?: return
@@ -552,7 +554,7 @@ private fun ModeView(
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges().nestedScroll(hider)) {
             if (mode == NowPlayingMode.Lyrics) {
                 if (ready != null) LyricsLines(state, position, ready, onSeek, speed = speed, shift = shift, onReading = { if (!it) hider.hidden = false },
-                    textSize = lyricsSize, lineSpacing = lyricsSpacing, follow = lyricsFollow, blur = lyricsSoften, seekEnabled = lyricsTapSeek)
+                    textSize = lyricsSize, lineSpacing = lyricsSpacing, follow = lyricsFollow, blur = lyricsSoften, seekEnabled = lyricsTapSeek, style = lyricsStyle)
                 else Column(Modifier.fillMaxWidth().padding(24.dp)) {
                     Text(
                         when (lyrics) { LyricsUi.Loading -> "Looking for lyrics…"; LyricsUi.Failed -> "Couldn't load lyrics. Check your connection."; else -> "No lyrics for this song." },

@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The Dynamic Island: a small pill over other apps showing the current song.
- * Owned by PlaybackService; shows only while the island setting is on and the overlay permission is granted.
+ * Owned by PlaybackService; shows whenever the island setting is on and the overlay permission is granted,
+ * with "Utako" while nothing plays.
  */
 @UnstableApi
 internal class IslandOverlay(
@@ -43,24 +44,20 @@ internal class IslandOverlay(
     private var wm: WindowManager? = null
     private var view: ComposeView? = null
     private var showing = false
-    /** True while a song plays; the pill hides when nothing plays, like Auvalys. */
-    private var playingNow = false
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            playingNow = player.currentMediaItem != null
             song.value = songOf(player.currentMediaItemIndex)
             rebuild()
         }
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-            song.value = songOf(player.currentMediaItemIndex)
+            song.value = if (mediaItem != null) songOf(player.currentMediaItemIndex) else null
             rebuild()
         }
     }
 
     init {
         player.addListener(listener)
-        playingNow = player.currentMediaItem != null
         song.value = songOf(player.currentMediaItemIndex)
         scope.launch {
             settings.island.collectLatest { on ->
@@ -69,12 +66,12 @@ internal class IslandOverlay(
         }
     }
 
-    /** Re-add the view whenever a setting or the song changed; cheap, only while a song plays. */
+    /** Re-add the view whenever a setting or the song changed; cheap. */
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     private fun rebuild() {
         runCatching {
             remove()
-            if (!settings.island.value || !playingNow) return@runCatching
+            if (!settings.island.value) return@runCatching
             val manager = wm ?: context.getSystemService(WindowManager::class.java) ?: return@runCatching
             if (!AndroidSettings.canDrawOverlays(context)) return@runCatching
             val content = settings.islandContent.value

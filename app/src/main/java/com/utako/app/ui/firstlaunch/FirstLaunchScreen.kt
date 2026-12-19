@@ -112,7 +112,7 @@ fun FirstLaunchScreen(
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         val starters by vm.starters.collectAsStateWithLifecycle()
         if (intro == Intro.WELCOME) {
-            WelcomeStep(starters, onFresh = vm::startFresh, onRestore = onRestore, supabase = supabase, account = account, onSignInDone = { vm.startFresh() })
+            WelcomeStep(starters, onFresh = vm::startFresh, onRestore = onRestore, supabase = supabase, account = account, onSignInDone = { vm.afterSignIn() })
         } else if (intro == Intro.NAME) {
             val name by vm.name.collectAsStateWithLifecycle()
             NameStep(name, { vm.name.value = it }, "1 of 3", onContinue = vm::saveName, onSkip = vm::skipName)
