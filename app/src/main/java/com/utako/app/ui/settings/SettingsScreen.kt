@@ -249,9 +249,9 @@ internal fun Item(
 
 /** A small row of choices, one picked. */
 @Composable
-internal fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier, fill: Boolean = false, onPick: (Int) -> Unit) {
+internal fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier, fill: Boolean = false, inline: Boolean = false, onPick: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    if (options.size > 3) {
+    if (options.size > 3 && !inline) {
         // more than three choices read better as a dropdown than as slivers
         var open by remember { mutableStateOf(false) }
         Box(modifier) {

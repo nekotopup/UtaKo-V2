@@ -132,7 +132,7 @@ fun App(services: Services, startOn: Route = Route.Home, initialQuery: String = 
     // the welcome shows once, on an empty library that never saw it
     val lib = services.library
     var welcomed by remember { mutableStateOf(false) }
-    val fresh by produceState<Boolean?>(null, services) { value = !lib.settings.firstLaunchSeen.value && isFreshInstall(true, lib.db.history(), lib.db.songs(), lib.db.playlists()) }
+    val fresh by produceState<Boolean?>(null, services) { value = !lib.settings.firstLaunchSeen.value && isFreshInstall(lib.db.history(), lib.db.songs(), lib.db.playlists()) }
     val live by services.player.state.collectAsState()
     // nothing queued yet, but a song was played before: show it, paused, so the panel and the bar are not empty
     val recent by lib.db.history().observeRecent().collectAsState(emptyList())

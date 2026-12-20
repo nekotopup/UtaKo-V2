@@ -206,7 +206,7 @@ fun EqualizerScreen(settings: Settings, tap: SpectrumTap, autoEq: AutoEqSource, 
                     Switch(on, null, colors = switchColors())
                 }
             }
-            Segments(TABS.mapIndexed { i, name -> if (i == 3 && !tune.neutral) "$name •" else name }, tab, Modifier.padding(top = 14.dp).fillMaxWidth(), fill = true) { tab = it }
+            Segments(TABS.mapIndexed { i, name -> if (i == 3 && !tune.neutral) "$name •" else name }, tab, Modifier.padding(top = 14.dp).fillMaxWidth(), fill = true, inline = true) { tab = it }
             Column(Modifier.padding(top = 18.dp)) {
                 if (tab != 3) Column(Modifier.alpha(dim)) {
                 Label("Presets") {
