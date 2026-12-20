@@ -8,6 +8,7 @@
   ],
   "rewrites": [
     { "source": "/:lang(id|en|ja)/library/", "destination": "/library" },
+    { "source": "/v1/update/download/", "destination": "/api/download" },
     { "source": "/:lang(id|en|ja)/music/", "destination": "/music" },
     { "source": "/:lang(id|en|ja)/account/", "destination": "/account" },
     { "source": "/:lang(id|en|ja)/playlist/", "destination": "/playlist" },

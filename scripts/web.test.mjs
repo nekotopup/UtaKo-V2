@@ -199,6 +199,19 @@ const apiSource = await readFile(new URL('api/ytmusic.js', root), 'utf8');
 assert.match(apiSource, /youtubei\/v1\/search/, 'search uses YouTube Music search');
 assert.match(apiSource, /EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D/, 'search asks for songs only');
 assert.match(apiSource, /url\.searchParams\.get\('q'\)/, 'the API accepts a search query');
+const download = await import('../web/api/download.js');
+assert.equal(rewrites.find(r => r.source === '/v1/update/download/')?.destination, '/api/download', 'update download route');
+const sampleReleases = [
+  { draft: true, assets: [{ name: 'Utako-9.9.9-android.apk', browser_download_url: 'https://example/draft.apk' }] },
+  { prerelease: true, assets: [{ name: 'Utako-9.9.8-android.apk', browser_download_url: 'https://example/pre.apk' }] },
+  { assets: [
+    { name: 'Utako-1.6.4-windows-x64.msi', browser_download_url: 'https://example/win.msi' },
+    { name: 'Utako-1.6.4-android.apk', browser_download_url: 'https://example/android.apk' },
+  ] },
+];
+assert.equal(download.pickAsset(sampleReleases, 'android'), 'https://example/android.apk');
+assert.equal(download.pickAsset(sampleReleases, 'windows'), 'https://example/win.msi');
+assert.equal(download.pickAsset(sampleReleases, 'linux'), null);
 // Google is the only sign-in option; callbacks use a one-time PKCE verifier.
 assert.match(lib, /id="googleSignIn"/);
 assert.doesNotMatch(lib, /authForm|id="(?:email|password|switch)"/);
