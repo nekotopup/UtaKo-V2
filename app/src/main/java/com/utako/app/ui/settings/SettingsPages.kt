@@ -331,8 +331,8 @@ fun AboutSettings(updates: com.utako.app.data.Updates, errorLog: com.utako.app.d
         }
         AboutHero()
         Group("Media sosial") {
-            SocialRow("Telegram", "@ryuzinetshh")
-            SocialRow("TikTok", "@dappxml29")
+            SocialRow("Facebook", "@nathandxd")
+            SocialRow("TikTok", "@nathan_xd39")
         }
         Button(
             onClick = { runCatching { links.openUri("https://tako.id/nekosupply") } },
@@ -366,7 +366,7 @@ private fun AboutHero() {
             ),
         )
         androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(20.dp)) {
-            Text("DAPZ.DEV", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color.White)
+            Text("Nakooo.", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color.White)
             Text("Pembuat", style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = .72f))
         }
         androidx.compose.foundation.Image(
@@ -380,7 +380,7 @@ private fun AboutHero() {
 private fun SocialRow(name: String, handle: String) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     val url = when (name) {
-        "Telegram" -> "https://t.me/${handle.removePrefix("@")}"
+        "Facebook" -> "https://www.facebook.com/${handle}"
         "TikTok" -> "https://www.tiktok.com/${handle}"
         else -> return
     }
