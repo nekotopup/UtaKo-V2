@@ -232,14 +232,10 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
     val whole = remember(line) { wholeWords(line.words) }
     val near = remember { derivedStateOf { abs(i - focus.value) < .8f } }
     val scheme = MaterialTheme.colorScheme
-    // chat: the right-hand bubble takes the app's colour palette; the left keeps the plain surface
-    val right = chat && i % 2 == 1
-    val bubble = if (chat) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(18.dp))
-        .background(
-            if (right) scheme.primary.copy(alpha = if (near.value) 1f else .72f)
-            else if (near.value) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh.copy(alpha = .72f),
-        )
-        .padding(horizontal = 14.dp, vertical = 6.dp) else Modifier
+    // chat: semua gelembung rata kiri dengan nada gelap, seperti gaya chat Auvalys
+    val right = false
+    val chatBg = if (near.value) scheme.surfaceContainerHighest.copy(alpha = .92f) else scheme.surfaceContainerHigh.copy(alpha = .55f)
+    val bubble = if (chat) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(chatBg).padding(horizontal = 16.dp, vertical = 8.dp) else Modifier
     Box(
         Modifier.fillMaxWidth()
             .graphicsLayer {
@@ -251,22 +247,58 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 renderEffect = if (blurOn && !reading()) blurOf(blurDp(d) * density) else null
             }
             .clickable(enabled = seekEnabled, onClickLabel = "Play from here", onClick = onClick),
-        contentAlignment = when { !chat -> Alignment.TopStart; i % 2 == 0 -> Alignment.CenterStart; else -> Alignment.CenterEnd },
+        contentAlignment = when { !chat -> Alignment.TopStart; else -> Alignment.CenterStart },
     ) {
         // the text is laid out (and read out by a screen reader) here, but drawn by hand below
+    if (chat) {
+        Column(bubble) {
+            Text(
+                line.text,
+                Modifier.fillMaxWidth().drawWithContent {
+                    boxes.place(line, offsets)
+                    val l = boxes.layout ?: return@drawWithContent
+                    val d = if (calm) i - Math.round(focus.value).toFloat() else i - focus.value
+                    val p = if (abs(d) < 2f) pos.value else if (d > 0) Long.MIN_VALUE / 2 else Long.MAX_VALUE / 2
+                    drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, ink)
+                },
+                style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
+                onTextLayout = { boxes.set(it, line, offsets) },
+            )
+            val rom = romaji(line.text)
+            if (rom != null) Text(rom, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = ink.copy(alpha = .55f))
+            if (rom != null) {
+                var translated by remember(line.text) { mutableStateOf<String?>(null) }
+                LaunchedEffect(line.text) {
+                    translated = runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val q = java.net.URLEncoder.encode(line.text, "UTF-8")
+                            val conn = java.net.URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=id&dt=t&q=$q").openConnection() as java.net.HttpURLConnection
+                            conn.connectTimeout = 4000; conn.readTimeout = 4000
+                            val body = conn.inputStream.bufferedReader().use { it.readText() }
+                            val sb = StringBuilder()
+                            val parts = org.json.JSONArray(body).optJSONArray(0)
+                            if (parts != null) for (i in 0 until parts.length()) sb.append(parts.optJSONArray(i)?.optString(0).orEmpty())
+                            sb.toString().trim().takeIf { it.isNotBlank() && it != line.text }
+                        }
+                    }.getOrNull()
+                }
+                translated?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = ink.copy(alpha = .72f)) }
+            }
+        }
+    } else {
         Text(
             line.text,
             (if (chat) bubble else Modifier.fillMaxWidth(if (centered) 1f else .9f)).drawWithContent {
                 boxes.place(line, offsets)
                 val l = boxes.layout ?: return@drawWithContent
                 val d = if (calm) i - Math.round(focus.value).toFloat() else i - focus.value
-                // lines well away from the focus are plainly unsung or sung: they don't watch the clock, so they don't redraw every frame
                 val p = if (abs(d) < 2f) pos.value else if (d > 0) Long.MIN_VALUE / 2 else Long.MAX_VALUE / 2
-                // while the reader scrolls by hand nothing is blurred or dimmed beyond a line away
                 drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, if (right) scheme.onPrimary else ink)
             },
-            style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start), onTextLayout = { boxes.set(it, line, offsets) },
+            style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start),
+            onTextLayout = { boxes.set(it, line, offsets) },
         )
+    }
     }
 }
 
@@ -404,3 +436,34 @@ private fun TimingButton(text: String, label: String, onClick: () -> Unit) {
 }
 
 private val BigLine @Composable get() = MaterialTheme.typography.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+
+/** Simple kana -> romaji for the chat lyric subline; null when the line has no kana. */
+internal fun romaji(text: String): String? {
+    if (text.none { it in '\u3040'..'\u30FF' }) return null
+    val table = mapOf(
+        "??" to "kya", "??" to "kyu", "??" to "kyo", "??" to "sha", "??" to "shu", "??" to "sho",
+        "??" to "cha", "??" to "chu", "??" to "cho", "??" to "nya", "??" to "nyu", "??" to "nyo",
+        "??" to "hya", "??" to "hyu", "??" to "hyo", "??" to "mya", "??" to "myu", "??" to "myo",
+        "??" to "rya", "??" to "ryu", "??" to "ryo", "??" to "gya", "??" to "gyu", "??" to "gyo",
+        "??" to "ja", "??" to "ju", "??" to "jo", "??" to "bya", "??" to "byu", "??" to "byo",
+        "??" to "pya", "??" to "pyu", "??" to "pyo", "?" to "",
+        "?" to "a", "?" to "i", "?" to "u", "?" to "e", "?" to "o", "?" to "ka", "?" to "ki", "?" to "ku", "?" to "ke", "?" to "ko",
+        "?" to "sa", "?" to "shi", "?" to "su", "?" to "se", "?" to "so", "?" to "ta", "?" to "chi", "?" to "tsu", "?" to "te", "?" to "to",
+        "?" to "na", "?" to "ni", "?" to "nu", "?" to "ne", "?" to "no", "?" to "ha", "?" to "hi", "?" to "fu", "?" to "he", "?" to "ho",
+        "?" to "ma", "?" to "mi", "?" to "mu", "?" to "me", "?" to "mo", "?" to "ya", "?" to "yu", "?" to "yo",
+        "?" to "ra", "?" to "ri", "?" to "ru", "?" to "re", "?" to "ro", "?" to "wa", "?" to "o", "?" to "n",
+        "?" to "ga", "?" to "gi", "?" to "gu", "?" to "ge", "?" to "go", "?" to "za", "?" to "ji", "?" to "zu", "?" to "ze", "?" to "zo",
+        "?" to "da", "?" to "ji", "?" to "zu", "?" to "de", "?" to "do", "?" to "ba", "?" to "bi", "?" to "bu", "?" to "be", "?" to "bo",
+        "?" to "pa", "?" to "pi", "?" to "pu", "?" to "pe", "?" to "po", "?" to "",
+    )
+    val sb = StringBuilder()
+    var i = 0
+    val s = text.map { if (it in '\u30A0'..'\u30FF') (it.code - 0x60).toChar() else it }.joinToString("")
+    while (i < s.length) {
+        val two = if (i + 1 < s.length) s.substring(i, i + 2) else ""
+        val hit = table[two] ?: table[s[i].toString()]
+        if (hit != null) { sb.append(hit); i += if (table[two] != null) 2 else 1 }
+        else { sb.append(s[i]); i++ }
+    }
+    return sb.toString().trim().ifEmpty { null }
+}

@@ -146,33 +146,50 @@ internal fun WelcomeStep(
     onSignInDone: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val intro = rememberEntrance()
     val signedInState = account?.signedIn
     val signedIn = signedInState?.collectAsStateWithLifecycle()?.value ?: false
     // Google sign-in finishes in the browser: once the account flips to signed in, move on
     LaunchedEffect(signedIn, supabase) { if (signedIn && supabase?.configured == true) onSignInDone() }
-    Column(Modifier.fillMaxSize()) {
-        TopRow(null, "", false, {})
-        Collage(Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp), 440f) { Welcome(starters, intro) }
-        // the splash reads where the words end up, before their rise
-        Column(Modifier.splashTarget("welcome").graphicsLayer { translationY = (1 - ease(intro.seg(.1f, .6f))) * 42.dp.toPx(); alpha = ease(intro.seg(.1f, .5f)) }) {
-            Text(welcomeHeading(scheme.primary), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = BigHeading)
-            Text(WELCOME_QUESTION, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
-        }
-        Foot {
-            if (supabase != null && supabase.configured && !signedIn) {
-                // first launch asks for Google sign-in; "Nanti saja" skips it
-                com.utako.app.ui.settings.GoogleEmailSignIn(supabase)
-                Text(
-                    "Nanti saja",
-                    Modifier.padding(top = 10.dp).clickable(role = Role.Button, onClick = onSignInDone).padding(horizontal = 6.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant,
-                )
-            } else {
-                Pill(null, "Start fresh", scheme.primary, scheme.onPrimary, onFresh, Modifier.fillMaxWidth().splashTarget("fresh"))
-                if (onRestore != null) Pill(null, "Restore a backup", scheme.surfaceContainerHigh, scheme.onSurface, onRestore, Modifier.fillMaxWidth().padding(top = 10.dp))
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.weight(1f))
+        // Auvalys-style animated mark: three bars and an arc that rise once
+        val rise = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { rise.animateTo(1f, tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        Canvas(Modifier.size(112.dp)) {
+            val p = rise.value
+            val w = size.width
+            val barW = w * .12f
+            val gap = w * .08f
+            val color = scheme.primary
+            for (i in 0..2) {
+                val target = floatArrayOf(.42f, .8f, .56f)[i]
+                val h = size.height * target * p
+                val x = w / 2f + (i - 1) * (barW + gap) - barW / 2f
+                drawRoundRect(color, topLeft = Offset(x, (size.height * .62f) - h), size = androidx.compose.ui.geometry.Size(barW, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f))
             }
+            drawArc(color, startAngle = 200f, sweepAngle = 140f * p, useCenter = false, topLeft = Offset(w * .14f, w * .14f), size = androidx.compose.ui.geometry.Size(w * .72f, w * .72f), style = Stroke(w * .07f, cap = StrokeCap.Round))
         }
+        Spacer(Modifier.height(36.dp))
+        Text(
+            "Dengar sepuasnya.",
+            fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.weight(1.3f))
+        if (supabase != null && supabase.configured && !signedIn) {
+            com.utako.app.ui.settings.GoogleEmailSignIn(supabase)
+            Text(
+                "Lewati", Modifier.padding(top = 8.dp).clickable(role = Role.Button, onClick = onSignInDone).padding(horizontal = 16.dp, vertical = 14.dp),
+                style = MaterialTheme.typography.titleSmall, color = scheme.onSurface,
+            )
+        } else {
+            Pill(null, "Lanjut", scheme.primary, scheme.onPrimary, onFresh, Modifier.fillMaxWidth().splashTarget("fresh"))
+            if (onRestore != null) Pill(null, "Pulihkan cadangan", scheme.surfaceContainerHigh, scheme.onSurface, onRestore, Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 

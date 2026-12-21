@@ -479,7 +479,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                             LaunchedEffect(Unit) { com.utako.app.data.spotifried.enqueueYearLookup(context) }
                             com.utako.app.ui.spotifried.SpotifriedScreen(vm, { nav.popBackStack() }, inset)
                         }
-                        composable(Routes.LISTEN_TOGETHER) { com.utako.app.ui.listentogether.ListenTogetherScreen(c.listenTogether, c.player, { nav.popBackStack() }, inset, search = c.source::search) }
+                        composable(Routes.LISTEN_TOGETHER) { com.utako.app.ui.listentogether.ListenTogetherScreen(c.listenTogether, c.player, { nav.popBackStack() }, inset, search = c.source::search, supabase = c.supabase) }
                         composable(Routes.SETTINGS) { SettingsScreen(settingsVm, { nav.popBackStack() }, inset, { nav.navigate(it) }, updates = c.updates, onBottomChanged = { settingsAtBottom = it }) }
                         composable(Routes.SETTINGS_SOUND) { com.utako.app.ui.settings.SoundSettings(settingsVm, c.playbackOutput, { nav.popBackStack() }, inset, { nav.navigate(Routes.EQUALIZER) }) }
                         composable(Routes.SETTINGS_LOOK) { com.utako.app.ui.settings.LookSettings(settingsVm, { nav.popBackStack() }, inset) }
@@ -528,6 +528,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                     com.utako.app.ui.share.sendText(context, "Yuk dengerin bareng di Utako" + (who?.let { " — $it" } ?: "") + ". Lagu yang kita sama-sama suka ada di Titik Temu.")
                                 },
                                 onPlay = plVm::play,
+                                supabase = c.supabase,
                             )
                         }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
@@ -650,8 +651,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
         menu?.let { target ->
             val isSaved = saved.any { it.id == target.song.id }
             val actions = buildList {
-                add(MenuAction("Add to playlist", Icons.Plus) { addTo = target.song })
-                if (!target.song.isLocal) add(if (isSaved) MenuAction("Remove from saved", Icons.Trash) { savedVm.remove(target.song.id) } else MenuAction("Save on this phone", Icons.Download) { savedVm.save(target.song) })
+                add(MenuAction("Masukkan ke playlist", Icons.Plus) { addTo = target.song })
+                if (!target.song.isLocal) add(if (isSaved) MenuAction("Hapus dari lagu disukai", Icons.Trash) { savedVm.remove(target.song.id) } else MenuAction("Unduh", Icons.Download) { savedVm.save(target.song) })
                 // copies a saved song out to the Music folder; a song already there is left alone, not copied twice
                 suspend fun copyOut(song: com.utako.app.data.source.Song) {
                     val where = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -667,8 +668,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                 if (!isSaved && !target.song.isLocal && com.utako.app.data.canExport) add(MenuAction("Save and export to Music folder", Icons.Download) {
                     scope.launch { c.downloads.save(target.song); copyOut(target.song) }
                 })
-                add(MenuAction("Share", Icons.Share) { shareSong = target.song })
-                add(MenuAction("Make a poster", Icons.Picture) { poster = ShareTarget.of(target.song) })
+                add(MenuAction("Bagikan", Icons.Share) { shareSong = target.song })
+                add(MenuAction("Buat poster", Icons.Picture) { poster = ShareTarget.of(target.song) })
                 target.playlistId?.let { pid -> add(MenuAction("Remove from this playlist", Icons.Trash) { plVm.removeSong(pid, target.song.id) }) }
                 if (target.fromPlayer) {
                     val left = when (sleep) {
@@ -677,8 +678,8 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         SleepState.Off -> ""
                     }
                     add(MenuAction("Keep screen on", Icons.ScreenOn, lineAbove = true, switch = keepScreenOn) { c.settings.setKeepScreenOn(!keepScreenOn) })
-                    add(MenuAction("Sleep timer$left", Icons.Clock) { showSleep = true })
-                    add(MenuAction("Sound style", Icons.Sparkle) { showSoundStyle = true })
+                    add(MenuAction("Timer tidur$left", Icons.Clock) { showSleep = true })
+                    add(MenuAction("Atur suara", Icons.Sparkle) { showSoundStyle = true })
                     add(MenuAction("Speed and pitch" + (speedLabel?.let { " · $it" } ?: ""), Icons.Speed) { showSpeed = true })
                     add(MenuAction(if (note == null) "Add a note" else "Edit note", Icons.Edit) { editNote = target.song to note.orEmpty() })
                     // Trim: only here, as setting a point needs the song playing. Once trimmed, the sheet moves the points.
@@ -784,6 +785,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     if (!showOutputPicker(context)) scope.launch { snackbar.showSnackbar("Can't open the output choice here") }
                 },
                 onPipeline = { showOutput = false; showAudioPath = true },
+                onListenTogether = { showOutput = false; nav.navigate(Routes.LISTEN_TOGETHER) },
             ) { showOutput = false }
         }
     }

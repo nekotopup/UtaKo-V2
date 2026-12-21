@@ -193,7 +193,7 @@ class HomeScreenTest {
         val lists = listOf(PlaylistWithCounts(1, "Mine", 3, 0, 1))
         compose.setContent { MusicTheme { HomeContent(if (loading) emptyList() else many(8), emptySet(), { _, _, _ -> }, {}, loading = loading, mostPlayed = if (loading) emptyList() else many(6), playlists = if (loading) emptyList() else lists) } }
         compose.mainClock.advanceTimeBy(300)
-        val heads = listOf("Recently played", "Your playlists", "Most played", "Keep listening")
+        val heads = listOf("Recently played", "Keep listening", "Your playlists", "Most played")
         assertTrue(loadingNodes() > 0)
         compose.onAllNodesWithText("Moods and genres").assertCountEquals(0)
         val shapeTops = heads.map { top(it) }

@@ -59,6 +59,29 @@ fun ProfileScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var bannerBusy by remember { mutableStateOf(false) }
+    val bannerPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            bannerBusy = true
+            scope.launch {
+                try {
+                    val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                        supabase.uploadImage("banners", bytes, mime)
+                        account.refreshAccount()
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    bannerBusy = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(profile) {
         name = profile?.name.orEmpty()
@@ -76,6 +99,29 @@ fun ProfileScreen(
                 }
             }
             return@LazyColumn
+        }
+
+        // banner above the avatar, like Auvalys' profile header
+        val banner = profile?.bannerUrl
+        if (banner != null) item {
+            Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh), Alignment.Center) {
+                Cover("banner", banner, null, 120.dp, shape = RoundedCornerShape(16.dp))
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        bannerPicker.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    }
+                },
+                enabled = !bannerBusy,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            ) { Text(if (bannerBusy) "Mengunggah banner…" else if (banner != null) "Ganti banner" else "Tambah banner") }
         }
 
         // avatar + name + username

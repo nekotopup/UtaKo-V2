@@ -44,9 +44,10 @@ data class Session(
     val displayName: String? = null,
     val avatarUrl: String? = null,
     val username: String? = null,
+    val bannerUrl: String? = null,
 )
 
-data class GoogleProfile(val email: String, val name: String?, val avatarUrl: String?, val username: String? = null)
+data class GoogleProfile(val email: String, val name: String?, val avatarUrl: String?, val username: String? = null, val bannerUrl: String? = null)
 
 class AuthError(message: String) : Exception(message)
 
@@ -76,7 +77,7 @@ class Supabase(
     val email: String? get() = session?.email
     val userId: String? get() = session?.userId
     val providerToken: String? get() = session?.providerToken
-    val profile: GoogleProfile? get() = session?.let { GoogleProfile(it.email, it.displayName, it.avatarUrl, it.username) }
+    val profile: GoogleProfile? get() = session?.let { GoogleProfile(it.email, it.displayName, it.avatarUrl, it.username, it.bannerUrl) }
 
     @Synchronized private fun persist(value: JSONObject) {
         val text = value.takeIf { it.length() > 0 }?.toString()
@@ -214,7 +215,7 @@ class Supabase(
             if (code !in 200..299) { log("session ended: $code"); keep(null); return@withLock null }
             val renewed = parseSessionOrNull(text)?.takeIf { it.userId == s.userId } ?: return@withLock null
             renewed.copy(providerToken = s.providerToken, displayName = renewed.displayName ?: s.displayName,
-                avatarUrl = renewed.avatarUrl ?: s.avatarUrl).also(::keep).access
+                avatarUrl = renewed.avatarUrl ?: s.avatarUrl, bannerUrl = renewed.bannerUrl ?: s.bannerUrl).also(::keep).access
         }
     }
 
@@ -223,13 +224,17 @@ class Supabase(
     suspend fun patch(path: String, body: Any): String = patch(path, body, userId ?: throw AuthError("Sign in first"))
     suspend fun delete(path: String): String = delete(path, userId ?: throw AuthError("Sign in first"))
 
-    /** Change the signed-in user's display name and username in Supabase auth. Null keeps the current value. */
-    suspend fun updateProfile(name: String?, username: String?): String = mutex.withLock {
+    /** Calls a Postgres function guarded by RLS/auth (used by the Utako social backend). */
+    suspend fun socialRpc(name: String, args: JSONObject = JSONObject()): String = insert("rpc/$name", args)
+
+    /** Change the signed-in user's display name, username and banner in Supabase auth. Null keeps the current value. */
+    suspend fun updateProfile(name: String?, username: String?, bannerUrl: String? = null): String = mutex.withLock {
         session ?: throw AuthError("Sign in first")
         val token = accessToken() ?: throw AuthError("Sign in first")
         val body = JSONObject().put("data", JSONObject().apply {
             name?.let { put("full_name", it) }
             username?.let { put("user_name", it) }
+            bannerUrl?.let { put("banner_url", it) }
         })
         val (code, text) = withContext(Dispatchers.IO) {
             client.newCall(
@@ -244,9 +249,48 @@ class Supabase(
                 displayName = profileName(user) ?: session!!.displayName,
                 avatarUrl = profileAvatar(user) ?: session!!.avatarUrl,
                 username = profileUsername(user) ?: session!!.username,
+                bannerUrl = profileBanner(user) ?: session!!.bannerUrl,
             ).also(::keep)
         }
         text
+    }
+
+    /** Uploads a profile image (avatars/banners bucket) and returns its public URL. */
+    suspend fun uploadImage(bucket: String, bytes: ByteArray, contentType: String = "image/jpeg"): String = mutex.withLock {
+        session ?: throw AuthError("Sign in first")
+        val token = accessToken() ?: throw AuthError("Sign in first")
+        val uid = session!!.userId
+        val ext = if (contentType.contains("png")) "png" else "jpg"
+        val path = "$uid/${System.currentTimeMillis()}.$ext"
+        val (code, text) = withContext(Dispatchers.IO) {
+            client.newCall(
+                Request.Builder().url("$url/storage/v1/object/$bucket/$path")
+                    .header("apikey", key).header("Authorization", "Bearer $token").header("Content-Type", contentType)
+                    .put(bytes.toRequestBody(contentType.toMediaType())).build(),
+            ).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+        if (code !in 200..299) throw AuthError(messageOf(text, code))
+        val publicUrl = "$url/storage/v1/object/public/$bucket/$path"
+        val field = when (bucket) { "avatars" -> "avatar_url"; "banners" -> "banner_url"; else -> "avatar_url" }
+        val body = JSONObject().put("data", JSONObject().put(field, publicUrl))
+        val (c2, t2) = withContext(Dispatchers.IO) {
+            client.newCall(
+                Request.Builder().url("$url/auth/v1/user").header("apikey", key).header("Authorization", "Bearer $token")
+                    .put(body.toString().toRequestBody(json)).build(),
+            ).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+        if (c2 !in 200..299) throw AuthError(messageOf(t2, c2))
+        @Suppress("UNCHECKED_CAST")
+        synchronized(this) {
+            session = session!!.let { s ->
+                when (bucket) {
+                    "avatars" -> s.copy(avatarUrl = publicUrl)
+                    "banners" -> s.copy(bannerUrl = publicUrl)
+                    else -> s
+                }
+            }.also(::keep)
+        }
+        publicUrl
     }
 
     /** Delete the signed-in user's account through Supabase auth. The caller signs out afterwards. */
@@ -313,25 +357,28 @@ class Supabase(
             System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000,
             o.optString("provider_token").takeIf { it.isNotBlank() },
             profileName(o.optJSONObject("user")), profileAvatar(o.optJSONObject("user")),
-            profileUsername(o.optJSONObject("user")),
+            profileUsername(o.optJSONObject("user")), profileBanner(o.optJSONObject("user")),
         )
     }.getOrNull()
 
     private fun encodeSession(s: Session) = JSONObject().put("access_token", s.access).put("refresh_token", s.refresh)
         .put("expires_at", s.expiresAt).put("provider_token", s.providerToken)
         .put("user", JSONObject().put("id", s.userId).put("email", s.email)
-            .put("user_metadata", JSONObject().put("full_name", s.displayName).put("avatar_url", s.avatarUrl).put("user_name", s.username))).toString()
+            .put("user_metadata", JSONObject().put("full_name", s.displayName).put("avatar_url", s.avatarUrl).put("user_name", s.username).put("banner_url", s.bannerUrl))).toString()
 
     private fun decodeSession(text: String) = JSONObject(text).let {
         Session(it.getString("access_token"), it.optString("refresh_token").takeIf { v -> v.isNotBlank() },
             it.optJSONObject("user")?.optString("id").orEmpty(), it.optJSONObject("user")?.optString("email").orEmpty(),
             it.optLong("expires_at"), it.optString("provider_token").takeIf { v -> v.isNotBlank() },
             profileName(it.optJSONObject("user")), profileAvatar(it.optJSONObject("user")),
-            profileUsername(it.optJSONObject("user")))
+            profileUsername(it.optJSONObject("user")), profileBanner(it.optJSONObject("user")))
     }
 
     private fun metadata(user: JSONObject?, vararg keys: String): String? = user?.optJSONObject("user_metadata")?.let { meta ->
         keys.firstNotNullOfOrNull { key -> meta.optString(key).takeIf { it.isNotBlank() && it != "null" } }
+    }
+    private fun profileBanner(user: JSONObject?) = metadata(user, "banner_url")?.takeIf {
+        runCatching { URI(it).let { uri -> uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null } }.getOrDefault(false)
     }
     private fun profileName(user: JSONObject?) = metadata(user, "full_name", "name")
     private fun profileUsername(user: JSONObject?) = metadata(user, "user_name")

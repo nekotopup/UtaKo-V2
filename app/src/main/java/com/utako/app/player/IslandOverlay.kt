@@ -555,18 +555,16 @@ internal class IslandOverlay(
             val radius = (settings.islandPillCorner.value * settings.islandScale.value * density()).coerceIn(0f, h / 2f)
             rect.set(0f, 0f, w, h)
             rounded(rect, radius, docked)
-            val bg = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1A1B20.toInt(), 0xFF060607.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+            val bg = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF383A43.toInt(), 0xFF1B1C22.toInt(), 0xFF0F1014.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             fill.shader = bg; fill.alpha = 255
             canvas.drawPath(path, fill)
             fill.shader = null
-            // soft accent glow along the top like Auvalys' halo/sheen
             val halo = RadialGradient(w / 2f, 0f, max(w * 0.62f, h * 2.4f), intArrayOf(withAlpha(accent, 0.22f), withAlpha(accent, 0.05f), Color.TRANSPARENT), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
             fill.shader = halo
             canvas.drawPath(path, fill)
             fill.shader = null
-            // rim
-            stroke.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0x48FFFFFF, 0x22FFFFFF, 0x16FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            stroke.strokeWidth = max(1f, d)
+            stroke.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0x24FFFFFF, 0x12FFFFFF, 0x0AFFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            stroke.strokeWidth = max(0.8f * d, 1f)
             canvas.drawPath(path, stroke)
             stroke.shader = null
 
@@ -621,7 +619,7 @@ internal class IslandOverlay(
             val radius = (settings.islandCardCorner.value * settings.islandScale.value * density()).coerceIn(8f * d, h / 2f)
             rect.set(0f, 0f, w, h)
             rounded(rect, radius, false)
-            val bg = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1B1C22.toInt(), 0xFF08080A.toInt(), 0xFF000000.toInt()), floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP)
+            val bg = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF383A43.toInt(), 0xFF1B1C22.toInt(), 0xFF0F1014.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             fill.shader = bg; fill.alpha = 255
             canvas.drawPath(path, fill)
             fill.shader = null

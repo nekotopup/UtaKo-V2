@@ -198,11 +198,12 @@ fun HomeContent(
         item {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 HomeTopRow(profileUrl, onOpenProfile, onOpenSettings)
-                Greeting(if (heroSong != null) "Pick up where you left off" else "Let's find your first song")
+                Greeting("")
             }
         }
         streak?.let { item { HomeStreak(it, onRecoverStreak) } }
         item { top() }
+        item { listening() }
         when {
             heroSong != null -> item {
                 val status = when {
@@ -243,11 +244,11 @@ fun HomeContent(
         // reads not finished: each shelf is a shape of its real size in its real place, and goes if its read comes back empty
         if (loading) {
             item { CardRowShape(140.dp, 9.dp, title = "Recently played", splashKey = "card") }
-            if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
-            item { CardRowShape(132.dp, 8.dp, title = "Your playlists") }
-            artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists)
-            mostPlayedShape()
             item { LoadingShapes { HomeSection(null, "Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(86.dp), RoundedCornerShape(20.dp)) } }
+            item { CardRowShape(132.dp, 8.dp, title = "Your playlists") }
+            if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
+            mostPlayedShape()
+            artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists)
             // the moods depend on how much was played, so they wait for the read
             return@LazyColumn
         }
@@ -262,6 +263,28 @@ fun HomeContent(
                 }
             }
         }
+        if (songs.isNotEmpty() || timeMixes.isNotEmpty()) item { HomeSection("More like what you play", "Keep listening") }
+        if (songs.isNotEmpty()) item {
+            val s = recent[0]
+            // one song queued alone: when it ends, the player adds similar songs, so this plays as a mix
+            MixCard({ CoverArt(s.id, s.thumbnailUrl, s.thumbPath, it, RoundedCornerShape(10.dp)) }, "Mix from ${s.title}", "Plays it, then similar songs", Modifier.fadeIn(fade)) {
+                onPlay(listOf(songs[0]), 0, "Mix from ${songs[0].title}")
+            }
+        }
+        if (otherLists.isNotEmpty()) {
+            item { HomeSection("Made by you", "Your playlists") }
+            item {
+                LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(otherLists, key = { it.id }) { p -> PlaylistTile(p, covers[p.id].orEmpty(), { onOpenPlaylist(p.id) }, Modifier.width(132.dp), large = false) }
+                }
+            }
+        }
+        if (timeMixes.isNotEmpty()) item { HomeSection("Your times of day", "Your times of day") }
+        items(timeMixes, key = { "time-" + it.kind }) { m ->
+            TimeMixBanner(m, Modifier.fadeIn(fade).padding(top = 10.dp)) {
+                onPlay(m.songs.map { it.toSong() }, 0, m.title)
+            }
+        }
         if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
         else if (forYou.isNotEmpty()) {
             item { HomeSection("New songs close to what you play", "For you") }
@@ -273,21 +296,6 @@ fun HomeContent(
                         RecentCard(s.toEntity(), { onForYouTouched(); onPlay(forYou, i, "Recommendation") }, { onForYouTouched(); onForYouMore(s) })
                     }
                 }
-            }
-        }
-        if (otherLists.isNotEmpty()) {
-            item { HomeSection("Made by you", "Your playlists") }
-            item {
-                LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(otherLists, key = { it.id }) { p -> PlaylistTile(p, covers[p.id].orEmpty(), { onOpenPlaylist(p.id) }, Modifier.width(132.dp), large = false) }
-                }
-            }
-        }
-        artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists, fade)
-        // the start card already offers this when no artists are picked
-        if (recent.isEmpty() && playlists.isEmpty() && artists.artists.isNotEmpty()) item {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).fillMaxWidth().then(if (LocalNeoStyle.current) Modifier.neoPanel(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)) else Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface))) {
-                ImportWay(onImport)
             }
         }
         if (!mostRead) mostPlayedShape()
@@ -316,17 +324,11 @@ fun HomeContent(
                 }
             }
         }
-        if (songs.isNotEmpty() || timeMixes.isNotEmpty()) item { HomeSection("More like what you play", "Keep listening") }
-        if (songs.isNotEmpty()) item {
-            val s = recent[0]
-            // one song queued alone: when it ends, the player adds similar songs, so this plays as a mix
-            MixCard({ CoverArt(s.id, s.thumbnailUrl, s.thumbPath, it, RoundedCornerShape(10.dp)) }, "Mix from ${s.title}", "Plays it, then similar songs", Modifier.fadeIn(fade)) {
-                onPlay(listOf(songs[0]), 0, "Mix from ${songs[0].title}")
-            }
-        }
-        items(timeMixes, key = { "time-" + it.kind }) { m ->
-            TimeMixBanner(m, Modifier.fadeIn(fade).padding(top = 10.dp)) {
-                onPlay(m.songs.map { it.toSong() }, 0, m.title)
+        artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists, fade)
+        // the start card already offers this when no artists are picked
+        if (recent.isEmpty() && playlists.isEmpty() && artists.artists.isNotEmpty()) item {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).fillMaxWidth().then(if (LocalNeoStyle.current) Modifier.neoPanel(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)) else Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface))) {
+                ImportWay(onImport)
             }
         }
         // built into the app, so they cost nothing until tapped; once there's history, Search has them

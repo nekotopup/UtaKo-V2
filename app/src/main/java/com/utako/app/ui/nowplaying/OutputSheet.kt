@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,35 +69,50 @@ internal fun formatSummary(r: AudioReadings): String? {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OutputSheet(output: OutputInfo, canPick: Boolean, format: String?, onOtherDevice: () -> Unit, onPipeline: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 24.dp)) {
-            Text("Audio output", Modifier.padding(start = 24.dp, end = 24.dp, bottom = 14.dp), style = SheetTitle)
-            val kind = when (output.kind) { OutputKind.Phone -> "This phone"; OutputKind.Bluetooth -> "Bluetooth"; OutputKind.Usb -> "USB"; OutputKind.Wired -> "Wired" }
-            OutputCard(outputIcon(output.look), output.name, "$kind · playing here", on = true)
-            if (canPick) OutputCard(pipelineIcon(PipelineIcon.Bluetooth), "Another device", "Bluetooth, USB or wired headphones", onClick = onOtherDevice)
-            OutputCard(pipelineIcon(PipelineIcon.Equalizer), "Audio pipeline", format ?: "Every step from the file to your ears", onClick = onPipeline)
+fun OutputSheet(output: OutputInfo, canPick: Boolean, format: String?, onOtherDevice: () -> Unit, onPipeline: () -> Unit, onListenTogether: (() -> Unit)? = null, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismiss, containerColor = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val scheme = MaterialTheme.colorScheme
+            val kind = when (output.kind) { OutputKind.Phone -> "Speaker ponsel"; OutputKind.Bluetooth -> "Bluetooth"; OutputKind.Usb -> "USB"; OutputKind.Wired -> "Kabel" }
+            Row(Modifier.fillMaxWidth().height(190.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // big white card: current device
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainerHigh)
+                        .let { if (canPick) it.clickable(onClick = onOtherDevice) else it }.padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Icon(outputIcon(output.look), null, Modifier.size(26.dp), tint = scheme.onSurface)
+                    Column {
+                        Text("Speaker ponsel", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                        Text("Ganti perangkat", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutputCard(outputIcon(output.look), kind, output.name, Modifier.weight(1f), onClick = onOtherDevice.takeIf { canPick })
+                    OutputCard(com.utako.app.ui.Icons.Headphones, "Dengar Bersama", "Ajak teman", Modifier.weight(1f), onClick = onListenTogether)
+                }
+            }
+            OutputCard(com.utako.app.ui.Icons.Clock, "Timer tidur", "Mati", Modifier.fillMaxWidth(), onClick = onPipeline)
         }
     }
 }
 
 @Composable
-private fun OutputCard(icon: ImageVector, title: String, detail: String, on: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun OutputCard(icon: ImageVector, title: String, detail: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     fun mix(a: Float) = scheme.onSurface.copy(alpha = a).compositeOver(scheme.surface)
     Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp).fillMaxWidth().defaultMinSize(minHeight = 76.dp).clip(RoundedCornerShape(22.dp))
+        modifier.clip(RoundedCornerShape(24.dp))
             .background(mix(if (on) .13f else .06f)).let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(mix(.10f)), Alignment.Center) { Icon(icon, null, Modifier.size(24.dp)) }
+        Box(Modifier.size(36.dp).clip(CircleShape).background(mix(.10f)), Alignment.Center) { Icon(icon, null, Modifier.size(20.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, Modifier.padding(top = 2.dp), fontSize = 14.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, Modifier.padding(top = 1.dp), fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (on) Icon(Icons.Check, "Playing here", Modifier.size(22.dp))
-        else Icon(Icons.Chevron, null, Modifier.size(22.dp), tint = scheme.onSurfaceVariant)
+        if (on) Icon(Icons.Check, "Playing here", Modifier.size(20.dp))
     }
 }
 

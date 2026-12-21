@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -60,6 +62,7 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
     val email by c.account.email.collectAsStateWithLifecycle()
     val profile by c.account.profile.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
+    val banner = profile?.bannerUrl
     val frame = if (com.utako.app.ui.theme.LocalNeoStyle.current) com.utako.app.ui.theme.uiShape(24.dp) else if (com.utako.app.ui.theme.LocalPaperStyle.current) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp)
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().then(
@@ -68,6 +71,12 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
         ).padding(16.dp),
     ) {
         val signedInEmail = email
+        if (banner != null) {
+            Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHigh)) {
+                Cover("banner", banner, null, 76.dp, shape = RoundedCornerShape(16.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         if (signedInEmail == null) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Utako account", style = MaterialTheme.typography.titleLarge)
@@ -91,8 +100,21 @@ internal fun ProfileCard(onOpen: (String) -> Unit) {
                 }
                 Icon(Icons.Chevron, null, tint = scheme.onSurfaceVariant)
             }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CardChip("Titik Temu", Modifier.weight(1f)) { onOpen(Routes.TITIK_TEMU) }
+                CardChip("Dengar Bersama", Modifier.weight(1f)) { onOpen(Routes.LISTEN_TOGETHER) }
+            }
         }
     }
+}
+
+@Composable
+private fun CardChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier.height(36.dp).clip(CircleShape).background(scheme.surfaceContainerHigh).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        Alignment.Center,
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1) }
 }
 
 @Composable

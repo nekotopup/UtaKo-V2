@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.utako.app.ui.Icon
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -96,23 +98,56 @@ private fun ShareSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) =
 @Composable
 fun ShareSongSheet(song: Song, onPicture: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val link = "music.youtube.com/watch?v=${song.id}"
+    var volumeOn by remember { mutableStateOf(true) }
     ShareSheet(onDismiss) {
-        Text("Share this song", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.headlineSmall)
-        Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Cover(song.id, song.thumbnailUrl, song.localThumbPath, 44.dp, radius = 10.dp)
-            Column {
-                Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text("Bagikan", Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
+        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(.68f).clip(RoundedCornerShape(18.dp)).background(scheme.surfaceContainerHigh)
+                        .clickable { onPicture(); onDismiss() },
+                    Alignment.Center,
+                ) {
+                    Cover(song.id, song.thumbnailUrl, song.localThumbPath, 96.dp, radius = 10.dp)
+                }
+                Text("Kirim kartu lagu", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
+            }
+            Column(Modifier.weight(1f)) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(.68f).clip(RoundedCornerShape(18.dp)).background(scheme.surfaceContainerHigh)
+                        .clickable { onPicture(); onDismiss() },
+                    Alignment.Center,
+                ) {
+                    Cover(song.id, song.thumbnailUrl, song.localThumbPath, 140.dp, radius = 0.dp)
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(scheme.scrim.copy(alpha = .55f)), Alignment.Center) {
+                        Icon(Icons.Play, "Putar video", Modifier.size(26.dp), tint = Color.White)
+                    }
+                }
+                Text("Buat video lagu", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
             }
         }
-        if (song.isLocal) Option(Icons.Link, "Send a link", "This song is a file on your phone, so there's no link", enabled = false) {}
-        else {
-            Option(Icons.Link, "Send a link", "The song's name and its c21.utako.biz.id page. Anyone can open it; with Utako it plays there.") { sendText(context, ShareText.song(song)); onDismiss() }
-            Message(ShareText.song(song))
+        Row(Modifier.padding(start = 22.dp, end = 16.dp, top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Volume di kartu", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+            androidx.compose.material3.Switch(checked = volumeOn, onCheckedChange = { volumeOn = it })
         }
-        Option(Icons.Picture, "Make a picture", "Cover, name and one line of the lyrics, for a story or a chat.", Modifier.padding(top = 6.dp)) { onPicture(); onDismiss() }
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(scheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 12.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Link, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                Text("Tautan lagu", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+                Text(link, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable { sendText(context, ShareText.song(song)) }, Alignment.Center) {
+                Icon(Icons.Share, "Bagikan tautan", Modifier.size(20.dp), tint = scheme.onSurface)
+            }
+        }
     }
 }
+
 
 /** A playlist's ⋮ menu → Share: the song list as text, or a picture. */
 @Composable

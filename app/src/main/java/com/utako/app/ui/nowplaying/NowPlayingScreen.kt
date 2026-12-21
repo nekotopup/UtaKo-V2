@@ -212,7 +212,7 @@ fun NowPlayingContent(
                 val room = (maxHeight - body - 16.dp).coerceAtLeast(0.dp)
                 val side = room.coerceIn(maxWidth + 48.dp, maxWidth + 88.dp)
                 val shown = minOf(side, room)
-                BigCover(state, onClose, sleep, sleepLeft, onSleep, speedLabel, onSpeed, side, shown, onNext, onPrev)
+                BigCover(state, onClose, sleep, sleepLeft, onSleep, speedLabel, onSpeed, side, shown, onNext, onPrev, onMore, onOutput)
                 PlayerSurface(
                     RoundedCornerShape(28.dp),
                     Modifier.fillMaxWidth().offset(y = minOf(maxHeight - body, shown + 16.dp)).onSizeChanged { body = with(density) { it.height.toDp() } }
@@ -266,6 +266,7 @@ private fun pale(c: Color, keep: Float, value: Float): Color {
 private fun BigCover(
     state: PlayerUiState, onClose: () -> Unit, sleep: SleepState, sleepLeft: () -> Long?, onSleep: () -> Unit, speedLabel: String?, onSpeed: () -> Unit,
     side: androidx.compose.ui.unit.Dp, shown: androidx.compose.ui.unit.Dp, onNext: () -> Unit, onPrev: () -> Unit,
+    onMore: () -> Unit = {}, onOutput: () -> Unit = {},
 ) {
     val song = state.current ?: return
     val density = LocalDensity.current
@@ -295,16 +296,18 @@ private fun BigCover(
                     Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Color.White.copy(alpha = .7f)))
-                    Text(
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            if (state.from == null) append("Now playing") else {
-                                append("Playing from ")
-                                withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(state.from) }
-                            }
-                        },
-                        Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                        color = Color.White.copy(alpha = .86f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                            Text("Now playing", style = MaterialTheme.typography.labelSmall.copy(fontSize = 1.sp), color = Color.Transparent)
+                            Text("Lagu sekarang", style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), color = Color.White.copy(alpha = .72f))
+                            val from = state.from
+                            if (from != null) Text(from, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = .14f))) {
+                            IconButton(onOutput, Modifier.size(44.dp)) { Icon(outputIcon(rememberOutput().look), "Output", Modifier.size(20.dp), tint = Color.White) }
+                            IconButton(onMore, Modifier.size(44.dp)) { Icon(Icons.Dots, "More options", Modifier.size(20.dp), tint = Color.White) }
+                        }
+                    }
                 }
                 if (sleep != SleepState.Off || speedLabel != null) Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     if (speedLabel != null) InfoPill(Icons.Speed, speedLabel, "Change speed and pitch", onSpeed)
