@@ -165,7 +165,7 @@ class FirstLaunchScreenTest {
         val settings = Settings(context.getSharedPreferences("screen", 0))
         val vm = FirstLaunchViewModel(source, settings)
         compose.setContent { MusicTheme { FirstLaunchScreen(vm, importVm, emptyMap()) } }
-        compose.onNodeWithText("Start fresh").performClick()
+        compose.onNodeWithText("Lanjut").performClick()
         compose.onNodeWithText("Skip").performClick()
         compose.onNodeWithText("2 of 3").assertIsDisplayed()
         compose.onNodeWithText("Skip").performClick()
@@ -186,9 +186,9 @@ class FirstLaunchScreenTest {
     @Test fun welcomeOffersBothChoicesAndRestoreOpensThePicker() {
         var taps = 0; var fresh = 0
         compose.setContent { MusicTheme { WelcomeStep(emptyList(), { fresh++ }, { taps++ }) } }
-        compose.onNodeWithText("Welcome to", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Restore a backup").performClick()
-        compose.onNodeWithText("Start fresh").performClick()
+        compose.onNodeWithText("Dengar sepuasnya.").assertIsDisplayed()
+        compose.onNodeWithText("Pulihkan cadangan").performClick()
+        compose.onNodeWithText("Lanjut").performClick()
         assertEquals(1, taps); assertEquals(1, fresh)
     }
 

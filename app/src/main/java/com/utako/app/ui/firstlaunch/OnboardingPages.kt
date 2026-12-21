@@ -158,7 +158,7 @@ internal fun WelcomeStep(
         // Auvalys-style animated mark: three bars and an arc that rise once
         val rise = remember { Animatable(0f) }
         LaunchedEffect(Unit) { rise.animateTo(1f, tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-        Canvas(Modifier.size(112.dp)) {
+        Canvas(Modifier.size(112.dp).splashTarget("record")) {
             val p = rise.value
             val w = size.width
             val barW = w * .12f
@@ -175,6 +175,7 @@ internal fun WelcomeStep(
         Spacer(Modifier.height(36.dp))
         Text(
             "Dengar sepuasnya.",
+            Modifier.splashTarget("welcome"),
             fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
