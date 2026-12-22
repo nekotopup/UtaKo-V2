@@ -252,7 +252,6 @@ fun HomeContent(
             // the moods depend on how much was played, so they wait for the read
             return@LazyColumn
         }
-        item { listening() }
         if (otherSongs.isNotEmpty()) {
             item { HomeSection("Jump back in", "Recently played") }
             item {

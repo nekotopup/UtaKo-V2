@@ -60,22 +60,24 @@ fun ProfileScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var bannerBusy by remember { mutableStateOf(false) }
+    var bannerError by remember { mutableStateOf<String?>(null) }
     val bannerPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             bannerBusy = true
+            bannerError = null
             scope.launch {
                 try {
                     val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     }
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                        supabase.uploadImage("banners", bytes, mime)
-                        account.refreshAccount()
-                    }
-                } catch (_: Exception) {
+                    if (bytes == null || bytes.isEmpty()) { bannerError = "Gambar tidak bisa dibaca"; return@launch }
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    supabase.uploadImage("banners", bytes, mime)
+                    account.refreshAccount()
+                } catch (e: Exception) {
+                    bannerError = e.message ?: "Gagal mengunggah banner"
                 } finally {
                     bannerBusy = false
                 }
@@ -122,6 +124,7 @@ fun ProfileScreen(
                 enabled = !bannerBusy,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             ) { Text(if (bannerBusy) "Mengunggah banner…" else if (banner != null) "Ganti banner" else "Tambah banner") }
+            bannerError?.let { msg -> Text(msg, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = scheme.error) }
         }
 
         // avatar + name + username

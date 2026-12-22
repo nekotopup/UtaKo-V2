@@ -266,6 +266,7 @@ class Supabase(
             client.newCall(
                 Request.Builder().url("$url/storage/v1/object/$bucket/$path")
                     .header("apikey", key).header("Authorization", "Bearer $token").header("Content-Type", contentType)
+                    .header("x-upsert", "true").header("Cache-Control", "3600")
                     .put(bytes.toRequestBody(contentType.toMediaType())).build(),
             ).execute().use { it.code to it.body?.string().orEmpty() }
         }
