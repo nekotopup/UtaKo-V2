@@ -210,7 +210,7 @@ fun HomeContent(
         }
         streak?.let { item { HomeStreak(it, onRecoverStreak) } }
         item { top() }
-        if (!loading && songs.isNotEmpty()) item {
+        if (songs.isNotEmpty()) item {
             val again = { onPlay(songs, 0, "Recently played") }
             LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 itemsIndexed(recent, key = { _, it -> it.id }) { at, s ->
@@ -258,7 +258,7 @@ fun HomeContent(
         }
         // reads not finished: each shelf is a shape of its real size in its real place, and goes if its read comes back empty
         if (loading) {
-            item { CardRowShape(152.dp, 9.dp, title = "Recently played", splashKey = "card") }
+            if (songs.isEmpty()) item { CardRowShape(150.dp, 9.dp, title = "Recently played", splashKey = "card") }
             item { LoadingShapes { HomeSection("A mix that starts with your last song", "Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(128.dp), RoundedCornerShape(22.dp)) } }
             item { CardRowShape(138.dp, 8.dp, title = "Your playlists") }
             if (forYou == null) item { CardRowShape(152.dp, 9.dp, title = "For you") }
@@ -705,7 +705,11 @@ private fun RecentCard(
     val icon = if (status == HeroStatus.ACTIVE) Icons.Pause else Icons.Play
     Column(Modifier.width(150.dp).combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onOpen ?: onPlay)) {
         Box {
-            CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(150.dp).splashTarget(splashKey), RoundedCornerShape(20.dp), shelf = true)
+            CoverArt(
+                s.id, s.thumbnailUrl, s.thumbPath,
+                Modifier.size(150.dp).splashTarget(splashKey).then(if (status != null) Modifier.splashTarget("hero") else Modifier),
+                RoundedCornerShape(20.dp), shelf = true,
+            )
             val overlay = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(38.dp).clip(CircleShape).background(Color(0x990C0D10))
             Box(if (onControl != null) overlay.clickable(onClickLabel = statusLabel, role = Role.Button, onClick = onControl) else overlay, Alignment.Center) {
                 Icon(icon, if (onControl != null) statusLabel else null, Modifier.size(20.dp), tint = Color.White)
