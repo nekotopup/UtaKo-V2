@@ -301,7 +301,6 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
     var shareSong by remember { mutableStateOf<Song?>(null) }
     var sharePlaylist by remember { mutableStateOf<ShareTarget?>(null) }
     var picture by remember { mutableStateOf<ShareTarget?>(null) }
-    var poster by remember { mutableStateOf<ShareTarget?>(null) }
     var incoming by remember { mutableStateOf<ShareText.Shared?>(null) }
     LaunchedEffect(showPlayer) { if (!showPlayer) npMode = com.utako.app.ui.nowplaying.NowPlayingMode.Cover }
     val liquidGlass = com.utako.app.ui.theme.LocalLiquidGlass.current
@@ -601,7 +600,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     onStar = { player.current?.takeIf { it.isRadio }?.let { s -> (radioStars.firstOrNull { "radio:" + it.uuid == s.id } ?: s.toStation()).let(c.radioFavourites::toggle) } },
                     ambient = ambient,
                     lyricsSize = lyricsSize, lyricsSpacing = lyricsSpacing, lyricsFollow = lyricsFollow, lyricsSoften = lyricsSoften, lyricsTapSeek = lyricsTapSeek, lyricsStyle = lyricsStyle,
-                    onPoster = { player.current?.let { poster = ShareTarget.of(it) } },
+                    onPoster = { player.current?.let { context.startActivity(com.utako.app.ui.share.PosterActivity.intent(context, ShareTarget.of(it), player.queue)) } },
                     onSave = npVm::onSave, onMore = { player.current?.let { menu = MenuTarget(it, fromPlayer = true, queueIndex = player.currentIndex) } },
                     saved = saved.map { it.id }.toSet(), onPick = c.player::skipTo,
                     lyrics = lyrics, onRetryLyrics = npVm::retryLyrics, mode = npMode, onMode = { npMode = it },
@@ -636,7 +635,6 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
             }
             // lyric times count from the whole song's start, the player from the trim's
             picture?.let { t -> MakePicturePage(t, c.lyrics, player.current?.id == t.songs.firstOrNull()?.id && !t.playlist, { position() + (player.trim?.startMs ?: 0) + (lyricsShifts[player.current?.id] ?: 0) }) { picture = null } }
-            poster?.let { t -> com.utako.app.ui.share.PosterEditorPage(t, player.queue) { poster = null } }
             if (starting) {
                 com.utako.app.ui.StartupScreen(startupReady) { starting = false }
             } else if (!firstSeen && fresh == true) {
@@ -669,7 +667,7 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                     scope.launch { c.downloads.save(target.song); copyOut(target.song) }
                 })
                 add(MenuAction("Bagikan", Icons.Share) { shareSong = target.song })
-                add(MenuAction("Buat poster", Icons.Picture) { poster = ShareTarget.of(target.song) })
+                add(MenuAction("Buat poster", Icons.Picture) { context.startActivity(com.utako.app.ui.share.PosterActivity.intent(context, ShareTarget.of(target.song), player.queue)) })
                 target.playlistId?.let { pid -> add(MenuAction("Remove from this playlist", Icons.Trash) { plVm.removeSong(pid, target.song.id) }) }
                 if (target.fromPlayer) {
                     val left = when (sleep) {

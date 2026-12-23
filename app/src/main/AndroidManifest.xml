@@ -54,6 +54,9 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- Separate poster editor window: survives process death through its saved session id. -->
+        <activity android:name=".ui.share.PosterActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:windowSoftInputMode="adjustResize"/>
         <!-- Private music-only screen above keyguard. System authentication remains untouched. -->
         <activity android:name=".player.LockScreenLyricsActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="${applicationId}.lockscreen" android:launchMode="singleInstance"

@@ -73,7 +73,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -104,6 +109,17 @@ import com.utako.app.ui.Icons
 import com.utako.app.ui.components.LocalImageClient
 import com.utako.app.ui.components.coverBitmap
 import com.utako.app.ui.components.tintOf
+import com.utako.app.ui.share.cutout.CutQuality
+import com.utako.app.ui.share.cutout.CutoutProblem
+import com.utako.app.ui.share.cutout.PersonCutout
+import com.utako.app.ui.share.cutout.VideoCutout
+import com.utako.app.ui.share.cutout.VideoFrames
+import com.utako.app.ui.share.cutout.VideoMatte
+import com.utako.app.ui.share.enhance.EnhanceLevel
+import com.utako.app.ui.share.enhance.EnhanceMedia3
+import com.utako.app.ui.share.stickers.StickerEditorHost
+import com.utako.app.ui.share.stickers.StickerEditorState
+import com.utako.app.ui.share.stickers.StickerLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,112 +128,6 @@ import java.util.Random
 import kotlin.math.roundToInt
 
 /** Auvalys-style poster editor: live poster, ready looks, layouts, photo cut-out, HD enhance, glass, light, film, text, stickers and songs. */
-private enum class PosterFormat(val label: String, val ratio: Float, val short: String, val rw: Int, val rh: Int) {
-    STORY("Story", 9f / 16f, "9:16 story", 9, 16),
-    PIN("Pin", 2f / 3f, "2:3 pin", 2, 3),
-    CAMERA("Kamera", 3f / 4f, "3:4 kamera", 3, 4),
-    FEED("Feed", 4f / 5f, "4:5 feed", 4, 5),
-    SQUARE("Persegi", 1f, "1:1 persegi", 1, 1),
-    CAMERA_WIDE("Kamera mendatar", 4f / 3f, "4:3 kamera mendatar", 4, 3),
-    FILM("Film", 3f / 2f, "3:2 film", 3, 2),
-    VIDEO("Video", 16f / 9f, "16:9 video", 16, 9),
-    LINK("Tautan", 1.91f, "1.91:1 tautan", 191, 100);
-
-    fun next() = entries[(ordinal + 1) % entries.size]
-}
-
-private enum class PosterLayout(val label: String) {
-    GRID("Kisi"), SHELF("Rak"), TOWER("Menara"), HALO("Lingkar"), HERO("Utama"),
-    CAROUSEL("Korsel"), PILE("Tumpuk"), RIBBON("Pita"), STEPS("Tangga")
-}
-
-private enum class PosterGround(val label: String) {
-    AUTO("Otomatis"), MIST("Kabut sampul"), MESH("Campuran warna"), FLAT("Polos"), DUOTONE("Dua warna")
-}
-
-private enum class PosterGrade(val label: String) {
-    NATURAL("Alami"), VIVID("Cerah"), FADED("Pudar"), GOLDEN("Jam emas"), BLUE_HOUR("Jam biru"), MONO("Hitam putih")
-}
-
-private enum class PosterGlassKind(val label: String) {
-    ICE("Es"), SATIN("Satin"), WINDOW("Jendela"), CRYSTAL("Kristal"), TINTED("Riben")
-}
-
-internal enum class PosterCast(val label: String, val argb: Int) {
-    INK("Tinta", 0xFF0B0B0C.toInt()), AMBER("Kuning", 0xFFFFB84D.toInt()),
-    DUSK("Senja", 0xFFFF7A59.toInt()), COVER("Sampul", 0)
-}
-
-private enum class PosterTool(val label: String) {
-    BACKDROP("Latar"), ARRANGE("Susun"), GLASS("Kaca"), LIGHT("Cahaya"),
-    FILM("Film"), TEXT("Teks"), STICKER("Stiker"), SONGS("Lagu")
-}
-
-private enum class PosterTextStyle(val label: String) {
-    CLEAN("Bersih"), BOLD("Tebal"), SERIF("Serif"), HIGHLIGHT("Sorot"),
-    OUTLINE("Garis tepi"), HEADLINE("Judul"), TYPEWRITER("Mesin tik"), STAMP("Cap")
-}
-
-private data class PosterText(
-    val id: Int, val text: String, val style: PosterTextStyle = PosterTextStyle.CLEAN,
-    val color: Int = AColor.WHITE, val x: Float = .5f, val y: Float = .86f, val size: Float = 48f, val angle: Float = 0f,
-)
-
-private data class PosterSticker(
-    val id: Int, val kind: String? = null, val imageId: Int? = null,
-    val x: Float = .82f, val y: Float = .16f, val scale: Float = 1f, val angle: Float = 0f,
-)
-
-private data class PosterPhoto(
-    val key: Int, val cutoutKey: Int? = null, val cutout: Boolean = false,
-    val zoom: Float = 1f, val shiftX: Float = 0f, val shiftY: Float = 0f,
-    val rotate: Float = 0f, val blur: Float = 0f, val darken: Float = 0f,
-    val mirror: Boolean = false, val fill: Boolean = true,
-)
-
-private data class PosterStyle(
-    val format: PosterFormat = PosterFormat.STORY,
-    val layout: PosterLayout = PosterLayout.HERO,
-    val ground: PosterGround = PosterGround.AUTO,
-    val grade: PosterGrade = PosterGrade.NATURAL,
-    val glassKind: PosterGlassKind = PosterGlassKind.CRYSTAL,
-    val glassHaze: Float = .35f,
-    val glassShade: Float = .35f,
-    val glassGloss: Float = .5f,
-    val glassEdge: Float = .4f,
-    val glassCorner: Float = 26f,
-    val glassFocal: Float = .5f,
-    val glassBokeh: Float = .3f,
-    val glassTint: Boolean = true,
-    val lightPinned: Boolean = false,
-    val lightX: Float = .35f,
-    val lightY: Float = .12f,
-    val lightSpread: Float = .5f,
-    val lightDepth: Float = .5f,
-    val lightKey: Float = .55f,
-    val lightRim: Float = .35f,
-    val lightPool: Float = .35f,
-    val lightTone: Float = .5f,
-    val lightCast: PosterCast = PosterCast.COVER,
-    val bloom: Float = 0f,
-    val glints: Float = 0f,
-    val flare: Float = 0f,
-    val grain: Float = .15f,
-    val vignette: Float = .4f,
-    val cardWidth: Float = .72f,
-    val cardRoll: Float = 0f,
-    val cardYaw: Float = 0f,
-    val cardPitch: Float = 0f,
-    val cardFloat: Float = 0f,
-    val cardX: Float = 0f,
-    val cardY: Float = 0f,
-    val cardOverPerson: Boolean = true,
-    val cardMoment: Float = 0f,
-    val photo: PosterPhoto? = null,
-    val texts: List<PosterText> = emptyList(),
-    val stickers: List<PosterSticker> = emptyList(),
-)
-
 private enum class PosterLook(val label: String, val apply: (PosterStyle) -> PosterStyle) {
     STAGE("Konser", { it.copy(layout = PosterLayout.HALO, ground = PosterGround.MESH, grade = PosterGrade.VIVID, glassKind = PosterGlassKind.CRYSTAL, lightCast = PosterCast.AMBER, lightKey = .8f, lightPool = .55f, bloom = .55f, flare = .45f, glints = .35f, grain = .12f, vignette = .5f) }),
     ROOM("Kamar", { it.copy(layout = PosterLayout.HERO, ground = PosterGround.FLAT, grade = PosterGrade.NATURAL, glassKind = PosterGlassKind.SATIN, lightCast = PosterCast.COVER, lightKey = .4f, lightPool = .25f, bloom = .08f, flare = 0f, glints = .05f, grain = .12f, vignette = .45f) }),
@@ -257,12 +167,15 @@ internal fun renderPosterPhotoForTest(context: Context, cover: Bitmap, photo: Bi
 
 @Composable
 fun PosterEditorPage(
-    target: ShareTarget, available: List<Song> = emptyList(), onBack: () -> Unit,
+    target: ShareTarget, available: List<Song> = emptyList(), onBack: () -> Unit, session: PosterSession? = null,
 ) {
     val context = LocalContext.current
     val client = LocalImageClient.current
     val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
+    val posterSession = remember {
+        session ?: PosterSession.create(context, target.songs.map { it.id }).also { PosterSession.cleanup(context, keep = it.id) }
+    }
     var style by remember { mutableStateOf(PosterStyle()) }
     var songs by remember { mutableStateOf(target.songs) }
     var tool by remember { mutableStateOf(PosterTool.ARRANGE) }
@@ -284,14 +197,109 @@ fun PosterEditorPage(
     var outDur by remember { mutableStateOf(10) }
     var outFormat by remember { mutableStateOf("PNG") }
     var outJpegQ by remember { mutableStateOf(95) }
+    var outAudio by remember { mutableStateOf(true) }
     var outBusy by remember { mutableStateOf<Pair<String, Float>?>(null) }
     var outDone by remember { mutableStateOf<ExportedPoster?>(null) }
     val photoBitmaps = remember { mutableStateMapOf<Int, Bitmap>() }
     val stickerBitmaps = remember { mutableStateMapOf<Int, Bitmap>() }
+    var myStickers by remember { mutableStateOf(emptyList<StickerLibrary.Entry>()) }
+    val stickerThumbs = remember { mutableStateMapOf<String, Bitmap>() }
+    var stickerEditor by remember { mutableStateOf<StickerEditorState?>(null) }
+    var persistJob by remember { mutableStateOf<Job?>(null) }
+    var videoMatte by remember { mutableStateOf<VideoMatte?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            videoMatte?.close()
+            videoMatte = null
+        }
+    }
+
+    fun refreshStickers() {
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { StickerLibrary.list(context) }
+            myStickers = list
+            for (e in list) {
+                if (stickerThumbs.containsKey(e.id)) continue
+                withContext(Dispatchers.IO) { StickerLibrary.thumbnail(context, e.id) }?.let { stickerThumbs[e.id] = it }
+            }
+        }
+    }
+
+    fun schedulePersist() {
+        // ponytail: one photo + cut-out per poster session; extend the session files when video backgrounds or
+        // multiple source photos are added.
+        persistJob?.cancel()
+        val styleNow = style
+        val songsNow = songs
+        val idNow = nextId
+        val photosNow = photoBitmaps.toMap()
+        val titleNow = songsNow.firstOrNull()?.title ?: target.title
+        val artistNow = songsNow.firstOrNull()?.artist ?: target.subtitle
+        persistJob = scope.launch {
+            delay(350)
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    posterSession.saveDoc(PosterDraft(ShareTarget(titleNow, artistNow, songsNow, target.playlist), styleNow, idNow))
+                    val ph = styleNow.photo
+                    if (ph == null) posterSession.clearPhoto() else {
+                        photosNow[ph.key]?.let { posterSession.savePhoto(it) }
+                        val cut = ph.cutoutKey?.let { photosNow[it] }
+                        if (ph.cutout && cut != null) posterSession.saveCutout(cut) else posterSession.cutoutFile.delete()
+                    }
+                }
+            }
+        }
+    }
+
     fun apply(next: PosterStyle) {
         if (next == style) return
         undo = (undo + style).takeLast(24); redo = emptyList(); style = next
+        schedulePersist()
     }
+
+    fun restoreFromSession() {
+        scope.launch {
+            val draft = withContext(Dispatchers.IO) { posterSession.loadDoc() }
+            if (draft != null) {
+                if (draft.target.songs.isNotEmpty()) songs = draft.target.songs
+                nextId = draft.nextId
+                style = draft.style
+                val ph = draft.style.photo
+                if (ph != null) {
+                    val main = withContext(Dispatchers.IO) { posterSession.loadPhoto() }
+                    val cut = if (ph.cutout && ph.cutoutKey != null) withContext(Dispatchers.IO) { posterSession.loadCutout() } else null
+                    if (main != null) {
+                        photoBitmaps[ph.key] = main
+                        if (cut != null && ph.cutoutKey != null) photoBitmaps[ph.cutoutKey] = cut
+                    } else {
+                        style = style.copy(photo = null)
+                    }
+                }
+                draft.style.stickers.forEach { st ->
+                    val libId = st.libraryId ?: return@forEach
+                    val imgId = st.imageId ?: return@forEach
+                    if (stickerBitmaps.containsKey(imgId)) return@forEach
+                    withContext(Dispatchers.IO) { StickerLibrary.load(context, libId) }?.let { stickerBitmaps[imgId] = it }
+                }
+                val v = draft.style.video
+                if (v != null) {
+                    val lengthMs = PosterClip.length(outDur, v.durationMs) * 1000L
+                    val start = PosterClip.videoStart(v.startMs, lengthMs, v.durationMs)
+                    val matte = withContext(Dispatchers.IO) {
+                        VideoCutout.find(posterSession.videoCutDir, v.uri, start, lengthMs)
+                    }
+                    if (matte != null) {
+                        videoMatte?.close()
+                        videoMatte = matte
+                    }
+                }
+            }
+            refreshStickers()
+            StickerEditorState.restore(context, posterSession)?.let { stickerEditor = it }
+        }
+    }
+
+    LaunchedEffect(posterSession) { restoreFromSession() }
 
     fun loadBitmap(uri: Uri, maxSide: Int): Bitmap? = runCatching {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -309,6 +317,73 @@ fun PosterEditorPage(
 
     var pendingPhoto by remember { mutableStateOf(false) }
     var pendingSticker by remember { mutableStateOf(false) }
+    fun clearVideoCutout() {
+        videoMatte?.close()
+        videoMatte = null
+        runCatching { posterSession.videoCutDir.deleteRecursively() }
+    }
+    fun removeVideo() {
+        clearVideoCutout()
+        val p = style.photo
+        if (p != null) {
+            photoBitmaps.remove(p.key)
+            p.cutoutKey?.let { photoBitmaps.remove(it) }
+        }
+        apply(style.copy(video = null, photo = null, videoEnhance = EnhanceLevel.OFF))
+    }
+    fun updateVideoStart(rawMs: Long) {
+        val v = style.video ?: return
+        val lenMs = PosterClip.length(outDur, v.durationMs) * 1000L
+        val start = PosterClip.videoStart(rawMs, lenMs, v.durationMs)
+        if (start == v.startMs) return
+        clearVideoCutout()
+        val p = style.photo
+        apply(style.copy(video = v.copy(startMs = start), photo = p?.copy(cutoutKey = null, cutout = false)))
+        if (p != null) {
+            scope.launch {
+                val info = VideoSource.Info(v.durationMs, v.width, v.height, 0, v.hasAudio)
+                val frame = withContext(Dispatchers.IO) { VideoSource.frame(context, Uri.parse(v.uri), start, 1080, info) }
+                if (frame != null && style.photo?.key == p.key) {
+                    val key = nextId++
+                    photoBitmaps.remove(p.key)
+                    photoBitmaps[key] = frame
+                    apply(style.copy(photo = p.copy(key = key)))
+                }
+            }
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = "Memuat video…" to 0f
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val info = VideoSource.read(context, uri) ?: return@runCatching null
+                    if (info.durationMs < PosterClip.MIN_VIDEO_MS) return@runCatching null
+                    VideoSource.keepAccess(context, uri)
+                    val lenMs = PosterClip.length(outDur, info.durationMs) * 1000L
+                    val start = PosterClip.defaultVideoStart(lenMs, info.durationMs)
+                    val frame = VideoSource.frame(context, uri, start, 1080, info) ?: return@runCatching null
+                    Triple(info, start, frame)
+                }.getOrNull()
+            }
+            busy = null
+            if (loaded == null) {
+                Toast.makeText(context, "Video tidak bisa dibuka atau terlalu pendek", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val (info, start, frame) = loaded
+            clearVideoCutout()
+            photoBitmaps.clear()
+            val key = nextId++
+            photoBitmaps[key] = frame
+            apply(style.copy(
+                video = PosterVideo(uri.toString(), info.durationMs, info.width, info.height, info.hasAudio, start),
+                photo = PosterPhoto(key = key),
+                videoEnhance = EnhanceLevel.OFF,
+            ))
+        }
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) { pendingPhoto = false; return@rememberLauncherForActivityResult }
         busy = "Memuat foto…" to 0f
@@ -316,24 +391,20 @@ fun PosterEditorPage(
             val bmp = withContext(Dispatchers.IO) { loadBitmap(uri, 1400) }
             busy = null; pendingPhoto = false
             if (bmp == null) { Toast.makeText(context, "Foto tidak bisa dibuka", Toast.LENGTH_SHORT).show(); return@launch }
+            if (style.video != null) clearVideoCutout()
             val key = nextId++; photoBitmaps[key] = bmp
             val old = style.photo
-            apply(style.copy(photo = (old ?: PosterPhoto(key = key)).copy(key = key, cutoutKey = null, cutout = false)))
+            apply(style.copy(video = null, videoEnhance = EnhanceLevel.OFF, photo = (old ?: PosterPhoto(key = key)).copy(key = key, cutoutKey = null, cutout = false)))
         }
     }
     val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) { pendingSticker = false; return@rememberLauncherForActivityResult }
-        busy = "Memuat stiker…" to 0f
-        scope.launch {
-            val bmp = withContext(Dispatchers.IO) { loadBitmap(uri, 512) }
-            busy = null; pendingSticker = false
-            if (bmp == null) { Toast.makeText(context, "Stiker tidak bisa dibuka", Toast.LENGTH_SHORT).show(); return@launch }
-            val key = nextId++; stickerBitmaps[key] = bmp
-            if (style.stickers.size >= 8) { Toast.makeText(context, "Stiker sudah penuh. Hapus satu dulu.", Toast.LENGTH_SHORT).show(); return@launch }
-            val id = nextId++
-            apply(style.copy(stickers = style.stickers + PosterSticker(id = id, imageId = key, x = .5f, y = .4f)))
-            selectedSticker = id
+        pendingSticker = false
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (style.stickers.size >= 8) {
+            Toast.makeText(context, "Stiker sudah penuh. Hapus satu dulu.", Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
         }
+        stickerEditor = StickerEditorState.forNew(context, posterSession, listOf(uri))
     }
 
     val cover by produceState<Bitmap?>(null, songs.firstOrNull()?.id, songs.firstOrNull()?.thumbnailUrl, songs.firstOrNull()?.localThumbPath) {
@@ -349,11 +420,50 @@ fun PosterEditorPage(
     val infinite = rememberInfiniteTransition(label = "posterMotion")
     val motionPhase by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "posterPhase")
 
-    val preview by produceState<Bitmap?>(null, style, cover, covers, title, artist, tracks, photoBitmaps.size, stickerBitmaps.size, tick) {
+    val liveVideo = style.video != null && style.photo?.cutout != true
+    val preview by produceState<Bitmap?>(null, style, cover, covers, title, artist, tracks, photoBitmaps.size, stickerBitmaps.size, tick, liveVideo) {
         val c = cover ?: return@produceState
         value = withContext(Dispatchers.Default) {
             val w = 1080
-            drawPoster(context, title, artist, covers.ifEmpty { listOf(c) }, style, photoBitmaps.toMap(), stickerBitmaps.toMap(), w, (w / style.format.ratio).toInt().coerceAtLeast(2), tracks = tracks)
+            drawPoster(context, title, artist, covers.ifEmpty { listOf(c) }, style, photoBitmaps.toMap(), stickerBitmaps.toMap(), w, (w / style.format.ratio).toInt().coerceAtLeast(2), tracks = tracks, videoPreview = liveVideo)
+        }
+    }
+    // A cut-out video previews its moving masked frames from the VideoMatte pack at a modest 12 fps.
+    val cutoutVideoPreview by produceState<Bitmap?>(null, style, cover, covers, title, artist, tracks, photoBitmaps.size, stickerBitmaps.size, videoMatte, outDur) {
+        val v = style.video
+        val matte = videoMatte
+        val c = cover
+        if (v == null || matte == null || style.photo?.cutout != true || c == null) {
+            value = null
+            return@produceState
+        }
+        val lenMs = PosterClip.length(outDur, v.durationMs) * 1000L
+        val start = PosterClip.videoStart(v.startMs, lenMs, v.durationMs)
+        val fadeMs = PosterClip.loopFadeMs(start)
+        val photosNow = photoBitmaps.toMap()
+        val stickersNow = stickerBitmaps.toMap()
+        val coversNow = covers.ifEmpty { listOf(c) }
+        val styleNow = style
+        val titleNow = title
+        val artistNow = artist
+        val tracksNow = tracks
+        withContext(Dispatchers.Default) {
+            val source = matte.previewSource(lenMs, fadeMs)
+            val t0 = android.os.SystemClock.uptimeMillis()
+            while (isActive) {
+                val t = ((android.os.SystemClock.uptimeMillis() - t0) % lenMs).toDouble()
+                val frame = source(t)
+                val bmp = frame?.let {
+                    val w = 540
+                    val h = (w / styleNow.format.ratio).toInt().coerceAtLeast(2)
+                    drawPoster(
+                        context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h,
+                        tracks = tracksNow, videoFrame = it,
+                    )
+                }
+                if (bmp != null) withContext(Dispatchers.Main) { value = bmp }
+                delay(80)
+            }
         }
     }
     fun fullBitmap(): Bitmap? {
@@ -372,12 +482,77 @@ fun PosterEditorPage(
         dismissButton = { TextButton({ askLeave = false }) { Text("Tetap di sini", color = Color.White.copy(alpha = .7f)) } },
     )
 
+    fun runVideoCutout() {
+        val v = style.video ?: return
+        val p = style.photo ?: return
+        val still = photoBitmaps[p.key] ?: return
+        if (busy != null) return
+        val lengthMs = PosterClip.length(outDur, v.durationMs) * 1000L
+        val start = PosterClip.videoStart(v.startMs, lengthMs, v.durationMs)
+        val cancel = PersonCutout.Cancel()
+        busy = "Memotong latar video…" to 0f
+        scope.launch {
+            var stillMask: Bitmap? = null
+            try {
+                val stillRes = withContext(Dispatchers.Default) {
+                    runCatching { PersonCutout.run(context, still, cancel) { f -> busy = "Memotong latar video…" to (f * 0.1f) } }.getOrNull()
+                }
+                stillMask = stillRes?.mask
+                if (stillMask != null) {
+                    val mask = stillMask
+                    val person = withContext(Dispatchers.Default) { runCatching { PersonCutout.personLayer(still, mask) }.getOrNull() }
+                    if (person != null) {
+                        val key = nextId++; photoBitmaps[key] = person
+                        apply(style.copy(photo = (style.photo ?: p).copy(cutoutKey = key, cutout = true)))
+                    }
+                }
+                val dir = File(posterSession.videoCutDir, "c" + System.currentTimeMillis().toString(36))
+                val out = withContext(Dispatchers.Default) {
+                    VideoCutout.run(
+                        context, Uri.parse(v.uri), v.width, v.height, start, lengthMs,
+                        PosterClip.loopFadeMs(start), still, stillMask, dir,
+                        PersonCutout.lowRam(context), CutQuality.FAST, cancel,
+                    ) { f -> busy = "Memotong latar video…" to (0.1f + 0.9f * f) }
+                }
+                if (cancel.cancelled) return@launch
+                val matte = out.matte
+                if (matte != null) {
+                    videoMatte?.close()
+                    videoMatte = matte
+                    posterSession.videoCutDir.listFiles()?.forEach { if (it != matte.dir) it.deleteRecursively() }
+                } else {
+                    val message = when (out.problem) {
+                        CutoutProblem.NO_PERSON -> "Orang tidak terlihat di video ini"
+                        CutoutProblem.OUT_OF_MEMORY -> "Fon terlalu berat. Coba video yang lebih pendek."
+                        else -> "Latar video tidak bisa dipotong"
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Toast.makeText(context, "Latar video tidak bisa dipotong", Toast.LENGTH_SHORT).show()
+            } finally {
+                busy = null
+                stillMask?.recycle()
+            }
+        }
+    }
+
     fun runCutout(openRetouch: Boolean = false) {
+        if (style.video != null) { runVideoCutout(); return }
         val p = style.photo ?: return
         val src = photoBitmaps[p.key] ?: return
         busy = "Memotong latar…" to 0f
         scope.launch {
-            var out = withContext(Dispatchers.Default) { runCatching { PosterModels.cutout(context, src) { f -> busy = "Memotong latar…" to f } }.getOrNull() }
+            val cancel = PersonCutout.Cancel()
+            val res = withContext(Dispatchers.Default) {
+                runCatching { PersonCutout.run(context, src, cancel) { f -> busy = "Memotong latar…" to f } }.getOrNull()
+            }
+            var out = res?.mask?.let { mask ->
+                withContext(Dispatchers.Default) { runCatching { PersonCutout.personLayer(src, mask) }.getOrNull() }
+                    .also { mask.recycle() }
+            }
             var byColour = false
             if (out == null) {
                 out = withContext(Dispatchers.Default) { runCatching { PosterModels.removeBackgroundByColour(src) }.getOrNull() }
@@ -391,17 +566,50 @@ fun PosterEditorPage(
             if (openRetouch) retouchKey = key
         }
     }
-    fun runEnhance() {
+    fun runEnhance(level: EnhanceLevel = EnhanceLevel.HD) {
         val p = style.photo ?: return
         val src = photoBitmaps[p.key] ?: return
-        busy = "Meningkatkan kualitas…" to 0f
+        val label = if (level == EnhanceLevel.HD) "Meningkatkan kualitas…" else "Memperjelas foto…"
+        busy = label to 0f
         scope.launch {
-            val out = withContext(Dispatchers.Default) { runCatching { PosterModels.enhance(context, src, 1600) { f -> busy = "Meningkatkan kualitas…" to f } }.getOrNull() }
+            val out = withContext(Dispatchers.Default) {
+                runCatching { PosterEnhance.run(context, src, level) { f -> busy = label to f } }.getOrNull()
+            }
             busy = null
             if (out == null) { Toast.makeText(context, "Tidak bisa meningkatkan foto", Toast.LENGTH_SHORT).show(); return@launch }
             val key = nextId++; photoBitmaps[key] = out
             apply(style.copy(photo = (style.photo ?: p).copy(key = key, cutoutKey = null, cutout = false)))
         }
+    }
+
+    val activeStickerEditor = stickerEditor
+    if (activeStickerEditor != null) {
+        StickerEditorHost(activeStickerEditor) { savedId, place, next ->
+            if (savedId != null) {
+                refreshStickers()
+                val bmp = StickerLibrary.load(context, savedId)
+                if (bmp != null) {
+                    if (place) {
+                        if (style.stickers.size < 8) {
+                            val key = nextId++; stickerBitmaps[key] = bmp
+                            val id = nextId++
+                            apply(style.copy(stickers = style.stickers + PosterSticker(id = id, imageId = key, libraryId = savedId, x = .5f, y = .4f)))
+                            selectedSticker = id
+                        }
+                    } else {
+                        var updated = style
+                        val matches = style.stickers.filter { it.libraryId == savedId }
+                        for (stk in matches) {
+                            val key = nextId++; stickerBitmaps[key] = bmp
+                            updated = updated.copy(stickers = updated.stickers.map { if (it.id == stk.id) it.copy(imageId = key) else it })
+                        }
+                        if (updated != style) apply(updated)
+                    }
+                }
+            }
+            stickerEditor = next
+        }
+        return
     }
 
     val retouchCut = retouchKey?.let { photoBitmaps[it] }
@@ -432,6 +640,7 @@ fun PosterEditorPage(
         val tracksNow = tracks
         val kind = outKind
         val res = outRes; val fps = outFps; val dur = outDur; val fmt = outFormat; val jq = outJpegQ
+        val audioWanted = outAudio
         outDone = null
         outBusy = (when (kind) {
             PosterOut.PICTURE -> "Membuat gambar…"
@@ -453,12 +662,65 @@ fun PosterEditorPage(
                         }
                         PosterOut.VIDEO, PosterOut.MOTION_PHOTO -> {
                             val (w, h) = posterVideoSize(styleNow.format.ratio, res)
+                            val v = styleNow.video
+                            val durNow = if (v != null) PosterClip.length(dur, v.durationMs) else dur
+                            val lengthMs = durNow * 1000L
                             val stamp = System.currentTimeMillis()
                             val tmp = File(context.cacheDir, "poster-$stamp.mp4")
                             val prefix = if (kind == PosterOut.VIDEO) "Membuat video…" else "Membuat foto bergerak…"
-                            val ok = encodePosterMp4(tmp, w, h, fps, dur, { phase ->
-                                drawPoster(context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h, phase, tracksNow)
-                            }) { f -> outBusy = "$prefix ${(f * 100).toInt()}%" to f }
+                            var frames: VideoFrames? = null
+                            var leadIn: List<Bitmap> = emptyList()
+                            var fadeMs = 0L
+                            var activeMatte: VideoMatte? = null
+                            var audioSpec: PosterAudio? = null
+                            var ok = false
+                            if (v != null) {
+                                val start = PosterClip.videoStart(v.startMs, lengthMs, v.durationMs)
+                                if (audioWanted && v.hasAudio) audioSpec = PosterAudio(context, Uri.parse(v.uri), start, lengthMs)
+                                fadeMs = PosterClip.loopFadeMs(start)
+                                val info = VideoSource.Info(v.durationMs, v.width, v.height, 0, v.hasAudio)
+                                val (cw, ch) = PosterClip.captureSize(v.width, v.height, w.toFloat(), h.toFloat(), maxOf(w, h))
+                                leadIn = if (fadeMs > 0) VideoSource.leadIn(context, Uri.parse(v.uri), start, fadeMs, maxOf(2, cw / 2), maxOf(2, ch / 2), info) else emptyList()
+                                if (leadIn.isEmpty()) fadeMs = 0
+                                activeMatte = if (styleNow.photo?.cutout == true) videoMatte?.takeIf { it.covers(v.uri, start, lengthMs) } else null
+                                val vf = VideoFrames(
+                                    context, Uri.parse(v.uri), start, start + lengthMs, cw, ch, fps,
+                                    VideoFrames.capacity(1, cw, ch),
+                                    EnhanceMedia3.effects(styleNow.videoEnhance),
+                                ) { bmp, tUs -> blendLoopFrame(bmp, tUs / 1000f, lengthMs, fadeMs, leadIn) }
+                                frames = vf
+                                vf.start()
+                            }
+                            try {
+                                ok = encodePosterMp4(
+                                    tmp, w, h, fps, durNow,
+                                    drawFrame = { phase ->
+                                        val vf = frames
+                                        val vid = v
+                                        if (vf != null && vid != null) {
+                                            val tUs = (phase * durNow * 1_000_000L).toLong()
+                                            val fr = vf.acquire(tUs)
+                                            try {
+                                                val tMs = tUs / 1000f
+                                                val fm = activeMatte?.matteAt(tMs, lengthMs, fadeMs, leadIn.size)
+                                                drawPoster(
+                                                    context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h, phase, tracksNow,
+                                                    videoFrame = VideoFrame(fr.bitmap, vid.width, vid.height, fm),
+                                                )
+                                            } finally {
+                                                vf.release(fr)
+                                            }
+                                        } else {
+                                            drawPoster(context, titleNow, artistNow, coversNow, styleNow, photosNow, stickersNow, w, h, phase, tracksNow)
+                                        }
+                                    },
+                                    onProgress = { f -> outBusy = "$prefix ${(f * 100).toInt()}%" to f },
+                                    audio = audioSpec,
+                                )
+                            } finally {
+                                frames?.stop()
+                                leadIn.forEach { it.recycle() }
+                            }
                             if (!ok) { tmp.delete(); null }
                             else if (kind == PosterOut.VIDEO) {
                                 val bytes = tmp.readBytes(); tmp.delete()
@@ -488,10 +750,10 @@ fun PosterEditorPage(
                 IconButton({ askLeave = true }) { Icon(Icons.Back, "Kembali", tint = Color.White) }
                 Text("Poster lagu", Modifier.padding(start = 2.dp), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
                 Spacer(Modifier.weight(1f))
-                IconButton({ if (undo.isNotEmpty()) { redo = (redo + style).takeLast(24); style = undo.last(); undo = undo.dropLast(1) } }, enabled = undo.isNotEmpty()) {
+                IconButton({ if (undo.isNotEmpty()) { redo = (redo + style).takeLast(24); style = undo.last(); undo = undo.dropLast(1); schedulePersist() } }, enabled = undo.isNotEmpty()) {
                     Icon(Icons.Whole, "Urungkan", tint = if (undo.isNotEmpty()) Color.White else Color.White.copy(alpha = .3f))
                 }
-                IconButton({ if (redo.isNotEmpty()) { undo = (undo + style).takeLast(24); style = redo.last(); redo = redo.dropLast(1) } }, enabled = redo.isNotEmpty()) {
+                IconButton({ if (redo.isNotEmpty()) { undo = (undo + style).takeLast(24); style = redo.last(); redo = redo.dropLast(1); schedulePersist() } }, enabled = redo.isNotEmpty()) {
                     Icon(Icons.Repeat, "Ulangi", tint = if (redo.isNotEmpty()) Color.White else Color.White.copy(alpha = .3f))
                 }
                 TextButton(enabled = preview != null && busy == null, onClick = { outDone = null; showExport = true }) {
@@ -541,7 +803,16 @@ fun PosterEditorPage(
                             }
                         },
                 ) {
-                    preview?.let { bmp ->
+                    val v = style.video
+                    if (liveVideo && v != null) {
+                        val base = posterBaseSize(style.format.rw.toDouble(), style.format.rh.toDouble())
+                        PosterVideoLayer(
+                            v, style.photo, base.first, base.second,
+                            PosterClip.length(outDur, v.durationMs) * 1000L, style.videoEnhance,
+                            Modifier.fillMaxSize(),
+                        )
+                    }
+                    (cutoutVideoPreview ?: preview)?.let { bmp ->
                         Image(
                             bmp.asImageBitmap(), "Pratinjau poster",
                             Modifier.fillMaxSize().graphicsLayer {
@@ -595,13 +866,43 @@ fun PosterEditorPage(
                     Spacer(Modifier.height(6.dp))
                     when (tool) {
                         PosterTool.ARRANGE -> if (cardEditing) CardArrangePanel(style, title, artist, ::apply, { if (songs.size > 1) songs = songs.drop(1) + songs.first() }) else ArrangePanel(style, title, ::apply)
-                        PosterTool.BACKDROP -> BackdropPanel(style, ::apply, { pendingPhoto = true; photoPicker.launch("image/*") }, ::runCutout, ::runEnhance, { retouchKey = style.photo?.cutoutKey }, busy != null)
+                        PosterTool.BACKDROP -> BackdropPanel(
+                            style, ::apply, { pendingPhoto = true; photoPicker.launch("image/*") },
+                            { videoPicker.launch(arrayOf("video/*")) }, ::removeVideo, ::updateVideoStart, outDur,
+                            ::runCutout, ::runEnhance, { retouchKey = style.photo?.cutoutKey }, busy != null,
+                        )
                         PosterTool.GLASS -> GlassPanel(style, ::apply)
                         PosterTool.LIGHT -> LightPanel(style, ::apply)
                         PosterTool.FILM -> FilmPanel(style, ::apply)
                         PosterTool.TEXT -> TextPanel(style, textDraft, { textDraft = it }, selectedText, { selectedText = it }, ::apply, { nextId++ })
-                        PosterTool.STICKER -> StickerPanel(style, selectedSticker, { selectedSticker = it }, ::apply, stickerBitmaps, { pendingSticker = true; stickerPicker.launch("image/*") })
-                        PosterTool.SONGS -> SongsPanel(songs, available, ::apply, { songs = it })
+                        PosterTool.STICKER -> StickerPanel(
+                            style, selectedSticker, { selectedSticker = it }, ::apply, stickerBitmaps,
+                            myStickers, stickerThumbs, { pendingSticker = true; stickerPicker.launch("image/*") },
+                            onPlaceLibrary = { libId ->
+                                if (style.stickers.size >= 8) {
+                                    Toast.makeText(context, "Stiker sudah penuh. Hapus satu dulu.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    scope.launch {
+                                        val bmp = withContext(Dispatchers.IO) { StickerLibrary.load(context, libId) }
+                                        if (bmp == null) { Toast.makeText(context, "Stiker tidak bisa dibuka", Toast.LENGTH_SHORT).show(); return@launch }
+                                        val key = nextId++; stickerBitmaps[key] = bmp
+                                        val id = nextId++
+                                        apply(style.copy(stickers = style.stickers + PosterSticker(id = id, imageId = key, libraryId = libId, x = .5f, y = .4f)))
+                                        selectedSticker = id
+                                    }
+                                }
+                            },
+                            onEditLibrary = { libId -> StickerEditorState.forExisting(context, posterSession, libId)?.let { stickerEditor = it } },
+                            onRemoveLibrary = { libId ->
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { StickerLibrary.remove(context, libId) }
+                                    stickerThumbs.remove(libId)
+                                    refreshStickers()
+                                    if (style.stickers.any { it.libraryId == libId }) apply(style.copy(stickers = style.stickers.filter { it.libraryId != libId }))
+                                }
+                            },
+                        )
+                        PosterTool.SONGS -> SongsPanel(songs, available, ::apply, { newSongs -> songs = newSongs; schedulePersist() })
                     }
                 }
             }
@@ -626,6 +927,7 @@ fun PosterEditorPage(
         res = outRes, onRes = { outRes = it },
         fps = outFps, onFps = { outFps = it },
         dur = outDur, onDur = { outDur = it },
+        hasVideoAudio = style.video?.hasAudio == true, audioOn = outAudio, onAudio = { outAudio = it },
         ratio = style.format.ratio, formatLabel = style.format.short,
         busy = outBusy, done = outDone,
         onMake = ::startExport,
@@ -644,6 +946,7 @@ private fun PosterExportSheet(
     res: Int, onRes: (Int) -> Unit,
     fps: Int, onFps: (Int) -> Unit,
     dur: Int, onDur: (Int) -> Unit,
+    hasVideoAudio: Boolean, audioOn: Boolean, onAudio: (Boolean) -> Unit,
     ratio: Float, formatLabel: String,
     busy: Pair<String, Float>?, done: ExportedPoster?,
     onMake: () -> Unit, onShare: () -> Unit, onMakeAgain: () -> Unit, onDismiss: () -> Unit,
@@ -679,7 +982,8 @@ private fun PosterExportSheet(
                     Text("Durasi", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
                     ChipsRow(posterDurations.map { "$it dtk" }, posterDurations.indexOf(dur).coerceAtLeast(0)) { onDur(posterDurations[it]) }
                     Text("Suara", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
-                    ChipsRow(listOf("Tanpa suara"), 0) {}
+                    if (hasVideoAudio) ChipsRow(listOf("Suara video", "Tanpa suara"), if (audioOn) 0 else 1) { onAudio(it == 0) }
+                    else ChipsRow(listOf("Tanpa suara"), 0) {}
                     Text("Kualitas", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
                     ChipsRow(posterResolutions.map { if (it >= 1440) "2K" else "${it}p" }, posterResolutions.indexOf(res).coerceAtLeast(0)) { onRes(posterResolutions[it]) }
                     Text("FPS", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
@@ -814,19 +1118,63 @@ private fun CardArrangePanel(style: PosterStyle, title: String, artist: String, 
 }
 
 @Composable
-private fun BackdropPanel(style: PosterStyle, set: (PosterStyle) -> Unit, onPickPhoto: () -> Unit, onCutout: () -> Unit, onEnhance: () -> Unit, onRetouch: () -> Unit, busy: Boolean) {
+private fun BackdropPanel(
+    style: PosterStyle, set: (PosterStyle) -> Unit, onPickPhoto: () -> Unit,
+    onPickVideo: () -> Unit, onRemoveVideo: () -> Unit, onVideoStart: (Long) -> Unit, loopLenSec: Int,
+    onCutout: () -> Unit, onEnhance: (EnhanceLevel) -> Unit, onRetouch: () -> Unit, busy: Boolean,
+) {
     Text("Dasar", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
     Spacer(Modifier.height(4.dp))
     ChipsRow(PosterGround.entries.map { it.label }, style.ground.ordinal) { set(style.copy(ground = PosterGround.entries[it])) }
     Spacer(Modifier.height(6.dp))
+    val video = style.video
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         TextButton(onClick = onPickPhoto, enabled = !busy) { Text(if (style.photo == null) "Pilih foto" else "Ganti foto", color = Color(0xFFFF8A3D)) }
+        TextButton(onClick = onPickVideo, enabled = !busy) { Text(if (video == null) "Pilih video" else "Ganti video", color = Color(0xFFFF8A3D)) }
+        if (video != null) TextButton(onClick = onRemoveVideo, enabled = !busy) { Text("Hapus video", color = Color.White.copy(alpha = .65f)) }
         if (style.photo != null) {
-            TextButton(onClick = onCutout, enabled = !busy && !style.photo.cutout) { Text(if (style.photo.cutout) "Potongan aktif" else "Potong latar", color = Color(0xFFFF8A3D)) }
-            if (style.photo.cutout) TextButton(onClick = onRetouch, enabled = !busy) { Text("Rapikan", color = Color(0xFFFF8A3D)) }
-            TextButton(onClick = onEnhance, enabled = !busy) { Text("Perjelas foto", color = Color(0xFFFF8A3D)) }
-            TextButton(onClick = { set(style.copy(photo = null)) }, enabled = !busy) { Text("Hapus foto", color = Color.White.copy(alpha = .65f)) }
+            if (!style.photo.cutout) TextButton(onClick = onCutout, enabled = !busy) { Text(if (video != null) "Potong latar video" else "Potong latar", color = Color(0xFFFF8A3D)) }
+            else if (video == null) TextButton(onClick = onRetouch, enabled = !busy) { Text("Rapikan", color = Color(0xFFFF8A3D)) }
+            if (video == null) {
+                TextButton(onClick = { onEnhance(EnhanceLevel.SHARP) }, enabled = !busy) { Text("Tajam", color = Color(0xFFFF8A3D)) }
+                TextButton(onClick = { onEnhance(EnhanceLevel.HD) }, enabled = !busy) { Text("HD", color = Color(0xFFFF8A3D)) }
+            }
+            if (video == null) TextButton(onClick = { set(style.copy(photo = null)) }, enabled = !busy) { Text("Hapus foto", color = Color.White.copy(alpha = .65f)) }
         }
+    }
+    if (video != null) {
+        Spacer(Modifier.height(4.dp))
+        val lenMs = PosterClip.length(loopLenSec, video.durationMs) * 1000L
+        val roomMs = maxOf(0L, video.durationMs - lenMs)
+        Text(
+            "Video latar ${video.durationMs / 1000} dtk · ${video.width}×${video.height}" + if (video.hasAudio) " · ada suara" else "",
+            style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f),
+        )
+        if (roomMs > 0) {
+            var videoDrag by remember(video.uri) { mutableStateOf<Float?>(null) }
+            val shown = videoDrag ?: video.startMs.coerceIn(0L, roomMs).toFloat()
+            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mulai", Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = .8f))
+                Slider(
+                    value = shown,
+                    onValueChange = { videoDrag = it },
+                    onValueChangeFinished = {
+                        videoDrag?.let { onVideoStart(it.toLong()) }
+                        videoDrag = null
+                    },
+                    valueRange = 0f..roomMs.toFloat(),
+                    modifier = Modifier.weight(1f).height(30.dp),
+                    enabled = !busy,
+                )
+                Text("${(shown / 1000f).toInt()} dtk", Modifier.width(54.dp), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+            }
+        }
+        Text("Tingkatkan video", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+        Spacer(Modifier.height(2.dp))
+        ChipsRow(
+            listOf(EnhanceLevel.OFF, EnhanceLevel.SHARP, EnhanceLevel.HD).map { when (it) { EnhanceLevel.OFF -> "Mati"; EnhanceLevel.SHARP -> "Tajam"; EnhanceLevel.HD -> "HD" } },
+            listOf(EnhanceLevel.OFF, EnhanceLevel.SHARP, EnhanceLevel.HD).indexOf(style.videoEnhance),
+        ) { set(style.copy(videoEnhance = listOf(EnhanceLevel.OFF, EnhanceLevel.SHARP, EnhanceLevel.HD)[it])) }
     }
     val p = style.photo
     if (p != null) {
@@ -954,7 +1302,11 @@ private fun TextPanel(style: PosterStyle, draft: String, onDraft: (String) -> Un
 }
 
 @Composable
-private fun StickerPanel(style: PosterStyle, selected: Int?, onSelect: (Int?) -> Unit, set: (PosterStyle) -> Unit, bitmaps: Map<Int, Bitmap>, onAddPhoto: () -> Unit) {
+private fun StickerPanel(
+    style: PosterStyle, selected: Int?, onSelect: (Int?) -> Unit, set: (PosterStyle) -> Unit, bitmaps: Map<Int, Bitmap>,
+    myStickers: List<StickerLibrary.Entry>, thumbs: Map<String, Bitmap>, onAddPhoto: () -> Unit,
+    onPlaceLibrary: (String) -> Unit, onEditLibrary: (String) -> Unit, onRemoveLibrary: (String) -> Unit,
+) {
     Text("Bawaan", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
     Spacer(Modifier.height(4.dp))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -963,14 +1315,32 @@ private fun StickerPanel(style: PosterStyle, selected: Int?, onSelect: (Int?) ->
                 if (style.stickers.size < 8) { val id = (style.stickers.maxOfOrNull { it.id } ?: 0) + 1; set(style.copy(stickers = style.stickers + PosterSticker(id = id, kind = kind))); onSelect(id) }
             }, Alignment.Center) { Text(stickerGlyph(kind), fontSize = 20.sp) }
         }
-        TextButton(onClick = onAddPhoto) { Text("Tambah stiker", color = Color(0xFFFF8A3D)) }
+        TextButton(onClick = onAddPhoto) { Text("Buat stiker", color = Color(0xFFFF8A3D)) }
     }
-    if (style.stickers.isEmpty()) {
-        Spacer(Modifier.height(4.dp))
-        Text("Stiker kamu", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
-        Text("Belum ada stiker. Tambahkan dari foto kamu.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .5f))
-        return
+    Text("Stiker kamu", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .55f))
+    if (myStickers.isEmpty()) {
+        Text("Belum ada stiker. Buat dari foto kamu.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .5f))
+    } else {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            myStickers.forEach { e ->
+                val thumb = thumbs[e.id]
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .1f)).clickable { onPlaceLibrary(e.id) }, Alignment.Center) {
+                        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton({ onEditLibrary(e.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                            Text("Ubah", color = Color(0xFFFF8A3D), fontSize = 10.sp)
+                        }
+                        TextButton({ onRemoveLibrary(e.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                            Text("Hapus", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
+    if (style.stickers.isEmpty()) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), Arrangement.spacedBy(6.dp)) {
         style.stickers.forEachIndexed { i, s ->
             val on = s.id == selected
@@ -988,6 +1358,7 @@ private fun StickerPanel(style: PosterStyle, selected: Int?, onSelect: (Int?) ->
     }
     val sel = style.stickers.firstOrNull { it.id == selected } ?: style.stickers.lastOrNull()
     if (sel != null) {
+        if (sel.libraryId != null) TextButton({ onEditLibrary(sel.libraryId) }) { Text("Ubah stiker", color = Color(0xFFFF8A3D)) }
         PosterSlider("Ukuran", sel.scale, .3f..2.5f) { v -> set(style.copy(stickers = style.stickers.map { if (it.id == sel.id) it.copy(scale = v) else it })) }
         PosterSlider("Sudut putar", sel.angle, -60f..60f) { v -> set(style.copy(stickers = style.stickers.map { if (it.id == sel.id) it.copy(angle = v) else it })) }
         PosterSlider("Naik-turun", sel.y, 0.05f..0.95f) { v -> set(style.copy(stickers = style.stickers.map { if (it.id == sel.id) it.copy(y = v) else it })) }
@@ -1066,6 +1437,7 @@ private fun drawPoster(
     context: Context, title: String, artist: String, covers: List<Bitmap>, style: PosterStyle,
     photos: Map<Int, Bitmap>, stickers: Map<Int, Bitmap>, outW: Int, outH: Int,
     phase: Float = -1f, tracks: List<Pair<String, String>> = emptyList(),
+    videoFrame: VideoFrame? = null, videoPreview: Boolean = false,
 ): Bitmap {
     val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
@@ -1081,7 +1453,18 @@ private fun drawPoster(
     val anim = phase >= 0f
     val wave = if (anim) kotlin.math.sin(phase * 6.2831855f).toFloat() else 0f
     val photo = style.photo
-    val photoBitmap = photo?.let { photos[if (it.cutout && it.cutoutKey != null) it.cutoutKey else it.key] }
+    val videoMode = style.video != null || videoFrame != null
+    val stillBg = photo?.let { photos[it.key] }
+    val cutoutBmp = photo?.let { if (it.cutout && it.cutoutKey != null) photos[it.cutoutKey] else null }
+    val photoBitmap = when {
+        videoFrame != null -> videoFrame.bitmap
+        cutoutBmp != null -> cutoutBmp
+        else -> stillBg
+    }
+    val fullBg = if (videoMode) (videoFrame?.bitmap ?: stillBg) else if (photo != null && !(photo.cutout && photo.cutoutKey != null)) photoBitmap else null
+    val bornPerson = if (videoFrame?.matte != null) maskFramePerson(videoFrame) else null
+    val personBmp = if (videoMode) (bornPerson ?: if (photo?.cutout == true) cutoutBmp else null)
+    else if (photo?.cutout == true && photo.cutoutKey != null) photoBitmap else null
 
     // layout spots first: ground AUTO, light glow, shadows and cards all use them
     fun coverAt(i: Int): Bitmap = covers.getOrNull(i) ?: cover
@@ -1104,46 +1487,54 @@ private fun drawPoster(
     val palette = PosterColor.palette(cover)
 
     // ground layer (eq7.c / vn3.c): AUTO radial, COVER_MIST blur, MESH + DUOTONE 3x3 palette mesh, FLAT tone 15
-    drawPosterGround(c, style.ground, cover, palette, spots, w, h)
+    if (!videoPreview) drawPosterGround(c, style.ground, cover, palette, spots, w, h)
 
     val lightVx = (if (style.lightPinned) style.lightX else .22f) - .5f
     val lightVy = (if (style.lightPinned) style.lightY else .1f) - .5f
     val lightHyp = kotlin.math.hypot(lightVx.toDouble(), lightVy.toDouble()).toFloat().coerceAtMost(1f)
 
     val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(gradeMatrix(style.grade)) }
-    fun drawPhotoLayer() {
-        if (photoBitmap == null || photo == null) return
-        val isCutout = photo.cutout && photo.cutoutKey != null
-        val p = Paint(art)
-        if (!isCutout) {
-            c.drawRect(0f, 0f, w, h, Paint().apply { color = dark; alpha = 60 })
-            val m = posterPhotoMatrix(w.toInt(), h.toInt(), photoBitmap.width, photoBitmap.height, photo.zoom, photo.shiftX, photo.shiftY, photo.rotate, photo.mirror, photo.fill)
-            if (photo.blur > 0f) {
-                val small = Bitmap.createScaledBitmap(photoBitmap, 24, 24, true)
-                val sm = Matrix(m)
-                sm.preScale(photoBitmap.width / 24f, photoBitmap.height / 24f)
-                c.drawBitmap(small, sm, p)
-                small.recycle()
-            } else {
-                c.drawBitmap(photoBitmap, m, p)
-            }
-            val bounds = RectF(0f, 0f, photoBitmap.width.toFloat(), photoBitmap.height.toFloat())
-            m.mapRect(bounds)
-            c.drawRect(bounds, Paint().apply { color = AColor.BLACK; alpha = (photo.darken * 180).toInt() })
-            return
+    fun drawFullCover(bmp: Bitmap, p: Paint, darken: Float, blur: Float) {
+        if (photo == null) return
+        c.drawRect(0f, 0f, w, h, Paint().apply { color = dark; alpha = 60 })
+        val m = posterPhotoMatrix(w.toInt(), h.toInt(), bmp.width, bmp.height, photo.zoom, photo.shiftX, photo.shiftY, photo.rotate, photo.mirror, photo.fill)
+        if (blur > 0f) {
+            val small = Bitmap.createScaledBitmap(bmp, 24, 24, true)
+            val sm = Matrix(m)
+            sm.preScale(bmp.width / 24f, bmp.height / 24f)
+            c.drawBitmap(small, sm, p)
+            small.recycle()
+        } else {
+            c.drawBitmap(bmp, m, p)
         }
-        c.save()
-        val cx = w / 2; val cy = h / 2
-        c.translate(cx + photo.shiftX * w, cy + photo.shiftY * h)
-        c.rotate(photo.rotate)
-        if (photo.mirror) c.scale(-1f, 1f)
-        val srcW = photoBitmap.width.toFloat(); val srcH = photoBitmap.height.toFloat()
-        val base = minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom * (1f + wave * .015f)
-        val dw = srcW * base; val dh = srcH * base
-        c.drawBitmap(photoBitmap, null, RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), p)
-        c.restore()
+        if (darken > 0f) {
+            val bounds = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
+            m.mapRect(bounds)
+            c.drawRect(bounds, Paint().apply { color = AColor.BLACK; alpha = (darken * 180).toInt() })
+        }
     }
-    drawPhotoLayer()
+    fun drawVideoPerson() {
+        val bmp = personBmp ?: return
+        if (photo == null) return
+        if (videoMode) drawFullCover(bmp, Paint(art), 0f, 0f)
+        else {
+            val p = Paint(art)
+            c.save()
+            val cx = w / 2; val cy = h / 2
+            c.translate(cx + photo.shiftX * w, cy + photo.shiftY * h)
+            c.rotate(photo.rotate)
+            if (photo.mirror) c.scale(-1f, 1f)
+            val srcW = bmp.width.toFloat(); val srcH = bmp.height.toFloat()
+            val scale = minOf(w * .9f / srcW, h * .72f / srcH) * photo.zoom * (1f + wave * .015f)
+            val dw = srcW * scale; val dh = srcH * scale
+            c.drawBitmap(bmp, null, RectF(-dw / 2, -dh / 2, dw / 2, dh / 2), p)
+            c.restore()
+        }
+    }
+    if (!videoPreview) {
+        if (fullBg != null && photo != null) drawFullCover(fullBg, Paint(art), photo.darken, photo.blur)
+        drawVideoPerson()
+    }
 
     // light layer: vn3.d glow around cards (SCREEN) + film flare pool/bokeh along the light direction
     drawPosterLight(c, style, spots, palette, lightVx, lightVy, lightHyp, tint, w, h)
@@ -1186,7 +1577,7 @@ private fun drawPoster(
     }
 
     // cut-out person in front of the card
-    if (photoBitmap != null && photo != null && photo.cutout && photo.cutoutKey != null && !style.cardOverPerson) drawPhotoLayer()
+    if (!videoPreview && personBmp != null && !style.cardOverPerson) drawVideoPerson()
 
     // glints layer: sparkles around card corners, twinkling while moving
     if (style.glints > 0f && spots.isNotEmpty()) {
@@ -1273,6 +1664,7 @@ private fun drawPoster(
         val gp = Paint().apply { color = AColor.WHITE; alpha = (style.grain * 38).toInt().coerceIn(0, 90) }
         repeat(1600) { c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, 1.2f + rnd.nextFloat(), gp) }
     }
+    bornPerson?.recycle()
     return out
 }
 

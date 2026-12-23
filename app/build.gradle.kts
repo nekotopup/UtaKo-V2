@@ -116,6 +116,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
     implementation(libs.oboe)
     implementation(libs.okhttp)
     implementation(libs.newpipe)

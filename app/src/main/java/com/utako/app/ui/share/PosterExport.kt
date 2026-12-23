@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
@@ -107,10 +108,14 @@ internal fun packMotionPhoto(jpeg: ByteArray, mp4: File, out: File) {
     }
 }
 
+/** The video background's own audio to mux into a poster video or motion photo. */
+internal class PosterAudio(val context: Context, val uri: Uri, val startMs: Long, val durationMs: Long)
+
 /** H.264 MP4 encoder for poster video and motion photo. [drawFrame] gets phase 0..1. */
 internal fun encodePosterMp4(
     out: File, w: Int, h: Int, fps: Int, durationSec: Int,
     drawFrame: (Float) -> Bitmap, onProgress: (Float) -> Unit,
+    audio: PosterAudio? = null,
 ): Boolean {
     if (w < 2 || h < 2 || w % 2 != 0 || h % 2 != 0) return false
     val mime = MediaFormat.MIMETYPE_VIDEO_AVC
@@ -120,9 +125,22 @@ internal fun encodePosterMp4(
         setInteger(MediaFormat.KEY_FRAME_RATE, fps)
         setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
     }
+    val extractor = audio?.let { a -> runCatching { MediaExtractor().apply { setDataSource(a.context, a.uri, null) } }.getOrNull() }
+    var audioSrcTrack = -1
+    var audioFormat: MediaFormat? = null
+    if (extractor != null) {
+        audioSrcTrack = (0 until extractor.trackCount).firstOrNull { i ->
+            runCatching { extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }.getOrDefault(false)
+        } ?: -1
+        if (audioSrcTrack >= 0) {
+            audioFormat = runCatching { extractor.getTrackFormat(audioSrcTrack) }.getOrNull()
+            if (audioFormat != null) runCatching { extractor.selectTrack(audioSrcTrack) }
+        }
+    }
     val codec = MediaCodec.createEncoderByType(mime)
     val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     var started = false
+    var stopped = false
     return try {
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         codec.start()
@@ -132,6 +150,7 @@ internal fun encodePosterMp4(
         var inputDone = false
         var outputDone = false
         var track = -1
+        var audioMuxTrack = -1
         while (!outputDone) {
             if (!inputDone) {
                 val inIdx = codec.dequeueInputBuffer(10_000)
@@ -155,6 +174,8 @@ internal fun encodePosterMp4(
             val outIdx = codec.dequeueOutputBuffer(info, 10_000)
             if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 track = muxer.addTrack(codec.outputFormat)
+                val af = audioFormat
+                if (af != null) audioMuxTrack = runCatching { muxer.addTrack(af) }.getOrDefault(-1)
                 muxer.start(); started = true
             } else if (outIdx >= 0) {
                 val buf = codec.getOutputBuffer(outIdx)
@@ -169,13 +190,42 @@ internal fun encodePosterMp4(
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
             }
         }
-        if (started) muxer.stop()
+        if (started && audioMuxTrack >= 0 && extractor != null && audio != null && audioSrcTrack >= 0) {
+            writeAudio(extractor, audioMuxTrack, muxer, audio, durationSec * 1_000_000L)
+        }
+        if (started) { muxer.stop(); stopped = true }
         true
     } catch (_: Throwable) {
         false
     } finally {
         runCatching { codec.stop() }; runCatching { codec.release() }
-        runCatching { if (started) muxer.stop() }; runCatching { muxer.release() }
+        runCatching { extractor?.release() }
+        runCatching { if (started && !stopped) muxer.stop() }; runCatching { muxer.release() }
+    }
+}
+
+/** Copies compressed audio samples of the clip's part into the MP4 muxer; keeps the video if the source codec cannot be muxed. */
+private fun writeAudio(extractor: MediaExtractor, track: Int, muxer: MediaMuxer, audio: PosterAudio, clipUs: Long) {
+    val startUs = audio.startMs * 1000L
+    runCatching { extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC) }
+    val buf = java.nio.ByteBuffer.allocateDirect(1024 * 1024)
+    val info = MediaCodec.BufferInfo()
+    while (true) {
+        val size = runCatching { extractor.readSampleData(buf, 0) }.getOrDefault(-1)
+        if (size < 0) break
+        val pts = extractor.sampleTime
+        if (pts < 0) break
+        if (pts < startUs) {
+            if (!extractor.advance()) break
+            continue
+        }
+        val rel = pts - startUs
+        if (rel >= clipUs) break
+        info.set(0, size, rel, if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+        buf.position(0)
+        buf.limit(size)
+        if (runCatching { muxer.writeSampleData(track, buf, info) }.isFailure) break
+        if (!extractor.advance()) break
     }
 }
 
