@@ -42,10 +42,6 @@ enum class PerformanceMode(val label: String, val note: String) {
     BALANCED("Balanced", "Smooth animations, lighter blur."),
     LITE("Lite", "No blur or heavy effects. For older phones."),
 }
-/** What the Dynamic Island's pill shows beside the cover. */
-enum class IslandContent(val label: String) { COVER("Cover only"), TEXT("Text"), BARS("Equaliser") }
-/** What the Dynamic Island's card shows. */
-enum class IslandCardPart(val label: String) { ARTIST("Artist"), LYRICS("Lyrics"), PROGRESS("Progress"), BUTTONS("Buttons"), LIKE("Like") }
 /** How the lyrics page draws its lines, like Auvalys' Gaya lirik. */
 enum class LyricsStyle(val label: String) { LINES("Baris"), CHAT("Chat") }
 
@@ -533,95 +529,6 @@ class Settings(private val prefs: Prefs) {
     val videoQuality: StateFlow<Int> = _videoQuality
     fun setVideoQuality(pixels: Int) { _videoQuality.value = pixels; prefs.edit().putInt(VIDEO_QUALITY, pixels).apply() }
 
-    private val _island = MutableStateFlow(prefs.getBoolean(ISLAND, false))
-    /** The Dynamic Island: the song shown over other apps. Off until turned on in Settings. */
-    val island: StateFlow<Boolean> = _island
-    fun setIsland(on: Boolean) { _island.value = on; prefs.edit().putBoolean(ISLAND, on).apply() }
-
-    private val _islandContent = MutableStateFlow(settingChoice(prefs.getString(ISLAND_CONTENT, null), IslandContent.BARS))
-    /** What the island's pill shows beside the cover: cover only, text, or equaliser bars. */
-    val islandContent: StateFlow<IslandContent> = _islandContent
-    fun setIslandContent(content: IslandContent) { _islandContent.value = content; prefs.edit().putString(ISLAND_CONTENT, content.name).apply() }
-
-    private val _islandCardParts = MutableStateFlow(prefs.getStringSet(ISLAND_CARD_PARTS, null)?.toSet() ?: setOf(IslandCardPart.ARTIST.name, IslandCardPart.PROGRESS.name, IslandCardPart.BUTTONS.name))
-    /** Which parts the island's expanded card shows. */
-    val islandCardParts: StateFlow<Set<String>> = _islandCardParts
-    fun setIslandCardPart(part: String, on: Boolean) {
-        val next = _islandCardParts.value.toMutableSet().apply { if (on) add(part) else remove(part) }
-        _islandCardParts.value = next
-        prefs.edit().putStringSet(ISLAND_CARD_PARTS, next).apply()
-    }
-
-    private val _islandPillWidth = MutableStateFlow(prefs.getInt(ISLAND_PILL_WIDTH, 180))
-    /** Pill width in dp. */
-    val islandPillWidth: StateFlow<Int> = _islandPillWidth
-    fun setIslandPillWidth(dp: Int) { _islandPillWidth.value = dp; prefs.edit().putInt(ISLAND_PILL_WIDTH, dp).apply() }
-
-    private val _islandPillHeight = MutableStateFlow(prefs.getInt(ISLAND_PILL_HEIGHT, 36))
-    /** Pill height in dp. */
-    val islandPillHeight: StateFlow<Int> = _islandPillHeight
-    fun setIslandPillHeight(dp: Int) { _islandPillHeight.value = dp; prefs.edit().putInt(ISLAND_PILL_HEIGHT, dp).apply() }
-
-    private val _islandPillCorner = MutableStateFlow(prefs.getInt(ISLAND_PILL_CORNER, 18))
-    /** Pill corner radius in dp. */
-    val islandPillCorner: StateFlow<Int> = _islandPillCorner
-    fun setIslandPillCorner(dp: Int) { _islandPillCorner.value = dp; prefs.edit().putInt(ISLAND_PILL_CORNER, dp).apply() }
-
-    private val _islandDocked = MutableStateFlow(prefs.getBoolean(ISLAND_DOCKED, false))
-    /** Pill joined to the top edge, wrapping around the front camera. */
-    val islandDocked: StateFlow<Boolean> = _islandDocked
-    fun setIslandDocked(on: Boolean) { _islandDocked.value = on; prefs.edit().putBoolean(ISLAND_DOCKED, on).apply() }
-
-    private val _islandCardWidth = MutableStateFlow(prefs.getInt(ISLAND_CARD_WIDTH, 344))
-    /** Card width in dp. */
-    val islandCardWidth: StateFlow<Int> = _islandCardWidth
-    fun setIslandCardWidth(dp: Int) { _islandCardWidth.value = dp; prefs.edit().putInt(ISLAND_CARD_WIDTH, dp).apply() }
-
-    private val _islandCardCorner = MutableStateFlow(prefs.getInt(ISLAND_CARD_CORNER, 24))
-    /** Card corner radius in dp. */
-    val islandCardCorner: StateFlow<Int> = _islandCardCorner
-    fun setIslandCardCorner(dp: Int) { _islandCardCorner.value = dp; prefs.edit().putInt(ISLAND_CARD_CORNER, dp).apply() }
-
-    private val _islandDrop = MutableStateFlow(prefs.getInt(ISLAND_DROP, 8))
-    /** Distance from the top in dp. */
-    val islandDrop: StateFlow<Int> = _islandDrop
-    fun setIslandDrop(dp: Int) { _islandDrop.value = dp; prefs.edit().putInt(ISLAND_DROP, dp).apply() }
-
-    private val _islandScale = MutableStateFlow(prefs.getFloat(ISLAND_SCALE, 1f))
-    /** Island size multiplier. */
-    val islandScale: StateFlow<Float> = _islandScale
-    fun setIslandScale(scale: Float) { _islandScale.value = scale; prefs.edit().putFloat(ISLAND_SCALE, scale).apply() }
-
-    private val _islandTap = MutableStateFlow(prefs.getString(ISLAND_TAP, "expand") ?: "expand")
-    /** What a tap does: expand, play/pause, next. */
-    val islandTap: StateFlow<String> = _islandTap
-    fun setIslandTap(action: String) { _islandTap.value = action; prefs.edit().putString(ISLAND_TAP, action).apply() }
-
-    private val _islandHold = MutableStateFlow(prefs.getString(ISLAND_HOLD, "close") ?: "close")
-    /** What a hold does: close, like, dislike. */
-    val islandHold: StateFlow<String> = _islandHold
-    fun setIslandHold(action: String) { _islandHold.value = action; prefs.edit().putString(ISLAND_HOLD, action).apply() }
-
-    private val _islandStay = MutableStateFlow(prefs.getInt(ISLAND_STAY, 5))
-    /** Seconds before the card closes automatically. 0 = never. */
-    val islandStay: StateFlow<Int> = _islandStay
-    fun setIslandStay(seconds: Int) { _islandStay.value = seconds; prefs.edit().putInt(ISLAND_STAY, seconds).apply() }
-
-    private val _islandHaptics = MutableStateFlow(prefs.getBoolean(ISLAND_HAPTICS, true))
-    /** Vibrate on touch. */
-    val islandHaptics: StateFlow<Boolean> = _islandHaptics
-    fun setIslandHaptics(on: Boolean) { _islandHaptics.value = on; prefs.edit().putBoolean(ISLAND_HAPTICS, on).apply() }
-
-    private val _islandShowLandscape = MutableStateFlow(prefs.getBoolean(ISLAND_SHOW_LANDSCAPE, true))
-    /** Show the island in landscape. */
-    val islandShowLandscape: StateFlow<Boolean> = _islandShowLandscape
-    fun setIslandShowLandscape(on: Boolean) { _islandShowLandscape.value = on; prefs.edit().putBoolean(ISLAND_SHOW_LANDSCAPE, on).apply() }
-
-    private val _islandShowFullscreen = MutableStateFlow(prefs.getBoolean(ISLAND_SHOW_FULLSCREEN, true))
-    /** Show the island in full screen. */
-    val islandShowFullscreen: StateFlow<Boolean> = _islandShowFullscreen
-    fun setIslandShowFullscreen(on: Boolean) { _islandShowFullscreen.value = on; prefs.edit().putBoolean(ISLAND_SHOW_FULLSCREEN, on).apply() }
-
     private val _qualityPlan = MutableStateFlow(settingChoice(prefs.getString(QUALITY_PLAN, null), QualityPlan.CUSTOM))
     /** The playback quality plan: Saver, Balanced, Clear or Hi-Fi. Picking one sets Data saver, Lossless and JioSaavn. */
     val qualityPlan: StateFlow<QualityPlan> = _qualityPlan
@@ -861,23 +768,6 @@ class Settings(private val prefs: Prefs) {
         const val PICTURES_HQ = "pictures_hq"
         const val PREPARE_SCREENS = "prepare_screens"
         const val VIDEO_QUALITY = "video_quality"
-        const val ISLAND = "island"
-        const val ISLAND_CONTENT = "island_content"
-        const val ISLAND_CARD_PARTS = "island_card_parts"
-        const val ISLAND_PILL_WIDTH = "island_pill_width"
-        const val ISLAND_PILL_HEIGHT = "island_pill_height"
-        const val ISLAND_PILL_CORNER = "island_pill_corner"
-        const val ISLAND_DOCKED = "island_docked"
-        const val ISLAND_CARD_WIDTH = "island_card_width"
-        const val ISLAND_CARD_CORNER = "island_card_corner"
-        const val ISLAND_DROP = "island_drop"
-        const val ISLAND_SCALE = "island_scale"
-        const val ISLAND_TAP = "island_tap"
-        const val ISLAND_HOLD = "island_hold"
-        const val ISLAND_STAY = "island_stay"
-        const val ISLAND_HAPTICS = "island_haptics"
-        const val ISLAND_SHOW_LANDSCAPE = "island_show_landscape"
-        const val ISLAND_SHOW_FULLSCREEN = "island_show_fullscreen"
     }
 }
 

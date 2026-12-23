@@ -240,10 +240,6 @@ fun LyricsSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
 fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
     val s = vm.settings
     val mode by s.performanceMode.collectAsStateWithLifecycle()
-    val glass by s.liquidGlass.collectAsStateWithLifecycle()
-    val lens by s.glassLens.collectAsStateWithLifecycle()
-    val blur by s.glassBlur.collectAsStateWithLifecycle()
-    val lyricBlur by s.lockLyricsBlur.collectAsStateWithLifecycle()
     val covers by s.movingCovers.collectAsStateWithLifecycle()
     val refresh by s.highRefresh.collectAsStateWithLifecycle()
     val pictures by s.picturesHq.collectAsStateWithLifecycle()
@@ -259,10 +255,6 @@ fun PerfSettings(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp) {
             Text(mode.note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Group("Details") {
-            SwitchItem("Frosted glass", "Softer blur behind glass surfaces. Off keeps tinted surfaces.", glass && blur != com.utako.app.data.EffectLevel.OFF,
-                { s.setLiquidGlass(!glass); s.setGlassBlur(com.utako.app.data.EffectLevel.OFF) })
-            SwitchItem("Glass lens", "Glossy rim and highlights on glass surfaces.", lens, s::setGlassLens)
-            SwitchItem("Blur lyric lines", "Soft cover background and out-of-focus lines while reading.", lyricBlur, s::setLockLyricsBlur)
             SwitchItem("Moving covers", "Covers slide and animate while songs change.", covers, s::setMovingCovers)
             SwitchItem("High refresh rate", "90 or 120 Hz when the screen lets it.", refresh, s::setHighRefresh)
             SwitchItem("Picture quality", "Covers load sharper on slower connections.", pictures, s::setPicturesHq)

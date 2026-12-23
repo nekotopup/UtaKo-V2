@@ -54,7 +54,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var lockScreenLyrics: LockScreenLyricsOverlay? = null
-    private var islandOverlay: IslandOverlay? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var appendedFor: String? = null
     private var levelFor: String? = null
@@ -125,7 +124,6 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
         lockScreenLyrics = LockScreenLyricsOverlay(this, player, c.settings, c.lyrics::get, scope)
-        islandOverlay = IslandOverlay(this, player, c.settings, { player.currentMediaItem?.toSong() }, scope)
         c.sleepTimer.attach(player)
         scope.launch {
             output.request.collectLatest { request ->
@@ -643,8 +641,6 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         lockScreenLyrics?.close()
         lockScreenLyrics = null
-        islandOverlay?.destroy()
-        islandOverlay = null
         (application as MusicApp).container.leaveListeningRoomIfStarted()
         (application as MusicApp).container.listenLog.write(listens.moved(null, byListener = false))
         scope.cancel()

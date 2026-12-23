@@ -43,8 +43,8 @@ private fun plainSettingTypes(): Map<String, String> =
         (Settings.SPEED to "float") +
         listOf(Settings.ARTISTS, Settings.NAME, Settings.THEME, Settings.EQ_PRESET, Settings.EQ_LEVELS, Settings.EQ_BANDS_KEY, Settings.EQ_BEFORE, Settings.EQ_SHAPE, Settings.EQ_BASE, Settings.SOUND_SET, Settings.SOUND_STYLE, Settings.ACCENT, Settings.ARTIST_NAMES,
             Settings.GLASS_BLUR, Settings.THEME_GLOW, Settings.ICON_STYLE, Settings.APP_FONT, Settings.PLAYER_SLIDER_STYLE, Settings.THEME_STYLE, Settings.QUALITY_PLAN, Settings.QUEUE_END, Settings.OTHER_AUDIO, Settings.ON_OPEN, Settings.PERF_MODE,
-            Settings.ISLAND_CONTENT, "recent_searches").associateWith { "string" } +
-        listOf(Settings.MOVING_COVERS, Settings.HIGH_REFRESH, Settings.PICTURES_HQ, Settings.PREPARE_SCREENS, Settings.ISLAND).associateWith { "boolean" } +
+            "recent_searches").associateWith { "string" } +
+        listOf(Settings.MOVING_COVERS, Settings.HIGH_REFRESH, Settings.PICTURES_HQ, Settings.PREPARE_SCREENS).associateWith { "boolean" } +
         ("not_suggested" to "set")
 
 /** Makes a [BackupFile] from this phone, and merges one into it. */

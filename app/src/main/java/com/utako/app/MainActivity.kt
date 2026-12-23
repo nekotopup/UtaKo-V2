@@ -140,7 +140,6 @@ object Routes {
     const val SETTINGS_PHONE = "settings/phone"
     const val SETTINGS_LYRICS = "settings/lyrics"
     const val SETTINGS_PERF = "settings/perf"
-    const val SETTINGS_ISLAND = "settings/island"
     const val SETTINGS_SEARCH = "settings/search"
     const val SETTINGS_ASK = "settings/ask"
     const val SETTINGS_HISTORY = "settings/history"
@@ -486,7 +485,6 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                         composable(Routes.SETTINGS_PHONE) { com.utako.app.ui.settings.PhoneSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_LYRICS) { com.utako.app.ui.settings.LyricsSettings(settingsVm, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_PERF) { com.utako.app.ui.settings.PerfSettings(settingsVm, { nav.popBackStack() }, inset) }
-                        composable(Routes.SETTINGS_ISLAND) { com.utako.app.ui.settings.IslandPage(c.settings, { nav.popBackStack() }, inset) }
                         composable(Routes.SETTINGS_SEARCH) { com.utako.app.ui.settings.SettingsSearch({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
                         composable(Routes.SETTINGS_ASK) { com.utako.app.ui.settings.AskPage({ nav.popBackStack() }, inset, { nav.navigate(it) }) }
                         composable(Routes.SETTINGS_HISTORY) { com.utako.app.ui.settings.HistorySettings(settingsVm, { nav.popBackStack() }, inset) }

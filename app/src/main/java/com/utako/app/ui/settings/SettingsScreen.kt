@@ -104,7 +104,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         Entry("Music on your phone", if (hideNonMusic) "Hiding clips and voice notes" else "Showing everything", Routes.SETTINGS_PHONE),
         Entry("Lyrics", "${sources.count { it !in lyricsOff }} of ${sources.size} sources on", Routes.SETTINGS_LYRICS),
         Entry("Performa", "Effects and animation", Routes.SETTINGS_PERF),
-        Entry("Dynamic Island & widget", "Your song over other apps", Routes.SETTINGS_ISLAND),
         Entry("Storage & backup", storage?.let { "${Formatter.formatShortFileSize(context, it.savedBytes + it.songCacheBytes + it.coverBytes + it.dbBytes)} used by Utako" } ?: "Counting…", Routes.STORAGE),
         Entry("Listen Together", "Create or join a shared listening room", Routes.LISTEN_TOGETHER),
         Entry("History", "Searches and listening history", Routes.SETTINGS_HISTORY),

@@ -71,8 +71,7 @@ private sealed interface Turn {
 private val chatTurns = mutableStateListOf<Turn>()
 
 private val quickPrompts = listOf(
-    "Cara ganti tema", "Lirik tidak muncul", "Dynamic Island tidak tampil",
-    "Timer tidur", "Bagaimana cara membuat poster?", "Siapa pembuatnya?",
+    "Cara ganti tema", "Lirik tidak muncul", "Timer tidur", "Bagaimana cara membuat poster?", "Siapa pembuatnya?",
 )
 
 private val ANSWERS = listOf(
@@ -81,14 +80,12 @@ private val ANSWERS = listOf(
     Answer("Musik berhenti sendiri", "Bebaskan Utako dari hemat baterai. Cek Queue ends dan another app di Sound & playback.", route = Routes.SETTINGS_SOUND),
     Answer("Lirik tidak muncul", "Cek internet: lirik datang dari beberapa sumber, tidak semua lagu punya. Cek Lyrics.", route = Routes.SETTINGS_LYRICS),
     Answer("Lirik tidak pas dengan lagu", "Buka Lirik dan geser waktunya, atau aktifkan Ikuti baris yang dinyanyikan.", route = Routes.SETTINGS_LYRICS),
-    Answer("Dynamic Island tidak tampil", "Nyalakan Dynamic Island dan beri izin tampil di atas aplikasi lain.", route = Routes.SETTINGS_ISLAND),
     Answer("Lirik layar kunci tidak muncul", "Nyalakan Lirik saat terkunci di halaman Lyrics, beri izin overlay.", route = Routes.SETTINGS_LYRICS),
     Answer("Aplikasi terasa berat", "Pakai Mode performa yang lebih ringan di Performa.", route = Routes.SETTINGS_PERF),
     Answer("Suara kurang bagus", "Pilih kualitas Jernih atau Hi-Fi di Sound & playback, atau atur equalizer.", route = Routes.SETTINGS_SOUND),
     Answer("Tidak bisa masuk akun", "Cek internet, lalu masuk lagi dengan Google di kartu akun di atas Settings.", route = Routes.SETTINGS),
     Answer("Penyimpanan penuh", "Kosongkan simpanan lagu di Storage & backup.", route = Routes.STORAGE),
     Answer("Unduhan gagal", "Cek internet dan ruang penyimpanan, lalu coba unduh ulang.", route = Routes.STORAGE),
-    Answer("Widget tidak berubah", "Hapus widget lalu tambahkan lagi dari Dynamic Island & widget.", route = Routes.SETTINGS_ISLAND),
     Answer("Streak hilang", "Streak menyala kalau kamu memutar musik setiap hari."),
     Answer("Bagaimana cara membuat poster?", "Ketuk ⋯ di lagu, lalu Make a poster."),
     Answer("Ganti tema", "Buka Tampilan dan Tema di Settings.", route = Routes.SETTINGS_LOOK),
@@ -104,7 +101,6 @@ private fun routeForPage(page: String): String? = when {
     page == "look_theme" -> Routes.SETTINGS_THEME
     page == "lyrics" || page == "lyrics_languages" -> Routes.SETTINGS_LYRICS
     page == "performance" -> Routes.SETTINGS_PERF
-    page.startsWith("island") -> Routes.SETTINGS_ISLAND
     page == "about" -> Routes.SETTINGS_ABOUT
     page == "tanya" -> Routes.SETTINGS_ASK
     page == "data" -> Routes.STORAGE
