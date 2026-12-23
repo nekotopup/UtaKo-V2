@@ -13,6 +13,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.Effect
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.GlRect
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
@@ -48,7 +49,7 @@ import kotlin.math.roundToInt
  * pauses until the drawing has moved past the oldest ones ([advance]). Times are µs from the part's first frame, the
  * same times as the video cut-out's mattes.
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 class VideoFrames(
     private val context: Context,
     private val uri: Uri,

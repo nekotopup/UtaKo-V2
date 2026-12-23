@@ -14,6 +14,7 @@ import com.utako.app.ui.components.tintOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -184,8 +185,14 @@ fun HomeContent(
     val heroSong = inPlayer ?: songs.firstOrNull()
     // nothing played yet: the newest playlist with songs takes the hero, and leaves the row below
     val heroList = if (heroSong == null) playlists.filter { it.songCount > 0 }.maxByOrNull { it.id } else null
-    val otherSongs = recent.withIndex().filter { it.value.id != heroSong?.id }
-    val otherLists = playlists.filter { it.id != heroList?.id }.sortedByDescending { it.id }
+    val otherLists = playlists.filter { it.id != heroList?.id && it.songCount > 0 }.sortedBy { it.id }
+    val firstStatus = when {
+        inPlayer == null -> HeroStatus.LAST_PLAYED
+        player.isPlaying -> HeroStatus.ACTIVE
+        player.failed -> HeroStatus.FAILED
+        player.wantsPlay && player.buffering -> HeroStatus.ACTIVE
+        else -> HeroStatus.PAUSED
+    }
     // shapes were up and the real shelves are replacing them: the rows fade in once, then nothing animates
     val shapes = loading || artists.loading || !mostRead
     var hadShapes by remember { mutableStateOf(false) }
@@ -198,93 +205,95 @@ fun HomeContent(
         item {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 HomeTopRow(profileUrl, onOpenProfile, onOpenSettings)
-                Greeting("")
+                Greeting(if (heroSong != null) "Pick up where you left off" else "Let's find your first song")
             }
         }
         streak?.let { item { HomeStreak(it, onRecoverStreak) } }
         item { top() }
-        item { listening() }
-        when {
-            heroSong != null -> item {
-                val status = when {
-                    inPlayer == null -> HeroStatus.LAST_PLAYED
-                    player.isPlaying -> HeroStatus.ACTIVE
-                    player.failed -> HeroStatus.FAILED
-                    player.wantsPlay && player.buffering -> HeroStatus.ACTIVE
-                    else -> HeroStatus.PAUSED
+        if (!loading && songs.isNotEmpty()) item {
+            val again = { onPlay(songs, 0, "Recently played") }
+            LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                itemsIndexed(recent, key = { _, it -> it.id }) { at, s ->
+                    val hero = at == 0
+                    RecentCard(
+                        s,
+                        onPlay = { onPlay(songs, at, "Recently played") },
+                        onMore = { onMore(songs[at]) },
+                        splashKey = if (at < 3) "card$at" else null,
+                        status = if (hero) firstStatus else null,
+                        onOpen = if (hero) (if (inPlayer == null) again else onOpenPlayer) else null,
+                        onControl = if (hero) when (firstStatus) {
+                            HeroStatus.LAST_PLAYED -> again
+                            HeroStatus.ACTIVE -> onPause
+                            else -> onToggle
+                        } else null,
+                    )
                 }
-                val again = { onPlay(songs, 0, "Recently played") }
-                SongHero(heroSong, status, if (inPlayer == null) again else onOpenPlayer, when (status) {
-                    HeroStatus.LAST_PLAYED -> again
-                    HeroStatus.ACTIVE -> onPause
-                    else -> onToggle
-                })
             }
-            loading -> item { HeroShape() }
-            heroList != null -> item {
-                Hero(
-                    heroList.name, "${heroList.songCount} ${if (heroList.songCount == 1) "song" else "songs"}",
-                    { CoverMosaic(covers[heroList.id].orEmpty(), Modifier.fillMaxSize(), custom = com.utako.app.ui.components.playlistCoverPath(heroList)) },
-                    "Your playlist", Icons.Play, "Play", "Open playlist", { onOpenPlaylist(heroList.id) }, { onPlayPlaylist(heroList) },
-                )
+        }
+        item { listening() }
+        // fallback for a fresh install / no history: one hero card, or the ways to start
+        if (!loading && songs.isEmpty()) {
+            when {
+                heroList != null -> item {
+                    Hero(
+                        heroList.name, "${heroList.songCount} ${if (heroList.songCount == 1) "song" else "songs"}",
+                        { CoverMosaic(covers[heroList.id].orEmpty(), Modifier.fillMaxSize(), custom = com.utako.app.ui.components.playlistCoverPath(heroList)) },
+                        "Your playlist", Icons.Play, "Play", "Open playlist", { onOpenPlaylist(heroList.id) }, { onPlayPlaylist(heroList) },
+                    )
+                }
+                artists.songs.isNotEmpty() -> item {
+                    val list = artists.songs
+                    val play = { onPlay(list, 0, "From your artists") }
+                    val who = list.map { it.artist }.distinct().size
+                    Hero(
+                        "Songs from your artists", "${list.size} ${if (list.size == 1) "song" else "songs"}, $who ${if (who == 1) "artist" else "artists"}",
+                        { CoverMosaic(remember(list) { list.take(4).map { it.toEntity() } }, Modifier.fillMaxSize()) },
+                        "Start here", Icons.Play, "Play", "Play", play, play,
+                    )
+                }
+                artists.loading -> item { HeroShape() }
+                artists.artists.isEmpty() -> item { StartCard(onSearch, onImport, onPickArtists) }
             }
-            artists.songs.isNotEmpty() -> item {
-                val list = artists.songs
-                val play = { onPlay(list, 0, "From your artists") }
-                val who = list.map { it.artist }.distinct().size
-                Hero(
-                    "Songs from your artists", "${list.size} ${if (list.size == 1) "song" else "songs"}, $who ${if (who == 1) "artist" else "artists"}",
-                    { CoverMosaic(remember(list) { list.take(4).map { it.toEntity() } }, Modifier.fillMaxSize()) },
-                    "Start here", Icons.Play, "Play", "Play", play, play,
-                )
-            }
-            artists.loading -> item { HeroShape() }
-            artists.artists.isEmpty() -> item { StartCard(onSearch, onImport, onPickArtists) }
         }
         // reads not finished: each shelf is a shape of its real size in its real place, and goes if its read comes back empty
         if (loading) {
-            item { CardRowShape(140.dp, 9.dp, title = "Recently played", splashKey = "card") }
-            item { LoadingShapes { HomeSection(null, "Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(86.dp), RoundedCornerShape(20.dp)) } }
-            item { CardRowShape(132.dp, 8.dp, title = "Your playlists") }
-            if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
+            item { CardRowShape(152.dp, 9.dp, title = "Recently played", splashKey = "card") }
+            item { LoadingShapes { HomeSection("A mix that starts with your last song", "Keep listening"); LoadingBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(128.dp), RoundedCornerShape(22.dp)) } }
+            item { CardRowShape(138.dp, 8.dp, title = "Your playlists") }
+            if (forYou == null) item { CardRowShape(152.dp, 9.dp, title = "For you") }
             mostPlayedShape()
             artistItems(artists, onOpenArtist, { list, i -> onPlay(list, i, "From your artists") }, onPickArtists)
             // the moods depend on how much was played, so they wait for the read
             return@LazyColumn
         }
-        if (otherSongs.isNotEmpty()) {
-            item { HomeSection("Jump back in", "Recently played") }
+        if (songs.isNotEmpty()) {
+            item { HomeSection("A mix that starts with your last song", "Keep listening") }
             item {
-                LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    itemsIndexed(otherSongs, key = { _, it -> it.value.id }) { at, (i, s) ->
-                        RecentCard(s, { onPlay(songs, i, "Recently played") }, { onMore(songs[i]) }, if (at < 3) "card$at" else null)
-                    }
+                val s = recent[0]
+                // one song queued alone: when it ends, the player adds similar songs, so this plays as a mix
+                MixCard({ CoverArt(s.id, s.thumbnailUrl, s.thumbPath, it, RoundedCornerShape(16.dp)) }, "Mix from ${s.title}", "Plays it, then similar songs", Modifier.fadeIn(fade)) {
+                    onPlay(listOf(songs[0]), 0, "Mix from ${songs[0].title}")
                 }
-            }
-        }
-        if (songs.isNotEmpty() || timeMixes.isNotEmpty()) item { HomeSection("More like what you play", "Keep listening") }
-        if (songs.isNotEmpty()) item {
-            val s = recent[0]
-            // one song queued alone: when it ends, the player adds similar songs, so this plays as a mix
-            MixCard({ CoverArt(s.id, s.thumbnailUrl, s.thumbPath, it, RoundedCornerShape(10.dp)) }, "Mix from ${s.title}", "Plays it, then similar songs", Modifier.fadeIn(fade)) {
-                onPlay(listOf(songs[0]), 0, "Mix from ${songs[0].title}")
             }
         }
         if (otherLists.isNotEmpty()) {
             item { HomeSection("Made by you", "Your playlists") }
             item {
                 LazyRow(Modifier.fadeIn(fade), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(otherLists, key = { it.id }) { p -> PlaylistTile(p, covers[p.id].orEmpty(), { onOpenPlaylist(p.id) }, Modifier.width(132.dp), large = false) }
+                    items(otherLists, key = { it.id }) { p -> PlaylistTile(p, covers[p.id].orEmpty(), { onOpenPlaylist(p.id) }, Modifier.width(138.dp), large = false) }
                 }
             }
         }
-        if (timeMixes.isNotEmpty()) item { HomeSection("Your times of day", "Your times of day") }
-        items(timeMixes, key = { "time-" + it.kind }) { m ->
-            TimeMixBanner(m, Modifier.fadeIn(fade).padding(top = 10.dp)) {
-                onPlay(m.songs.map { it.toSong() }, 0, m.title)
+        if (timeMixes.isNotEmpty()) {
+            item { HomeSection("Made from when you listen", "Your times of day") }
+            items(timeMixes, key = { "time-" + it.kind }) { m ->
+                TimeMixBanner(m, Modifier.fadeIn(fade).padding(top = 8.dp)) {
+                    onPlay(m.songs.map { it.toSong() }, 0, m.title)
+                }
             }
         }
-        if (forYou == null) item { CardRowShape(140.dp, 9.dp, title = "For you") }
+        if (forYou == null) item { CardRowShape(152.dp, 9.dp, title = "For you") }
         else if (forYou.isNotEmpty()) {
             item { HomeSection("New songs close to what you play", "For you") }
             item {
@@ -300,7 +309,7 @@ fun HomeContent(
         if (!mostRead) mostPlayedShape()
         // five or nothing: a top list of two isn't a top list yet
         else if (mostPlayed.size >= 5) {
-            item { HomeSection("The ones you play most", "Most played") }
+            item { HomeSection("Played the most, all time", "Most played") }
             item {
                 val top = mostPlayed.map { it.toSong() }
                 Row(Modifier.fadeIn(fade).fillMaxWidth().padding(start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -414,15 +423,15 @@ private fun HomeTopRow(profileUrl: String?, onOpenProfile: () -> Unit, onOpenSet
 /** Spotifry-style two-line section heading: a small overline over the bold title. */
 @Composable
 private fun HomeSection(overline: String?, title: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp)) {
         if (overline != null) Text(
             overline, Modifier.padding(bottom = 2.dp),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 16.sp),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             title,
-            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.22).sp),
+            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -435,13 +444,13 @@ private fun MostPlayedCell(
     s: Song, localPath: String?, saved: Boolean, onPlay: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+        modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(10.dp))
             .combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onPlay)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CoverArt(s.id, s.thumbnailUrl, localPath, Modifier.size(48.dp), RoundedCornerShape(10.dp), large = false, shelf = false)
+        CoverArt(s.id, s.thumbnailUrl, localPath, Modifier.size(52.dp), RoundedCornerShape(11.dp), large = false, shelf = false)
         Column(Modifier.weight(1f)) {
             Text(
                 s.title,
@@ -460,41 +469,52 @@ private fun MostPlayedCell(
     }
 }
 
-/** Spotifry's time-of-day banner: big gradient card, three stacked covers and the mix title. */
+/** Spotifry's time-of-day banner: big gradient card, stacked covers, mix title and a white play button. */
 @Composable
 private fun TimeMixBanner(m: TimeMix, modifier: Modifier = Modifier, onPlay: () -> Unit) {
     val dark = com.utako.app.ui.theme.isDark()
     val colors = when (m.kind) {
-        "Morning" -> if (dark) listOf(Color(0xFF7A3E57), Color(0xFF472A56), Color(0xFF1D1F42)) else listOf(Color(0xFFFFE2C6), Color(0xFFFFD2B0), Color(0xFFF7B98B))
+        "Morning" -> if (dark) listOf(Color(0xFF98622C), Color(0xFF5B3821), Color(0xFF1C1612)) else listOf(Color(0xFFFFE2C6), Color(0xFFFFD2B0), Color(0xFFF7B98B))
         "Afternoon" -> if (dark) listOf(Color(0xFF9A4A35), Color(0xFF5A2E3A), Color(0xFF1F2238)) else listOf(Color(0xFFFFD7B8), Color(0xFFFFBE90), Color(0xFFF39A67))
         "Evening" -> if (dark) listOf(Color(0xFF7D3555), Color(0xFF3D2452), Color(0xFF161A36)) else listOf(Color(0xFFFFC8D4), Color(0xFFF7A8BC), Color(0xFFE58AA5))
-        else -> if (dark) listOf(Color(0xFF23307A), Color(0xFF171E4A), Color(0xFF0B0E26)) else listOf(Color(0xFF2C3E8F), Color(0xFF2A3172), Color(0xFF1A1D4A))
+        else -> if (dark) listOf(Color(0xFF25346F), Color(0xFF141B3D), Color(0xFF0B0E22)) else listOf(Color(0xFF2C3E8F), Color(0xFF2A3172), Color(0xFF1A1D4A))
     }
-    val textColor = if (dark || m.kind == "Night") Color.White else Color(0xFF201720)
+    val lightCard = !dark && m.kind != "Night"
+    val textColor = if (lightCard) Color(0xFF201720) else Color.White
     Box(
-        modifier.padding(horizontal = 20.dp).fillMaxWidth().height(100.dp).clip(RoundedCornerShape(22.dp))
+        modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 104.dp).clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(colors))
             .clickable(onClickLabel = "Play ${m.title}", role = Role.Button, onClick = onPlay)
-            .padding(horizontal = 18.dp),
+            .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
         Alignment.CenterStart,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.width(100.dp).height(72.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(m.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold), color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    m.line, Modifier.padding(top = 3.dp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+                    color = textColor.copy(alpha = .82f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(Modifier.width(96.dp).height(78.dp)) {
                 m.songs.take(3).forEachIndexed { i, s ->
+                    val angle = when (i) { 0 -> -11f; 1 -> 9f; else -> 0f }
+                    val dx = when (i) { 0 -> -14f; 1 -> 16f; else -> 0f }
+                    val dy = when (i) { 0 -> 4f; 1 -> -2f; else -> 8f }
                     CoverArt(
                         s.id, s.thumbnailUrl, s.thumbPath,
-                        Modifier.align(Alignment.TopStart).padding(start = (i * 23).dp, top = 8.dp).size(54.dp),
+                        Modifier.align(Alignment.Center).size(58.dp).graphicsLayer {
+                            rotationZ = angle
+                            translationX = dx
+                            translationY = dy
+                        },
                         RoundedCornerShape(10.dp), large = false, shelf = false,
                     )
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Text(m.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    m.line, Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
-                    color = textColor.copy(alpha = .8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+            Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
+                Icon(Icons.Play, null, Modifier.size(25.dp), tint = Color(0xFF0C0D10))
             }
         }
     }
@@ -529,15 +549,15 @@ private fun HomeStreak(streak: com.utako.app.data.ListeningStreak, onRecover: ()
 
 @Composable
 private fun Greeting(subtitle: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 2.dp).splashTarget("greeting")) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp).splashTarget("greeting")) {
         Text(
             greetingText(LocalTime.now().hour, MaterialTheme.colorScheme.primary),
-            style = MaterialTheme.typography.displaySmall.copy(fontSize = 30.sp, lineHeight = 37.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.45).sp),
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 33.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
         )
         Text(
             subtitle,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = .52f),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = .55f),
         )
     }
 }
@@ -670,16 +690,37 @@ private fun MoodsTitle(onSeeAll: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RecentCard(s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, splashKey: String? = null) {
-    Column(Modifier.width(140.dp).combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onPlay)) {
+private fun RecentCard(
+    s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, splashKey: String? = null,
+    status: HeroStatus? = null, onOpen: (() -> Unit)? = null, onControl: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val statusLabel = when (status) {
+        HeroStatus.LAST_PLAYED -> "Play again"
+        HeroStatus.ACTIVE -> "Pause"
+        HeroStatus.FAILED -> "Try again"
+        HeroStatus.PAUSED -> "Play"
+        null -> "Play"
+    }
+    val icon = if (status == HeroStatus.ACTIVE) Icons.Pause else Icons.Play
+    Column(Modifier.width(150.dp).combinedClickable(onClickLabel = "Play", onLongClickLabel = "More options", onLongClick = onMore, onClick = onOpen ?: onPlay)) {
         Box {
-            CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(140.dp).splashTarget(splashKey), RoundedCornerShape(18.dp), shelf = true)
-            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(if (LocalNeoStyle.current) RoundedCornerShape(com.utako.app.ui.theme.NeoRadius) else CircleShape).background(Color(0xB80C0D10)), Alignment.Center) {
-                Icon(Icons.Play, null, Modifier.size(18.dp), tint = Color.White)
+            CoverArt(s.id, s.thumbnailUrl, s.thumbPath, Modifier.size(150.dp).splashTarget(splashKey), RoundedCornerShape(20.dp), shelf = true)
+            val overlay = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(38.dp).clip(CircleShape).background(Color(0x990C0D10))
+            Box(if (onControl != null) overlay.clickable(onClickLabel = statusLabel, role = Role.Button, onClick = onControl) else overlay, Alignment.Center) {
+                Icon(icon, if (onControl != null) statusLabel else null, Modifier.size(20.dp), tint = Color.White)
             }
         }
-        Text(s.title, Modifier.padding(top = 9.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(s.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            s.title, Modifier.padding(top = 9.dp),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            if (status == HeroStatus.FAILED) "Couldn't play" else s.artist,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+            color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -687,24 +728,31 @@ private fun RecentCard(s: SongEntity, onPlay: () -> Unit, onMore: () -> Unit, sp
 private fun MixCard(art: @Composable (Modifier) -> Unit, title: String, line: String, modifier: Modifier, onPlay: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val neo = LocalNeoStyle.current
-    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 20.dp)
+    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 22.dp)
     Row(
         // grows with very large text instead of cutting the words off
-        modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 86.dp)
+        modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 136.dp)
             .then(if (neo) Modifier.neoPanel(scheme.surface, shape) else Modifier.clip(shape)
-                .background(Brush.horizontalGradient(listOf(scheme.primary.copy(alpha = .22f), scheme.surface), endX = 900f))
-                .background(scheme.surface.copy(alpha = .35f)))
+                .background(scheme.surfaceContainerHigh)
+                .border(1.dp, scheme.outlineVariant.copy(alpha = .26f), shape))
             .clickable(onClickLabel = "Play mix", onClick = onPlay)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(12.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        art(Modifier.size(54.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        }
-        Box(Modifier.size(44.dp).clip(CircleShape).background(scheme.primary), Alignment.Center) {
-            Icon(Icons.Mix, null, Modifier.size(22.dp), tint = scheme.onPrimary)
+        art(Modifier.size(116.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Mix", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = scheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(line, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp), color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(
+                Modifier.padding(top = 6.dp).align(Alignment.End).height(42.dp).clip(CircleShape).background(scheme.primary).padding(horizontal = 18.dp),
+                Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Play, null, Modifier.size(18.dp), tint = scheme.onPrimary)
+                    Text("Play", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = scheme.onPrimary)
+                }
+            }
         }
     }
 }

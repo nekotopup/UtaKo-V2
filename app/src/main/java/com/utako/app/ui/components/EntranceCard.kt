@@ -1,9 +1,11 @@
 package com.utako.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -12,68 +14,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.utako.app.ui.theme.neoPanel
 
-/** Height of the upper part when it holds an entrance, and the strip left above Radio when it is alone. */
-val ENTRANCE_UPPER = 92.dp
-private val ALONE_STRIP = 10.dp
-
 /**
- * Home's entrances in one card of two flat tones, split by a hand-drawn wave: [upper] above it (Your rotation; not drawn
- * when [hasUpper] is false) and [lower] under it (Radio). The wave is Radio's own mark: it is gentle, and swells into
- * two full swings while a station is [live].
+ * Home's two entrance cards, like Spotifry: Your rotation and Radio side by side. Each is a tall rounded dark card
+ * with its icon above the title and line. The wave helper stays for themed fallbacks.
  */
 @Composable
 fun WaveCard(hasUpper: Boolean, live: Boolean, upper: @Composable () -> Unit, lower: @Composable () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val seam = scheme.outlineVariant
-    val lowerTone = scheme.surfaceContainerHigh
-    val upperH: Dp = if (hasUpper) ENTRANCE_UPPER else ALONE_STRIP
     val neo = com.utako.app.ui.theme.LocalNeoStyle.current
-    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 24.dp)
-    Column(
-        modifier.fillMaxWidth().then(
-            if (neo) Modifier.neoPanel(scheme.surface, shape)
-            else Modifier.clip(shape).background(scheme.surface).drawBehind {
-                val line = wave(size, (upperH + 8.dp).toPx(), live, density)
-                val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-                drawPath(fill, lowerTone)
-                drawPath(line, seam, style = Stroke(1.6.dp.toPx()))
-            },
-        ),
-    ) {
-        // always composed: Your rotation reads its week even while it has nothing to show yet
-        Box(Modifier.fillMaxWidth().height(upperH)) { upper() }
-        Spacer(Modifier.height(8.dp))
-        if (neo) Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(2.dp).background(scheme.outline))
-        lower()
+    val shape = RoundedCornerShape(if (neo) com.utako.app.ui.theme.NeoRadius else 22.dp)
+    @Composable
+    fun card(modifier: Modifier, content: @Composable () -> Unit) {
+        Box(
+            modifier.fillMaxWidth().height(184.dp).then(
+                if (neo) Modifier.neoPanel(scheme.surface, shape)
+                else Modifier.clip(shape).background(scheme.surfaceContainerHigh).border(1.dp, scheme.outlineVariant.copy(alpha = .28f), shape),
+            ),
+        ) { content() }
     }
-}
-
-
-/** The seam: a calm curve, or (live) two swings across the width, around the height [b]. [d] is pixels per dp. */
-internal fun wave(size: Size, b: Float, live: Boolean, d: Float): Path {
-    val w = size.width
-    fun x(at: Float) = at / 372f * w
-    return Path().apply {
-        if (!live) {
-            val a = 13f * d
-            moveTo(0f, b + 4f * d)
-            cubicTo(x(70f), b - a, x(120f), b + a, x(190f), b)
-            cubicTo(x(260f), b - a, x(310f), b - a, w, b - 3f * d)
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (hasUpper) {
+            card(Modifier.weight(1f)) { upper() }
+            card(Modifier.weight(1f)) { lower() }
         } else {
-            val a = 16f * d
-            moveTo(0f, b)
-            cubicTo(x(30f), b - a, x(60f), b - a, x(93f), b)
-            cubicTo(x(126f), b + a, x(156f), b + a, x(186f), b)
-            cubicTo(x(216f), b - a, x(249f), b - a, x(279f), b)
-            cubicTo(x(309f), b + a, x(342f), b + a, w, b)
+            card(Modifier.weight(1f)) { lower() }
+            Box(Modifier.weight(1f))
         }
     }
 }
+
+// Kept for any call site/tests that referenced the old seam; the new cards have no wave.
+@Composable
+internal fun EntranceTone(live: Boolean): Color = MaterialTheme.colorScheme.surfaceContainerHigh

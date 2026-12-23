@@ -435,15 +435,20 @@ fun ListeningRow(vm: ListeningRowViewModel, playing: Boolean, onOpen: () -> Unit
     if (!any) return
     val week by vm.week.collectAsStateWithLifecycle()
     val minutes = week.minutes
-    Row(
-        modifier.clickable(onClickLabel = "Open Your rotation", onClick = onOpen).padding(start = 20.dp, end = 14.dp),
-        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    Column(
+        modifier.fillMaxSize().clickable(onClickLabel = "Open Your rotation", onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Sun(week.hours, sunScale(minutes), playing, vm.motion, Modifier.size(48.dp), small = true)
-        Column(Modifier.weight(1f)) {
-            Text("Your rotation", style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-            if (minutes > 0) Text("${count(minutes)} min this week", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Sun(week.hours, sunScale(minutes), playing, vm.motion, Modifier.size(62.dp), small = true)
         }
-        Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text("Your rotation", style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            if (minutes > 0) Text(
+                "${count(minutes)} min this week", Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
     }
 }

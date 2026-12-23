@@ -20,8 +20,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.utako.app.data.db.PlaylistWithCounts
 import com.utako.app.data.db.SongEntity
 import com.utako.app.ui.Icons
@@ -42,9 +44,9 @@ fun playlistCoverPath(p: PlaylistWithCounts?): String? {
 @Composable
 fun PlaylistTile(p: PlaylistWithCounts, covers: List<SongEntity>, onClick: () -> Unit, modifier: Modifier = Modifier, large: Boolean = true) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        CoverMosaic(covers, Modifier.fillMaxWidth().aspectRatio(1f).clip(com.utako.app.ui.theme.uiShape(16.dp)), large, custom = playlistCoverPath(p))
-        Text(p.name, Modifier.padding(top = 9.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(countsLabel(p), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CoverMosaic(covers, Modifier.fillMaxWidth().aspectRatio(1f).clip(com.utako.app.ui.theme.uiShape(18.dp)), large, custom = playlistCoverPath(p))
+        Text(p.name, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(countsLabel(p), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
