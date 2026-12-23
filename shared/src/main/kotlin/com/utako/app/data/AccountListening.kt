@@ -76,7 +76,7 @@ class AccountListening(
         return rows.takeIf { supabase.userId == owner }.orEmpty()
     }
 
-    inner class Writer internal constructor() {
+    inner class Writer internal constructor() : ListenSink {
         private val events = Channel<OwnedListenWrite>(Channel.UNLIMITED)
         // ListenTracker has one active listen. Unknown updates after process restart are discarded, never re-owned.
         private var activeAt: Long? = null
@@ -94,7 +94,7 @@ class AccountListening(
                 } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AccountListening", "write failed: ${e.message}") }
             }
         }
-        @Synchronized fun write(event: ListenWrite?) {
+        @Synchronized override fun write(event: ListenWrite?) {
             if (event == null) return
             when (event) {
                 is ListenWrite.New -> { activeAt = event.listen.startedAt; activeOwner = supabase.userId }
@@ -102,7 +102,7 @@ class AccountListening(
             }
             events.trySend(OwnedListenWrite(activeOwner, event))
         }
-        fun write(events: List<ListenWrite>) = events.forEach(::write)
+        override fun write(events: List<ListenWrite>) = events.forEach(::write)
     }
     val writer = Writer()
 

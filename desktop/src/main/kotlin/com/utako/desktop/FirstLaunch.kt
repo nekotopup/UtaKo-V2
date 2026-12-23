@@ -24,8 +24,25 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun FirstLaunch(services: Services, flow: BackupFlow, onDone: () -> Unit) {
     val settings = services.library.settings
-    var step by remember { mutableStateOf(0) }
+    val supabase = services.library.supabase
+    val account = services.library.account
+    var step by remember { mutableStateOf(if (supabase?.configured == true && account != null && !account.signedIn.value) -1 else 0) }
     var name by remember { mutableStateOf("") }
+    if (step == -1 && supabase != null && account != null) {
+        Box(Modifier.fillMaxSize().background(Palette.bg), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 120.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(120.dp).clip(CircleShape).background(Palette.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    androidx.compose.foundation.Image(Logo.painter(), null, Modifier.size(76.dp))
+                }
+                Text("Welcome to\nUtako.", fontFamily = Heading, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-1).sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 26.dp))
+                Text("Sign in with Google to sync playlists, listening history and last position across devices.", color = Palette.ink2, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 18.dp).widthIn(max = 520.dp))
+                Box(Modifier.padding(top = 26.dp)) { GoogleSignInButton(supabase, account, onSignedIn = { step = 0 }) }
+                Text("Skip", color = Palette.ink2, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 18.dp).clip(RoundedCornerShape(8.dp)).clickable { step = 0 }.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+        }
+        return
+    }
     if (step == 2) {
         Box(Modifier.fillMaxSize().padding(horizontal = 60.dp, vertical = 30.dp), Alignment.TopCenter) { ArtistPicker(services, true, { settings.markFirstLaunchSeen(); onDone() }) }
         return

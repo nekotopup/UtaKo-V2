@@ -73,7 +73,7 @@ private fun listenerLine(p: Period, firstDay: Boolean) = when {
 @Composable
 fun RotationPage(services: Services, onBack: () -> Unit, onSpotifried: () -> Unit, onArtist: (com.utako.app.data.source.PageLink) -> Unit, modifier: Modifier = Modifier) {
     val lib = services.library
-    val flow = remember(lib) { lib.db.listens().observeAll().map { listeningStats(it) }.flowOn(Dispatchers.Default) }
+    val flow = remember(lib) { lib.listens.observeAll().map { listeningStats(it) }.flowOn(Dispatchers.Default) }
     val stats by flow.collectAsState(null)
     val state by services.player.state.collectAsState()
     val s = stats
@@ -289,12 +289,12 @@ private fun DaysGrid(stats: ListeningStats) {
 @Composable
 fun RotationCard(services: Services, modifier: Modifier = Modifier, glass: Boolean = false, onSpotifried: () -> Unit, onOpen: () -> Unit) {
     val lib = services.library
-    val any by remember(lib) { lib.db.listens().observeAny() }.collectAsState(false)
+    val any by remember(lib) { lib.listens.observeAny() }.collectAsState(false)
     if (!any) return
     val zone = ZoneId.systemDefault()
     val monday = remember { weekStart(LocalDate.now(zone)) }
     val since = remember(monday) { monday.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val rows by remember(lib, since) { lib.db.listens().observeSince(since) }.collectAsState(emptyList())
+    val rows by remember(lib, since) { lib.listens.observeSince(since) }.collectAsState(emptyList())
     val hours = remember(rows) { LongArray(24).also { a -> rows.forEach { a[Instant.ofEpochMilli(it.startedAt).atZone(zone).hour] += it.secondsHeard.toLong() } }.toList() }
     val days = remember(rows) { LongArray(7).also { a -> rows.forEach { a[Instant.ofEpochMilli(it.startedAt).atZone(zone).dayOfWeek.value - 1] += it.secondsHeard.toLong() } } }
     val minutes = minutesOf(rows.sumOf { it.secondsHeard.toLong() })

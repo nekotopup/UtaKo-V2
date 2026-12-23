@@ -143,7 +143,7 @@ fun lookUpSongYears(library: Library, scope: CoroutineScope, mb: MusicBrainz) {
         try {
             var wait = 60_000L
             while (true) {
-                val plays = library.db.listens().playCounts().associate { it.songId to it.n }
+                val plays = library.listens.playCounts().associate { it.songId to it.n }
                 val ids = nextToLookUp(plays, library.db.songYears().all(), System.currentTimeMillis())
                 val songs = ids.mapNotNull { library.db.songs().get(it) }
                 // a played song with no row would be picked again for ever
@@ -195,7 +195,7 @@ internal fun StoryCard(id: CardId, state: SpotifriedState, still: Boolean = fals
 fun SpotifriedPage(services: Services, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val lib = services.library
     LaunchedEffect(Unit) { services.lookUpYears() }
-    val rows by remember(lib) { lib.db.listens().observeAll() }.collectAsState(null)
+    val rows by remember(lib) { lib.listens.observeAll() }.collectAsState(null)
     val years by remember(lib) { lib.db.songYears().observeAll() }.collectAsState(null)
     val name by lib.settings.name.collectAsState()
     var picked by remember { mutableStateOf<WrappedPeriod?>(null) }

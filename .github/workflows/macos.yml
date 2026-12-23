@@ -16,6 +16,9 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      supabaseUrl: ${{ secrets.SUPABASE_URL }}
+      supabaseKey: ${{ secrets.SUPABASE_KEY }}
     steps:
       - uses: actions/checkout@v4
 

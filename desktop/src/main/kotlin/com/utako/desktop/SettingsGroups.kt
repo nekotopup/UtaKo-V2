@@ -318,7 +318,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         }
     }
     Section("Style") {
-        Item("Theme", com.utako.app.data.ThemeStyle.entries[style.ordinal].let { s ->
+        Item("Theme style", com.utako.app.data.ThemeStyle.entries[style.ordinal].let { s ->
             when (s) {
                 com.utako.app.data.ThemeStyle.NORMAL -> "Your colours and layout"
                 com.utako.app.data.ThemeStyle.PAPER -> "Cream paper, dark ink, monospace"
@@ -340,7 +340,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         if (neo) Item("Neo Brutalism credit", "After neobrutalism.dev/styling (MIT). Blue keeps its exact light and dark page; other accents tint the page from their hue. Glass returns when another theme is picked.")
     }
     if (!paper) Section("Colours") {
-        Item("Theme") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
+        Item("Theme mode") { Segments(listOf("System", "Light", "Dark"), theme.ordinal) { settings.setTheme(ThemeMode.entries[it]) } }
         if (!sakuga && !neo) {
             Item("Shading effect", "Colour glow behind the app, separate from Liquid Glass.") {
                 Segments(EffectLevel.entries.map { it.label }, glow.ordinal) { settings.setThemeGlow(EffectLevel.entries[it]) }

@@ -75,7 +75,6 @@ class Services(
     val getVolume: () -> Float = { 1f },
 ) {
     internal val volume = PlaybackVolume((getVolume() * 100).toInt(), setVolume)
-    val youtubeWeb by lazy { com.utako.app.data.youtube.YouTubeWebAccount(library.client, YouTubeSessionStore(File(library.dir, "private/youtube-web.session"))) }
     val setVolume: (Int) -> Unit = volume::set
 
     private val listeningRoom = lazy {
@@ -172,7 +171,7 @@ fun productionServices(): Services {
     scope.launch { kotlinx.coroutines.flow.combine(settings.jioSaavn, settings.monochrome, ::Pair).drop(1).collect { resolver.clear() } }
     val brainz = com.utako.app.data.spotifried.MusicBrainz(client, userAgent = "Utako/$APP_VERSION (https://github.com/nekotopup/Utako-App)")
     lateinit var services: Services
-    services = Services(scope, source, library, player, player::setVolume, lyrics = library.lyrics::get, close = { services.closeListenTogether(); services.mpris?.close(); player.close(); replay.close(); library.db.close() }, sleep = SleepTimer(scope, player), replay = replay, listening = player::listening,
+    services = Services(scope, source, library, player, player::setVolume, lyrics = library.lyrics::get, close = { services.closeListenTogether(); services.mpris?.close(); player.close(); replay.close(); library.closeAccount(); library.db.close() }, sleep = SleepTimer(scope, player), replay = replay, listening = player::listening,
         lookUpYears = { lookUpSongYears(library, scope, brainz) }, notice = player.notice, output = output, sound = player.sound, betterComing = better.coming, getVolume = { player.volumeLevel })
     services.lookUpYears()
     library.forYou = com.utako.app.data.ForYouShelf(library.db, source, library.prefs, settings, library::notSuggested, scope).also { it.start() }

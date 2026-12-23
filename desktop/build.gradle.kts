@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 // The desktop app: a Compose window on top of :shared, playing through mpv.
 plugins {
@@ -10,6 +11,37 @@ plugins {
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 kotlin.sourceSets.getByName("main").kotlin.srcDir("$rootDir/shared/src/compose/kotlin")
+
+// The same account keys the phone uses. Empty turns optional Utako account sync off; never commit secrets.
+val localProps = Properties().apply {
+    file("$rootDir/local.properties").takeIf { it.isFile }?.reader()?.use { load(it) }
+}
+fun setting(name: String): String =
+    (localProps.getProperty(name) ?: providers.gradleProperty(name).orNull ?: providers.environmentVariable(name).orNull ?: "").trim()
+
+val generatedSupabase = layout.buildDirectory.dir("generated/supabase/kotlin")
+val generateSupabaseConfig = tasks.register("generateSupabaseConfig") {
+    val url = setting("supabaseUrl")
+    val key = setting("supabaseKey")
+    inputs.property("supabaseUrl", url)
+    inputs.property("supabaseKey", key)
+    outputs.dir(generatedSupabase)
+    doLast {
+        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
+        val file = generatedSupabase.get().file("com/utako/desktop/SupabaseConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("""package com.utako.desktop
+
+// Generated from local.properties, Gradle properties or the environment.
+internal object SupabaseConfig {
+    const val URL = "${esc(url)}"
+    const val KEY = "${esc(key)}"
+}
+""")
+    }
+}
+kotlin.sourceSets.getByName("main").kotlin.srcDir(generatedSupabase)
+tasks.named("compileKotlin") { dependsOn(generateSupabaseConfig) }
 
 tasks.processResources {
     from(rootProject.file("licenses/sakuga-vfx-MIT.txt")) { into("licenses") }

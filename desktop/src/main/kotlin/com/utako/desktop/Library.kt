@@ -4,8 +4,11 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.utako.app.data.Backups
 import com.utako.app.data.DownloadRepository
+import com.utako.app.data.AccountListening
 import com.utako.app.data.HistoryRecorder
 import com.utako.app.data.ListenLog
+import com.utako.app.data.ListenSink
+import com.utako.app.data.Log
 import com.utako.app.data.PlaylistOrders
 import com.utako.app.data.Prefs
 import com.utako.app.data.RestoreQueue
@@ -14,10 +17,17 @@ import com.utako.app.data.StreamResolver
 import com.utako.app.data.db.AppDatabase
 import com.utako.app.data.db.AppDatabase_Impl
 import com.utako.app.data.source.isLocal
+import com.utako.app.data.supabase.AccountSync
+import com.utako.app.data.supabase.FileSessionStore
+import com.utako.app.data.supabase.Supabase
 import com.utako.app.player.Trims
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.UUID
 
 const val HOME_PICTURE_KEY = "desktop_home_picture"
 const val KEEP_IN_TRAY_KEY = "desktop_keep_in_tray"
@@ -29,6 +39,8 @@ const val NEWPIPE_VERSION = "v0.26.5"
 /** Everything the desktop app keeps: the database, the settings, the saved songs and the backup tools. */
 class Library(
     val db: AppDatabase, val prefs: Prefs, trimPrefs: Prefs, restorePrefs: Prefs, val dir: File, val client: OkHttpClient, resolver: StreamResolver,
+    val supabase: Supabase? = null, val account: AccountSync? = null, val accountListening: AccountListening? = null,
+    val deviceId: String = "", val accountScope: CoroutineScope? = null,
 ) {
     val settings = Settings(prefs)
     internal val desktopAudio = DesktopAudioPrefs(prefs)
@@ -43,7 +55,9 @@ class Library(
     val downloads = DownloadRepository(dir, client, resolver, db.songs(), lowQuality = { settings.saveLow.value })
     val lyrics = com.utako.app.data.LyricsSource(client) { settings.lyricsOff.value }
     val history = HistoryRecorder(db.history(), db.songs())
-    val listenLog = ListenLog(db.listens())
+    /** Account listens when signed in; the device-only log otherwise. */
+    val listenLog: ListenSink = accountListening?.writer ?: ListenLog(db.listens())
+    val listens: com.utako.app.data.db.ListenDao get() = accountListening?.dao ?: db.listens()
     val restoreQueue = RestoreQueue(restorePrefs, db.songs(), downloads::save, metered = { false })
     val updates = Updates(client, prefs)
     val changeLog = ChangeLog(client, File(dir, "change_log.json"))
@@ -89,12 +103,27 @@ class Library(
         if (song.isLocal) song.id.removePrefix(com.utako.app.data.LOCAL_PREFIX).takeIf { File(it).isFile }
         else db.songs().get(song.id)?.filePath?.takeIf { File(it).isFile }
 
+    /** Cancels account sync before the database closes, so it never touches a closed Room file. */
+    fun closeAccount() { accountScope?.cancel() }
+
     companion object {
         /** The real library in [dir]: a database file and a few settings files. */
         fun open(dir: File, client: OkHttpClient, resolver: StreamResolver): Library {
             val db = Room.databaseBuilder<AppDatabase>(File(dir, "music.db").path, factory = { AppDatabase_Impl() })
                 .setDriver(BundledSQLiteDriver()).addMigrations(*AppDatabase.driverMigrations()).setQueryCoroutineContext(Dispatchers.IO).build()
-            return Library(db, FilePrefs(File(dir, "settings.json")), FilePrefs(File(dir, "trims.json")), FilePrefs(File(dir, "restore_pending.json")), dir, client, resolver)
+            val prefs = FilePrefs(File(dir, "settings.json"))
+            val trims = FilePrefs(File(dir, "trims.json"))
+            val restore = FilePrefs(File(dir, "restore_pending.json"))
+            val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("device_id", it).apply() }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val supabase = Supabase(client, SupabaseConfig.URL, SupabaseConfig.KEY, FileSessionStore(File(dir, "private/account.json")), log = { Log.w("account", it) })
+            val listening = AccountListening(supabase, db, deviceId, scope)
+            val account = AccountSync(
+                supabase, db.playlists(), db.songs(), db.listens(), deviceId, scope = scope,
+                lastQueue = { runCatching { File(dir, "last_queue.json").readText() }.getOrNull() },
+                accountListening = listening,
+            ).also { it.start() }
+            return Library(db, prefs, trims, restore, dir, client, resolver, supabase, account, listening, deviceId, scope)
         }
     }
 }

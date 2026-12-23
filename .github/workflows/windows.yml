@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
+      supabaseUrl: ${{ secrets.SUPABASE_URL }}
+      supabaseKey: ${{ secrets.SUPABASE_KEY }}
     steps:
       - uses: actions/checkout@v4
 

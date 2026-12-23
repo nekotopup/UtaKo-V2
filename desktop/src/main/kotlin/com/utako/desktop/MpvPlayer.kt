@@ -5,7 +5,7 @@ import com.utako.app.data.source.Song
 import com.utako.app.data.source.isRadio
 import com.utako.app.data.source.isRadioId
 import com.utako.app.data.HistoryRecorder
-import com.utako.app.data.ListenLog
+import com.utako.app.data.ListenSink
 import com.utako.app.player.FILTER_HIGHPASS
 import com.utako.app.player.FILTER_LOWPASS
 import com.utako.app.player.FILTER_OFF
@@ -1051,7 +1051,7 @@ class MpvPlayer(
 }
 
 /** What the player tells the library: a song started, how long it was heard, a play that counts. */
-class PlayRecorder(val history: HistoryRecorder, val listenLog: ListenLog, val countPlay: suspend (String) -> Unit)
+class PlayRecorder(val history: HistoryRecorder, val listenLog: ListenSink, val countPlay: suspend (String) -> Unit)
 
 /** Analysis starts this long before the end: both songs are read in the time left. */
 private const val LOOK_BEFORE_END_MS = 45_000L

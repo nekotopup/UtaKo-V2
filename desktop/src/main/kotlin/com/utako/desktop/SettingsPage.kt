@@ -42,8 +42,8 @@ private const val GROUP_KEY = "desktop_settings_group"
 private val SPLIT_WIDTH = 700.dp
 
 private enum class SettingsGroup(val title: String, val icon: ImageVector) {
-    Sound("Sound & playback", Icons.Tune), Look("Look", Icons.Contrast), Music("Music on this computer", Icons.Computer), Lyrics("Lyrics", Icons.Lyrics),
-    Account("YouTube account", Icons.Playlists), Storage("Storage & backup", Icons.Database), History("History", Icons.History),
+    Account("Account", Icons.Profile), Sound("Sound & playback", Icons.Tune), Look("Look", Icons.Contrast), Music("Music on this computer", Icons.Computer), Lyrics("Lyrics", Icons.Lyrics),
+    Storage("Storage & backup", Icons.Database), History("History", Icons.History),
     About("About", Icons.Info), Changes("Change log", Icons.Doc);
 
     /** The list shows a divider above these. */
@@ -66,6 +66,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
     val hide by settings.hideNonMusic.collectAsState()
     val lyricsOff by settings.lyricsOff.collectAsState()
     val checked by lib.updates.lastChecked.collectAsState()
+    val accountEmail by lib.account?.email?.collectAsState() ?: remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf(SettingsGroup.entries.firstOrNull { it.name == lib.prefs.getString(GROUP_KEY, null) } ?: SettingsGroup.Sound) }
     var opened by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf(false) }
@@ -78,7 +79,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
     if (pickingColour) ColourDialog(Color(settings.accentColor.value), { pickingColour = false }) { settings.setAccent(AccentChoice.CUSTOM.name, it.toArgb()); pickingColour = false }
     if (editName) NameDialog("Your name", "Save", name, { editName = false }) { settings.setName(it); editName = false }
     if (clearing) ConfirmDialog("Clear listening history?", "Empties Recently played, Most played and your listening. Saved songs and playlists stay.", "Clear", { clearing = false }) {
-        scope.launch { lib.db.history().clear(); lib.db.plays().clear(); lib.db.listens().clear() }; clearing = false
+        scope.launch { lib.db.history().clear(); lib.db.plays().clear(); lib.listens.clear() }; clearing = false
     }
 
     fun summary(g: SettingsGroup) = when (g) {
@@ -88,7 +89,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
         SettingsGroup.Lyrics -> "${com.utako.app.data.Lyrics.SOURCES.count { it !in lyricsOff }} of ${com.utako.app.data.Lyrics.SOURCES.size} sources on"
         SettingsGroup.Storage -> use?.let { "${sizeText(it.total)} used by Utako" } ?: "Counting…"
         SettingsGroup.History -> "Searches and listening history"
-        SettingsGroup.Account -> "Local YouTube login and private playlist imports"
+        SettingsGroup.Account -> accountEmail?.let { "Signed in as $it" } ?: if (lib.supabase?.configured == true) "Sign in with Google to sync across devices" else "Sign-in isn't configured for this build"
         SettingsGroup.About -> "Version $desktopVersion · " + checkedText(checked).replaceFirstChar { it.lowercase() }
         SettingsGroup.Changes -> "What's new in each version"
     }
@@ -103,7 +104,7 @@ fun SettingsPage(services: Services, flow: BackupFlow, onEqualizer: () -> Unit =
                 SettingsGroup.Lyrics -> LyricsGroup(settings)
                 SettingsGroup.Storage -> StorageGroup(services, flow, use) { changed++ }
                 SettingsGroup.History -> HistoryGroup(services) { clearing = true }
-                SettingsGroup.Account -> YouTubeAccountSettings(services)
+                SettingsGroup.Account -> AccountSettings(services)
                 SettingsGroup.About -> AboutGroup(services)
                 SettingsGroup.Changes -> ChangeLogGroup(lib.changeLog)
             }

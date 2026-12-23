@@ -82,7 +82,7 @@ fun HomePage(services: Services, go: (Route) -> Unit, list: LazyListState = reme
     var creating by remember { mutableStateOf(false) }
     val yourArtists = rememberHomeArtists(services)
     // the parts of the day with enough plays for a mix, the one it is now first
-    val listens by lib.db.listens().observeAll().collectAsState(emptyList())
+    val listens by lib.listens.observeAll().collectAsState(emptyList())
     val mixes by produceState(emptyList<com.utako.app.data.TimeMix>(), listens, hour) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.utako.app.data.pickTimeMixes(com.utako.app.data.timeMixes(listens), hour) }
     }
