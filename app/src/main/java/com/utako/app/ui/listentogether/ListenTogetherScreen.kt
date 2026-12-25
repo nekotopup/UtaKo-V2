@@ -144,8 +144,9 @@ fun ListenTogetherScreen(
                 }
             }
 
-            (localError ?: state.error)?.let { error ->
-                Text(error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+            val displayError = localError ?: state.error
+            displayError?.let { err ->
+                Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
             }
 
             // connection settings (no server field; fixed internally)
