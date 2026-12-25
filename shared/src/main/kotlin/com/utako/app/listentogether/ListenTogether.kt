@@ -15,7 +15,8 @@ import okio.ByteString.Companion.toByteString
 import java.net.URI
 import java.util.Locale
 
-const val DEFAULT_LISTEN_SERVER = "wss://metroserverx.meowery.eu/ws"
+const val DEFAULT_LISTEN_SERVER = "wss://192.168.18.132:8787/v1/live"
+private const val SERVER_KEY = "listen_server"
 private const val MAX_ITEMS = 100
 private const val MAX_FRAME = 256 * 1024
 private const val DAY_MS = 86_400_000L
@@ -29,6 +30,7 @@ data class ListenOptions(
     val autoApproveSuggestions: Boolean = false,
     val syncHostVolume: Boolean = false,
     val blockedNames: Set<String> = emptySet(),
+    val authToken: String = "",
 )
 data class ListenUser(val id: String, val name: String, val connected: Boolean = true)
 data class ListenSuggestion(val id: String, val userName: String, val song: Song)
@@ -50,6 +52,7 @@ class ListenTogether(
     private val ownScope = CoroutineScope(scope.coroutineContext + job)
     private val _options = MutableStateFlow(readOptions())
     val options: StateFlow<ListenOptions> = _options.asStateFlow()
+    private val token: String get() = options.value.authToken
     private val _state = MutableStateFlow(ListenState())
     val state: StateFlow<ListenState> = _state.asStateFlow()
     private var socket: WebSocket? = null
@@ -104,9 +107,10 @@ class ListenTogether(
         val old = _options.value
         if (next.serverUrl != old.serverUrl || next.username != old.username) leave()
         _options.value = next.copy(blockedNames = next.blockedNames.toSet())
-        prefs.edit().putString("listen_server", next.serverUrl).putString("listen_username", next.username)
+        prefs.edit().putString(SERVER_KEY, next.serverUrl).putString("listen_username", next.username)
             .putBoolean("listen_auto_join", next.autoApproveJoins).putBoolean("listen_auto_suggest", next.autoApproveSuggestions)
-            .putBoolean("listen_sync_volume", next.syncHostVolume).putStringSet("listen_blocked", next.blockedNames).apply()
+            .putBoolean("listen_sync_volume", next.syncHostVolume).putStringSet("listen_blocked", next.blockedNames)
+            .putString("listen_token", next.authToken).apply()
         reportError(null)
         if (isHost()) {
             enforceBlocks()
@@ -175,7 +179,9 @@ class ListenTogether(
             }
         }
         try {
-            socket = socketFactory.newWebSocket(Request.Builder().url(opts.serverUrl).build(), listener)
+            val req = Request.Builder().url(opts.serverUrl).build()
+            val authed = if (token.isNotBlank()) req.newBuilder().header("Authorization", "Bearer $token").build() else req
+            socket = socketFactory.newWebSocket(authed, listener)
             timeoutJob = ownScope.launch {
                 delay(15_000)
                 if (valid(gen) && state.value.connecting) fail("Room connection timed out.")
@@ -582,10 +588,11 @@ class ListenTogether(
     private fun finiteVolume(n: Float): Float { require(n.isFinite() && n in 0f..1f); return n }
     private fun serverTime(n: Long): Long { require(n in 0..253_402_300_799_999L); return if (n == 0L) System.currentTimeMillis() + clockOffset else n }
     private fun readOptions() = ListenOptions(
-        prefs.getString("listen_server", DEFAULT_LISTEN_SERVER) ?: DEFAULT_LISTEN_SERVER,
+        prefs.getString(SERVER_KEY, DEFAULT_LISTEN_SERVER) ?: DEFAULT_LISTEN_SERVER,
         prefs.getString("listen_username", "") ?: "", prefs.getBoolean("listen_auto_join", false),
         prefs.getBoolean("listen_auto_suggest", false), prefs.getBoolean("listen_sync_volume", false),
         prefs.getStringSet("listen_blocked", emptySet()).orEmpty().take(MAX_ITEMS).toSet(),
+        prefs.getString("listen_token", "") ?: "",
     )
     companion object {
         internal fun validVideoId(id: String) = VIDEO_ID.matches(id)
