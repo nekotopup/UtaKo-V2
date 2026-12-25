@@ -34,7 +34,6 @@ import com.utako.app.ui.theme.GlassSurface
 import com.utako.app.ui.theme.OutlinedButton
 import kotlinx.coroutines.launch
 
-/** UI styled like Auvalys' Dengar Bersama; server address is fixed internally. */
 @Composable
 fun ListenTogetherScreen(
     manager: ListenTogether,
@@ -113,185 +112,186 @@ fun ListenTogetherScreen(
         ScreenHeader("Dengar Bersama", onBack = onBack)
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            LTCard {
-                Text(if (active) when {
-                    busy -> "Menyambungkan…"
-                    state.waitingForApproval -> "Menunggu host"
-                    state.connected -> if (state.isHost) "Kamu host" else "Kamu di ruangan"
-                    else -> "Ruangan terputus"
-                } else "Bawa orangmu, pilih lagu", style = MaterialTheme.typography.titleLarge)
-                Text("Satu ruangan. Musik yang sama.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                if (active) {
-                    if (busy || state.waitingForApproval) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (state.playbackLocked && !state.isHost) Text("Pemutaran diatur host. Player kamu mengikuti ruangan ini.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    if (state.retryRequired) {
-                        Text(if (state.isHost) "Koneksi terputus. Keluar dari ruangan lalu buat ruangan baru untuk jadi host lagi." else "Koneksi ruangan perlu dicoba ulang.", style = MaterialTheme.typography.bodyMedium, color = scheme.error)
-                        if (!state.isHost) OutlinedButton(onClick = { act { manager.join(state.roomCode) } }, enabled = !busy && state.roomCode.isNotEmpty()) { Text("Coba sambung lagi") }
-                    }
-                    if (state.waitingForApproval) Text("Permintaanmu terkirim. Biarkan ruangan ini terbuka sampai host memutuskan.", style = MaterialTheme.typography.bodyMedium)
-                    if (state.roomCode.isNotEmpty()) {
-                        Text("Kode ruangan", style = MaterialTheme.typography.labelLarge)
-                        LTCodeBoxes(state.roomCode)
-                        OutlinedButton(onClick = { act { clipboard.setText(AnnotatedString(state.roomCode)) } }) { Text("Salin kode ruangan") }
-                    }
-                    Text("Kembali tidak memutus ruangan. Gunakan Keluar untuk memutus.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { act(manager::leave) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error)) { Text("Keluar ruangan") }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !joining, onClick = { joining = false }, label = { Text("Buat ruangan") }, modifier = Modifier.weight(1f))
-                        FilterChip(selected = joining, onClick = { joining = true }, label = { Text("Gabung ruangan") }, modifier = Modifier.weight(1f))
+            renderStatusCard()
+            renderError()
+            renderConnectionCard()
+            renderPublicRooms()
+            renderSnapshot(snapshot)
+            if (active) renderRoomBody()
+            renderBlockedNames()
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherScreen.renderStatusCard() {
+    LTCard {
+        Text("Dengar Bersama", style = MaterialTheme.typography.titleLarge)
+        Text("Satu ruangan. Musik yang sama.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ListenTogetherScreen.renderError() {
+    localErrorMsg?.let { err ->
+        Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ListenTogetherScreen.renderConnectionCard() {
+    LTCard {
+        Text("Koneksi kamu", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = username,
+            onValueChange = { newVal -> username = newVal },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !active,
+            singleLine = true,
+            label = { Text("Nama tampilan") }
+        )
+        if ((!joining && !active) || state.isHost) {
+            LTToggle("Setujui otomatis permintaan gabung", options.autoApproveJoins, !busy) { manager.configure(options.copy(autoApproveJoins = it)) }
+            LTToggle("Setujui otomatis usulan lagu", options.autoApproveSuggestions, !busy) { manager.configure(options.copy(autoApproveSuggestions = it)) }
+        }
+        LTToggle("Samakan volume dengan host", options.syncHostVolume, !busy) { manager.configure(options.copy(syncHostVolume = it)) }
+        if (!active && joining) {
+            Text("Kode ruangan · 8 huruf atau angka", style = MaterialTheme.typography.labelLarge)
+            LTCodeInput(code, { newVal -> code = newVal }, !busy)
+        }
+        if (!active) Button(onClick = { act { if (save()) { if (joining) manager.join(code) else manager.create() } } }, enabled = !busy && username.isNotBlank() && (!joining || code.length == 8), modifier = Modifier.fillMaxWidth()) { Text(if (joining) "Minta gabung" else "Buat ruangan") }
+        else OutlinedButton(onClick = { act { save() } }, enabled = ready) { Text("Simpan pengaturan ruangan") }
+    }
+}
+
+@Composable
+private fun ListenTogetherScreen.renderPublicRooms() {
+    if (publicRooms.isNotEmpty()) LTCard {
+        Text("Ruangan aktif", style = MaterialTheme.typography.titleMedium)
+        publicRooms.forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.optString("title").ifBlank { "Ruangan ${r.optString("host").take(6)}" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text("${r.optInt("members", 1)} anggota · kode ${r.optString("code")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!active) OutlinedButton(onClick = { joining = true; code = r.optString("code") }) { Text("Gabung") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenTogetherScreen.renderSnapshot(snap: org.json.JSONObject?) {
+    snap?.let { s ->
+        val members = s.optJSONArray("members")
+        val sug = s.optJSONArray("suggestions")
+        LTCard {
+            Text("Sinkron ruangan", style = MaterialTheme.typography.titleMedium)
+            Text("${members?.length() ?: 0} anggota di server · ${sug?.length() ?: 0} usulan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (i in 0 until (members?.length() ?: 0)) {
+                val m = members!!.optJSONObject(i) ?: continue
+                Text(m.optString("name").ifBlank { m.optString("username") }, style = MaterialTheme.typography.bodyMedium)
+            }
+            for (i in 0 until (sug?.length() ?: 0)) {
+                val g = sug!!.optJSONObject(i) ?: continue
+                val song = g.optJSONObject("song")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${song?.optString("title").orEmpty()} · ${g.optString("status")}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (state.isHost && g.optString("status") == "pending") {
+                        TextButton(onClick = { scope.launch { runCatching { supabase?.socialRpc("utako_rooms_decide", org.json.JSONObject().put("p_suggestion", g.optString("id")).put("p_approve", true)) } } }) { Text("Setujui") }
                     }
                 }
             }
+        }
+    }
+}
 
-            localErrorMsg?.let { err ->
-                Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+@Composable
+private fun ListenTogetherScreen.renderRoomBody() {
+    LTCard {
+        Text("Anggota", style = MaterialTheme.typography.titleMedium)
+        if (state.users.isEmpty()) Text("Belum ada anggota.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        state.users.forEach { user ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(user.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(if (user.connected) "Tersambung" else "Terputus", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.isHost && user.name != options.username) TextButton(onClick = { act { manager.block(user.name) } }, enabled = ready) { Text("Blokir ${user.name}") }
             }
-
-            LTCard {
-                Text("Koneksi kamu", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { newVal -> username = newVal },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !active,
-                    singleLine = true,
-                    label = { Text("Nama tampilan") }
-                )
-                if ((!joining && !active) || state.isHost) {
-                    LTToggle("Setujui otomatis permintaan gabung", options.autoApproveJoins, !busy) { manager.configure(options.copy(autoApproveJoins = it)) }
-                    LTToggle("Setujui otomatis usulan lagu", options.autoApproveSuggestions, !busy) { manager.configure(options.copy(autoApproveSuggestions = it)) }
-                }
-                LTToggle("Samakan volume dengan host", options.syncHostVolume, !busy) { manager.configure(options.copy(syncHostVolume = it)) }
-                if (!active && joining) {
-                    Text("Kode ruangan · 8 huruf atau angka", style = MaterialTheme.typography.labelLarge)
-                    LTCodeInput(code, { newVal -> code = newVal }, !busy)
-                }
-                if (!active) Button(onClick = { act { if (save()) { if (joining) manager.join(code) else manager.create() } } }, enabled = !busy && username.isNotBlank() && (!joining || code.length == 8), modifier = Modifier.fillMaxWidth()) { Text(if (joining) "Minta gabung" else "Buat ruangan") }
-                else OutlinedButton(onClick = { act { save() } }, enabled = ready) { Text("Simpan pengaturan ruangan") }
+        }
+    }
+    if (state.isHost && state.joins.isNotEmpty()) LTCard {
+        Text("Permintaan gabung", style = MaterialTheme.typography.titleMedium)
+        state.joins.forEach { user ->
+            Text(user.name, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { act { manager.approveJoin(user.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Setujui ${user.name}" }) { Text("Setujui") }
+                OutlinedButton(onClick = { act { manager.rejectJoin(user.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Tolak ${user.name}" }) { Text("Tolak") }
             }
-
-            if (publicRooms.isNotEmpty()) LTCard {
-                Text("Ruangan aktif", style = MaterialTheme.typography.titleMedium)
-                publicRooms.forEach { r ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(r.optString("title").ifBlank { "Ruangan ${r.optString("host").take(6)}" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text("${r.optInt("members", 1)} anggota · kode ${r.optString("code")}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                        }
-                        if (!active) OutlinedButton(onClick = { joining = true; code = r.optString("code") }) { Text("Gabung") }
-                    }
+        }
+    }
+    LTCard {
+        Text("Usulkan lagu", style = MaterialTheme.typography.titleMedium)
+        Text(current?.let { "${it.title} · ${it.artist}" } ?: "Putar lagu YouTube online di player, lalu usulkan di sini.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { current?.let { song -> act { manager.suggest(song) } } }, enabled = ready && !state.isHost && current != null) { Text("Usulkan lagu yang diputar") }
+        if (!state.isHost) {
+            OutlinedTextField(
+                value = songQuery,
+                onValueChange = { newVal -> songQuery = newVal.take(200) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Cari lagu") }
+            )
+            OutlinedButton(onClick = {
+                searchJob?.cancel()
+                searchJob = scope.launch {
+                    searching = true
+                    localErrorMsg = null
+                    results = emptyList()
+                    try {
+                        results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { search(songQuery.trim()) }
+                            .filter { it.id.matches(Regex("[A-Za-z0-9_-]{11}")) && it.streamUrl == null }.take(10)
+                        if (results.isEmpty()) localErrorMsg = "Lagu tidak ditemukan."
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { localErrorMsg = "Pencarian lagu gagal. Coba lagi." }
+                    finally { searching = false }
                 }
+            }, enabled = ready && !searching && songQuery.isNotBlank()) { Text(if (searching) "Mencari…" else "Cari") }
+            results.forEach { song ->
+                TextButton(onClick = { act { manager.suggest(song) } }, enabled = ready) { Text("Suggest ${song.title} · ${song.artist}") }
             }
-
-            snapshot?.let { snap ->
-                val members = snap.optJSONArray("members")
-                val sug = snap.optJSONArray("suggestions")
-                LTCard {
-                    Text("Sinkron ruangan", style = MaterialTheme.typography.titleMedium)
-                    Text("${members?.length() ?: 0} anggota di server · ${sug?.length() ?: 0} usulan", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    for (i in 0 until (members?.length() ?: 0)) {
-                        val m = members!!.optJSONObject(i) ?: continue
-                        Text(m.optString("name").ifBlank { m.optString("username") }, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    for (i in 0 until (sug?.length() ?: 0)) {
-                        val g = sug!!.optJSONObject(i) ?: continue
-                        val song = g.optJSONObject("song")
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${song?.optString("title").orEmpty()} · ${g.optString("status")}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
-                            if (state.isHost && g.optString("status") == "pending") {
-                                TextButton(onClick = { scope.launch { runCatching { supabase?.socialRpc("utako_rooms_decide", org.json.JSONObject().put("p_suggestion", g.optString("id")).put("p_approve", true)) } } }) { Text("Setujui") }
-                            }
-                        }
-                    }
-                }
+        }
+        Text("Usulan dikirim ke host untuk disetujui kecuali setujui otomatis aktif.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        state.suggestions.forEach { suggestion ->
+            HorizontalDivider()
+            Text(suggestion.song.title, fontWeight = FontWeight.SemiBold)
+            Text("${suggestion.song.artist} · diusulkan oleh ${suggestion.userName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.isHost) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { act { manager.approveSuggestion(suggestion.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Setujui ${suggestion.song.title}" }) { Text("Setujui") }
+                OutlinedButton(onClick = { act { manager.rejectSuggestion(suggestion.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Tolak ${suggestion.song.title}" }) { Text("Tolak") }
             }
+        }
+    }
+}
 
-            if (active) {
-                LTCard {
-                    Text("Anggota", style = MaterialTheme.typography.titleMedium)
-                    if (state.users.isEmpty()) Text("Belum ada anggota.", color = scheme.onSurfaceVariant)
-                    state.users.forEach { user ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(user.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text(if (user.connected) "Tersambung" else "Terputus", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                            if (state.isHost && user.name != options.username) TextButton(onClick = { act { manager.block(user.name) } }, enabled = ready) { Text("Blokir ${user.name}") }
-                        }
-                    }
-                }
-                if (state.isHost && state.joins.isNotEmpty()) LTCard {
-                    Text("Permintaan gabung", style = MaterialTheme.typography.titleMedium)
-                    state.joins.forEach { user ->
-                        Text(user.name, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { act { manager.approveJoin(user.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Setujui ${user.name}" }) { Text("Setujui") }
-                            OutlinedButton(onClick = { act { manager.rejectJoin(user.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Tolak ${user.name}" }) { Text("Tolak") }
-                        }
-                    }
-                }
-                LTCard {
-                    Text("Usulkan lagu", style = MaterialTheme.typography.titleMedium)
-                    Text(current?.let { "${it.title} · ${it.artist}" } ?: "Putar lagu YouTube online di player, lalu usulkan di sini.", color = scheme.onSurfaceVariant)
-                    Button(onClick = { current?.let { song -> act { manager.suggest(song) } } }, enabled = ready && !state.isHost && current != null) { Text("Usulkan lagu yang diputar") }
-                    if (!state.isHost) {
-                        OutlinedTextField(
-                            value = songQuery,
-                            onValueChange = { newVal -> songQuery = newVal.take(200) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Cari lagu") }
-                        )
-                        OutlinedButton(onClick = {
-                            searchJob?.cancel()
-                            searchJob = scope.launch {
-                                searching = true
-                                localErrorMsg = null
-                                results = emptyList()
-                                try {
-                                    results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { search(songQuery.trim()) }
-                                        .filter { it.id.matches(Regex("[A-Za-z0-9_-]{11}")) && it.streamUrl == null }.take(10)
-                                    if (results.isEmpty()) localErrorMsg = "Lagu tidak ditemukan."
-                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (_: Exception) { localErrorMsg = "Pencarian lagu gagal. Coba lagi." }
-                                finally { searching = false }
-                            }
-                        }, enabled = ready && !searching && songQuery.isNotBlank()) { Text(if (searching) "Mencari…" else "Cari") }
-                        results.forEach { song ->
-                            TextButton(onClick = { act { manager.suggest(song) } }, enabled = ready) { Text("Suggest ${song.title} · ${song.artist}") }
-                        }
-                    }
-                    Text("Usulan dikirim ke host untuk disetujui kecuali setujui otomatis aktif.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    state.suggestions.forEach { suggestion ->
-                        HorizontalDivider()
-                        Text(suggestion.song.title, fontWeight = FontWeight.SemiBold)
-                        Text("${suggestion.song.artist} · diusulkan oleh ${suggestion.userName}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                        if (state.isHost) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { act { manager.approveSuggestion(suggestion.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Setujui ${suggestion.song.title}" }) { Text("Setujui") }
-                            OutlinedButton(onClick = { act { manager.rejectSuggestion(suggestion.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Tolak ${suggestion.song.title}" }) { Text("Tolak") }
-                        }
-                    }
-                }
-            }
-
-            if (!active || state.isHost) LTCard {
-                Text("Nama diblokir", style = MaterialTheme.typography.titleMedium)
-                Text("Blokir memakai nama tampilan, bukan akun. Bukan ban permanen; seseorang bisa kembali dengan nama lain.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = blockName,
-                    onValueChange = { newVal -> blockName = newVal },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    singleLine = true,
-                    label = { Text("Nama yang diblokir") }
-                )
-                OutlinedButton(onClick = { act { manager.block(blockName.trim()); blockName = "" } }, enabled = !busy && blockName.isNotBlank()) { Text("Blokir nama") }
-                if (options.blockedNames.isEmpty()) Text("Belum ada nama diblokir.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                options.blockedNames.sorted().forEach { name ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, Modifier.weight(1f))
-                        TextButton(onClick = { act { manager.unblock(name) } }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Buka blokir $name" }) { Text("Buka blokir") }
-                    }
-                }
+@Composable
+private fun ListenTogetherScreen.renderBlockedNames() {
+    if (!active || state.isHost) LTCard {
+        Text("Nama diblokir", style = MaterialTheme.typography.titleMedium)
+        Text("Blokir memakai nama tampilan, bukan akun. Bukan ban permanen; seseorang bisa kembali dengan nama lain.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = blockName,
+            onValueChange = { newVal -> blockName = newVal },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy,
+            singleLine = true,
+            label = { Text("Nama yang diblokir") }
+        )
+        OutlinedButton(onClick = { act { manager.block(blockName.trim()); blockName = "" } }, enabled = !busy && blockName.isNotBlank()) { Text("Blokir nama") }
+        if (options.blockedNames.isEmpty()) Text("Belum ada nama diblokir.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        options.blockedNames.sorted().forEach { name ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f))
+                TextButton(onClick = { act { manager.unblock(name) } }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Buka blokir $name" }) { Text("Buka blokir") }
             }
         }
     }
