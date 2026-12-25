@@ -46,14 +46,13 @@ fun ListenTogetherScreen(
     val playback by player.state.collectAsStateWithLifecycle()
 
     val clipboard = LocalClipboardManager.current
-    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
 
     var joining by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf(options.username) }
     var code by remember { mutableStateOf("") }
     var blockName by remember { mutableStateOf("") }
-    var localError by remember { mutableStateOf<String?>(null) }
+    var localErrorMsg by remember { mutableStateOf<String?>(null) }
     var songQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<com.utako.app.data.source.Song>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -65,8 +64,8 @@ fun ListenTogetherScreen(
     val current = playback.current?.takeUnless { it.isLocal || it.isRadio || it.streamUrl != null }
 
     fun act(action: () -> Unit) {
-        localError = null
-        runCatching(action).onFailure { localError = it.message ?: "Gagal menyelesaikan aksi. Coba lagi." }
+        localErrorMsg = null
+        runCatching(action).onFailure { localErrorMsg = it.message ?: "Gagal menyelesaikan aksi. Coba lagi." }
     }
 
     fun save(): Boolean {
@@ -144,8 +143,8 @@ fun ListenTogetherScreen(
                 }
             }
 
-            val displayError = localError ?: state.error
-            displayError?.let { err ->
+            val displayErr = localErrorMsg ?: state.error
+            displayErr?.let { err ->
                 Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
             }
 
@@ -233,13 +232,13 @@ fun ListenTogetherScreen(
                         OutlinedButton(onClick = {
                             searchJob?.cancel()
                             searchJob = scope.launch {
-                                searching = true; localError = null; results = emptyList()
+                                searching = true; localErrorMsg = null; results = emptyList()
                                 try {
                                     results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { search(songQuery.trim()) }
                                         .filter { it.id.matches(Regex("[A-Za-z0-9_-]{11}")) && it.streamUrl == null }.take(10)
-                                    if (results.isEmpty()) localError = "Lagu tidak ditemukan."
+                                    if (results.isEmpty()) localErrorMsg = "Lagu tidak ditemukan."
                                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (_: Exception) { localError = "Pencarian lagu gagal. Coba lagi." }
+                                catch (_: Exception) { localErrorMsg = "Pencarian lagu gagal. Coba lagi." }
                                 finally { searching = false }
                             }
                         }, enabled = ready && !searching && songQuery.isNotBlank()) { Text(if (searching) "Mencari…" else "Cari") }
