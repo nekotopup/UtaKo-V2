@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +88,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.utako.app.data.AutoEqSource
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import com.utako.app.ui.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -122,7 +125,8 @@ private val MIN_GRAPH = 180.dp
 internal fun graphHeight(page: Dp, bottomInset: Dp) = (page - bottomInset - ABOVE_GRAPH).coerceIn(MIN_GRAPH, MAX_GRAPH)
 
 /** The preset chips in order: the presets, then Custom last, only while none is picked, so no chip ever moves. */
-internal fun presetChips(preset: String?) = EQ_PRESETS.map { it.first } + listOfNotNull("Custom".takeIf { EQ_PRESETS.none { p -> p.first == preset } })
+internal fun presetChips(preset: String?, saved: List<String> = emptyList()) =
+    EQ_PRESETS.map { it.first } + saved + listOfNotNull("Custom".takeIf { (EQ_PRESETS.map { p -> p.first } + saved).none { it == preset } })
 
 /** Everything above the graph's drawing at normal text size: header, switch, tabs, presets, the point's label. */
 private val ABOVE_GRAPH = 440.dp
@@ -174,6 +178,10 @@ fun EqualizerScreen(settings: Settings, tap: SpectrumTap, autoEq: AutoEqSource, 
     val base by settings.eqBase.collectAsStateWithLifecycle()
     val perDevice by settings.perDevice.collectAsStateWithLifecycle()
     val soundSet by settings.soundSet.collectAsStateWithLifecycle()
+    val savedPresets by settings.eqSaved.collectAsStateWithLifecycle()
+    var savingPreset by rememberSaveable { mutableStateOf(false) }
+    var presetName by rememberSaveable { mutableStateOf("") }
+    var presetError by remember { mutableStateOf<String?>(null) }
     val scheme = MaterialTheme.colorScheme
     // any shaping means the user wants to hear it, so it also turns the equalizer on; kept when the finger lifts
     val shape = { changes: List<Pair<Int, Int>> ->
@@ -210,19 +218,32 @@ fun EqualizerScreen(settings: Settings, tap: SpectrumTap, autoEq: AutoEqSource, 
             Column(Modifier.padding(top = 18.dp)) {
                 if (tab != 3) Column(Modifier.alpha(dim)) {
                 Label("Presets") {
-                    Text(
-                        "Reset", Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { settings.setEq("Flat", List(EQ_BANDS) { 0 }) }.padding(horizontal = 10.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.labelLarge, color = scheme.onSurface,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val savedSelected = savedPresets.firstOrNull { it.name == preset }
+                        if (savedSelected != null) Text(
+                            "Hapus", Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { settings.deleteSavedEqPreset(savedSelected.name) }.padding(horizontal = 10.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge, color = scheme.error, maxLines = 1,
+                        )
+                        Text(
+                            "Simpan", Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { presetName = ""; presetError = null; savingPreset = true }.padding(horizontal = 10.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge, color = scheme.primary, maxLines = 1,
+                        )
+                        Text(
+                            "Reset", Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { settings.setEq("Flat", List(EQ_BANDS) { 0 }) }.padding(horizontal = 10.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1,
+                        )
+                    }
                 }
-                val chips = presetChips(preset)
+                val chips = presetChips(preset, savedPresets.map { it.name })
                 // opening the page shows the picked chip, even when it's far along the row; only the row moves, not the page
                 val chipRow = rememberLazyListState(initialFirstVisibleItemIndex = (chips.indexOf(preset).takeIf { it >= 0 } ?: chips.lastIndex).minus(1).coerceAtLeast(0))
                 LazyRow(Modifier.fillMaxWidth().selectableGroup(), chipRow, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(chips) { name ->
                         val l = EQ_PRESETS.firstOrNull { it.first == name }?.second
                         // Custom is only in the row while it's the one picked
-                        Chip(name, l == null || preset == name) { if (l != null) { settings.setEq(name, l); settings.setEqOn(true) } }
+                        if (l != null) Chip(name, preset == name) { settings.setEq(name, l); settings.setEqOn(true) }
+                        else if (savedPresets.any { it.name == name }) Chip(name, preset == name) { if (settings.applySavedEqPreset(name)) settings.setEqOn(true) }
+                        else Chip(name, true) {}
                     }
                 }
                 }
@@ -242,6 +263,30 @@ fun EqualizerScreen(settings: Settings, tap: SpectrumTap, autoEq: AutoEqSource, 
         }
     }
     }
+    if (savingPreset) AlertDialog(
+        onDismissRequest = { savingPreset = false },
+        title = { Text("Save equalizer") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Name this curve so you can come back to it later.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                OutlinedTextField(
+                    presetName, { presetName = it.take(32); presetError = null }, singleLine = true,
+                    label = { Text("Preset name") }, isError = presetError != null,
+                    supportingText = { if (presetError != null) Text(presetError!!) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (settings.saveEqPreset(presetName)) { settings.setEqOn(true); savingPreset = false }
+                    else presetError = "Choose another name (not blank, not a built-in preset)."
+                },
+                enabled = presetName.isNotBlank(),
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton({ savingPreset = false }) { Text("Cancel") } },
+    )
 }
 
 /** Hear the music without the equalizer and the tuning. Orange and "Original" while it is on. */
@@ -453,14 +498,25 @@ private fun BandsTab(levels: List<Int>, bands: EqShape, base: String?, set: (Lis
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val small = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant, fontSize = 10.sp)
 
-    // the last preset picked comes back with its own levels and every band in its usual place; with none, only the places
-    val presetLevels = EQ_PRESETS.firstOrNull { it.first == base }?.second
-    val canGoBack = !bands.isDefault || (presetLevels != null && levels != presetLevels)
+    // the last preset picked comes back with its own levels and shape; with none, only the band places
+    val saved = settings.eqSaved.collectAsStateWithLifecycle().value
+    val savedPreset = saved.firstOrNull { it.name == base }
+    val presetLevels = EQ_PRESETS.firstOrNull { it.first == base }?.second ?: savedPreset?.levels
+    val canGoBack = when {
+        savedPreset != null -> bands != savedPreset.shape || levels != savedPreset.levels
+        !bands.isDefault -> true
+        presetLevels != null -> levels != presetLevels
+        else -> false
+    }
     Label("Bands") {
         Text(
             if (presetLevels != null) "Back to $base" else "Reset bands",
             Modifier.alpha(if (canGoBack) 1f else .4f).clip(RoundedCornerShape(12.dp))
-                .clickable(enabled = canGoBack, role = Role.Button) { if (presetLevels != null) settings.setEq(base, presetLevels) else settings.setEqShape(EqShape.DEFAULT) }
+                .clickable(enabled = canGoBack, role = Role.Button) {
+                    if (savedPreset != null) settings.applySavedEqPreset(savedPreset.name)
+                    else if (presetLevels != null && base != null) settings.setEq(base, presetLevels)
+                    else settings.setEqShape(EqShape.DEFAULT)
+                }
                 .padding(horizontal = 10.dp, vertical = 10.dp),
             style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1,
         )

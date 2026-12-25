@@ -50,6 +50,9 @@ private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback:
 
 const val FIRST_LAUNCH_SEEN = "first_launch_seen"
 
+/** A custom equalizer preset: its name, band levels and band shape. */
+data class SavedEqPreset(val name: String, val levels: List<Int>, val shape: EqShape)
+
 /** The few choices on the Settings page, kept on the phone. Each change is saved at once. */
 class Settings(private val prefs: Prefs) {
     private val _dataSaver = MutableStateFlow(prefs.getBoolean(DATA_SAVER, false))
@@ -199,8 +202,50 @@ class Settings(private val prefs: Prefs) {
         prefs.edit().putString(EQ_PRESET, _eqPreset.value).putString(EQ_BANDS_KEY, _eqLevels.value.joinToString(","))
             .putString(EQ_SHAPE, _eqShape.value.takeUnless { it.isDefault }?.encode()).putString(EQ_BASE, _eqBase.value).apply()
     }
-    private val _eqBefore = MutableStateFlow(prefs.contains(EQ_BEFORE))
+    private val _eqSaved = MutableStateFlow(readSavedEq())
+    /** Custom equalizer presets the listener saved by name. */
+    val eqSaved: StateFlow<List<SavedEqPreset>> = _eqSaved
+    private fun readSavedEq(): List<SavedEqPreset> = prefs.getStringSet(EQ_SAVED, emptySet()).orEmpty().mapNotNull { entry ->
+        val parts = entry.split('|', limit = 3)
+        if (parts.size < 2) null else {
+            val name = parts[0].trim()
+            val levels = parts[1].split(',').mapNotNull { it.toIntOrNull() }
+            if (name.isBlank() || levels.size != EQ_BANDS) null
+            else SavedEqPreset(name, levels, EqShape.decode(parts.getOrNull(2)))
+        }
+    }.distinctBy { it.name }.sortedBy { it.name }
+    /** Saves the current curve under [rawName]. Returns false when the name is blank or clashes with a built-in preset. */
+    fun saveEqPreset(rawName: String): Boolean {
+        val name = rawName.trim().take(32).replace('|', ' ').replace('\n', ' ').trim()
+        if (name.isBlank() || EQ_PRESETS.any { it.first.equals(name, true) } || name.startsWith(AUTOEQ_PREFIX, true)) return false
+        val shape = _eqShape.value
+        val levels = _eqLevels.value
+        val next = (_eqSaved.value.filterNot { it.name.equals(name, true) } + SavedEqPreset(name, levels, shape)).sortedBy { it.name }
+        _eqSaved.value = next
+        prefs.edit().putStringSet(EQ_SAVED, next.map { "${it.name}|${it.levels.joinToString(",")}|${it.shape.encode()}" }.toSet()).apply()
+        setEq(name, levels, shape = shape)
+        return true
+    }
+    /** Loads a saved preset by name. */
+    fun applySavedEqPreset(name: String): Boolean {
+        val p = _eqSaved.value.firstOrNull { it.name == name } ?: return false
+        setEq(p.name, p.levels, shape = p.shape)
+        return true
+    }
+    /** Removes a saved preset by name. */
+    fun deleteSavedEqPreset(name: String) {
+        val next = _eqSaved.value.filterNot { it.name == name }
+        if (next.size == _eqSaved.value.size) return
+        _eqSaved.value = next
+        prefs.edit().putStringSet(EQ_SAVED, next.map { "${it.name}|${it.levels.joinToString(",")}|${it.shape.encode()}" }.toSet()).apply()
+        if (_eqPreset.value == name) {
+            _eqPreset.value = null
+            _eqBase.value = null
+            saveEq()
+        }
+    }
     private val _eqOnRead get() = prefs.getBoolean(EQ_ON, false)
+    private val _eqBefore = MutableStateFlow(prefs.contains(EQ_BEFORE))
     /** Whether a setting is kept to [restoreEqBefore] to: the user's own, set aside when a headphone correction replaced it. */
     val eqBeforeSaved: StateFlow<Boolean> = _eqBefore
     /** Keeps the name, the levels and whether the equalizer is on. */
@@ -260,6 +305,7 @@ class Settings(private val prefs: Prefs) {
         _soundSet.value = set
         _eqOn.value = _eqOnRead; _eqPreset.value = readPreset(); _eqLevels.value = readLevels()
         _eqShape.value = EqShape.decode(prefs.getString(EQ_SHAPE, null)); _eqBase.value = readBase(); _eqBefore.value = prefs.contains(EQ_BEFORE)
+        _eqSaved.value = readSavedEq()
         _sameLoudness.value = prefs.getBoolean(SAME_LOUDNESS, true); _mono.value = readMono()
         _spatialOn.value = prefs.getBoolean(SPATIAL_ON, false); _spatialTune.value = readSpatial(); _tune.value = readTune()
     }
@@ -703,6 +749,7 @@ class Settings(private val prefs: Prefs) {
         /** The bars of the phone's own equalizer, read only to carry them over. */
         const val EQ_LEVELS = "eq_levels"
         const val EQ_BANDS_KEY = "eq_bands"
+        const val EQ_SAVED = "eq_saved"
         const val EQ_BEFORE = "eq_before"
         const val EQ_SHAPE = "eq_shape"
         const val EQ_BASE = "eq_base"
@@ -713,7 +760,7 @@ class Settings(private val prefs: Prefs) {
         const val SPEAKER = "speaker"
         /** Each set keeps its own copy of these under its prefix. Speed and pitch stay the same everywhere. */
         val SOUND_KEYS = listOf(
-            EQ_ON, EQ_PRESET, EQ_BANDS_KEY, EQ_LEVELS, EQ_SHAPE, EQ_BASE, EQ_BEFORE, SAME_LOUDNESS, MONO,
+            EQ_ON, EQ_PRESET, EQ_BANDS_KEY, EQ_LEVELS, EQ_SHAPE, EQ_BASE, EQ_BEFORE, EQ_SAVED, SAME_LOUDNESS, MONO,
             SPATIAL_ON, SPATIAL_HZ, SPATIAL_DB, SPATIAL_AMOUNT,
             TUNE_BALANCE, TUNE_WIDTH, TUNE_GAIN, TUNE_LIMITER, TUNE_HIGH_PASS, TUNE_LOW_PASS, TUNE_NIGHT,
         )

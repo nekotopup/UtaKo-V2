@@ -156,6 +156,29 @@ class SettingsTest {
         assertEquals(mine, Settings(prefs).eqLevels.value)
     }
 
+    @Test fun theEqualizerSavesNamedCurvesAndBringsThemBack() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("eq-saved", 0)
+        val s = Settings(prefs)
+        val own = listOf(100, 0, 0, -100, 0, 0, 0, 0, 0, -50)
+        val shape = com.utako.app.player.EqShape.DEFAULT.with(2, hz = 3150.0, q = 4.0)
+        s.setEq(null, own, shape = shape)
+        assertTrue(s.saveEqPreset("My curve"))
+        assertEquals("My curve", s.eqPreset.value)
+        assertFalse(s.saveEqPreset("Rock"))
+        assertEquals("set", SETTING_TYPES[Settings.EQ_SAVED])
+
+        val again = Settings(prefs)
+        assertEquals(listOf(SavedEqPreset("My curve", own, shape)), again.eqSaved.value)
+        assertEquals("My curve", again.eqPreset.value)
+        again.setEq("Flat", List(10) { 0 })
+        assertTrue(again.applySavedEqPreset("My curve"))
+        assertEquals(own, again.eqLevels.value)
+        assertEquals(shape, again.eqShape.value)
+        again.deleteSavedEqPreset("My curve")
+        assertTrue(Settings(prefs).eqSaved.value.isEmpty())
+        assertEquals(null, Settings(prefs).eqPreset.value)
+    }
+
     @Test(expected = IllegalArgumentException::class) fun theWrongNumberOfBandsIsRefused() {
         Settings(ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("eq-size", 0)).setEq(null, listOf(1, 2, 3))
     }
