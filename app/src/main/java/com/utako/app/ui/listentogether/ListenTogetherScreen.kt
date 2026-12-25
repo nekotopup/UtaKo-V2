@@ -13,9 +13,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,7 +85,6 @@ fun ListenTogetherScreen(
         return manager.options.value == next && manager.state.value.error == null
     }
 
-    // fetch public rooms via Supabase
     var publicRooms by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     LaunchedEffect(supabase) {
         val s = supabase ?: return@LaunchedEffect
@@ -111,7 +113,6 @@ fun ListenTogetherScreen(
         ScreenHeader("Dengar Bersama", onBack = onBack)
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // status card
             LTCard {
                 Text(if (active) when {
                     busy -> "Menyambungkan…"
@@ -147,10 +148,16 @@ fun ListenTogetherScreen(
                 Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
             }
 
-            // connection settings (no server field; fixed internally)
             LTCard {
                 Text("Koneksi kamu", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), enabled = !active, singleLine = true, label = { Text("Nama tampilan") })
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { newVal -> username = newVal },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !active,
+                    singleLine = true,
+                    label = { Text("Nama tampilan") }
+                )
                 if ((!joining && !active) || state.isHost) {
                     LTToggle("Setujui otomatis permintaan gabung", options.autoApproveJoins, !busy) { manager.configure(options.copy(autoApproveJoins = it)) }
                     LTToggle("Setujui otomatis usulan lagu", options.autoApproveSuggestions, !busy) { manager.configure(options.copy(autoApproveSuggestions = it)) }
@@ -158,7 +165,7 @@ fun ListenTogetherScreen(
                 LTToggle("Samakan volume dengan host", options.syncHostVolume, !busy) { manager.configure(options.copy(syncHostVolume = it)) }
                 if (!active && joining) {
                     Text("Kode ruangan · 8 huruf atau angka", style = MaterialTheme.typography.labelLarge)
-                    LTCodeInput(code, { code = it }, !busy)
+                    LTCodeInput(code, { newVal -> code = newVal }, !busy)
                 }
                 if (!active) Button(onClick = { act { if (save()) { if (joining) manager.join(code) else manager.create() } } }, enabled = !busy && username.isNotBlank() && (!joining || code.length == 8), modifier = Modifier.fillMaxWidth()) { Text(if (joining) "Minta gabung" else "Buat ruangan") }
                 else OutlinedButton(onClick = { act { save() } }, enabled = ready) { Text("Simpan pengaturan ruangan") }
@@ -227,11 +234,19 @@ fun ListenTogetherScreen(
                     Text(current?.let { "${it.title} · ${it.artist}" } ?: "Putar lagu YouTube online di player, lalu usulkan di sini.", color = scheme.onSurfaceVariant)
                     Button(onClick = { current?.let { song -> act { manager.suggest(song) } } }, enabled = ready && !state.isHost && current != null) { Text("Usulkan lagu yang diputar") }
                     if (!state.isHost) {
-                        OutlinedTextField(songQuery, { songQuery = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari lagu") })
+                        OutlinedTextField(
+                            value = songQuery,
+                            onValueChange = { newVal -> songQuery = newVal.take(200) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Cari lagu") }
+                        )
                         OutlinedButton(onClick = {
                             searchJob?.cancel()
                             searchJob = scope.launch {
-                                searching = true; localErrorMsg = null; results = emptyList()
+                                searching = true
+                                localErrorMsg = null
+                                results = emptyList()
                                 try {
                                     results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { search(songQuery.trim()) }
                                         .filter { it.id.matches(Regex("[A-Za-z0-9_-]{11}")) && it.streamUrl == null }.take(10)
@@ -261,7 +276,14 @@ fun ListenTogetherScreen(
             if (!active || state.isHost) LTCard {
                 Text("Nama diblokir", style = MaterialTheme.typography.titleMedium)
                 Text("Blokir memakai nama tampilan, bukan akun. Bukan ban permanen; seseorang bisa kembali dengan nama lain.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                OutlinedTextField(blockName, { blockName = it }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Nama yang diblokir") })
+                OutlinedTextField(
+                    value = blockName,
+                    onValueChange = { newVal -> blockName = newVal },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    label = { Text("Nama yang diblokir") }
+                )
                 OutlinedButton(onClick = { act { manager.block(blockName.trim()); blockName = "" } }, enabled = !busy && blockName.isNotBlank()) { Text("Blokir nama") }
                 if (options.blockedNames.isEmpty()) Text("Belum ada nama diblokir.", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 options.blockedNames.sorted().forEach { name ->
@@ -307,11 +329,20 @@ private fun LTCodeInput(code: String, onChange: (String) -> Unit, enabled: Boole
     var focused by remember { mutableStateOf(false) }
     androidx.compose.foundation.text.BasicTextField(
         value = code,
-        onValueChange = { text -> onChange(text.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.map { it.uppercaseChar() }.joinToString("").take(8)) },
+        onValueChange = { newText ->
+            onChange(
+                newText.filter { ch -> ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' }
+                    .map { it.uppercaseChar() }
+                    .joinToString("")
+                    .take(8)
+            )
+        },
         modifier = Modifier.fillMaxWidth().height(56.dp).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Room code, 8 letters or numbers" },
-        enabled = enabled, singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
-        textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.Transparent),
+        enabled = enabled,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent),
+        cursorBrush = SolidColor(Color.Transparent),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
                 Box(Modifier.clearAndSetSemantics { }) { LTCodeBoxes(code, focused) }
