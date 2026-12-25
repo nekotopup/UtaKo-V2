@@ -598,8 +598,8 @@ class ListenTogether(
         internal fun validVideoId(id: String) = VIDEO_ID.matches(id)
         internal fun validateServer(url: String): String? = try {
             val u = URI(url)
-            if (url.length > 2048 || u.scheme != "wss" || u.host.isNullOrBlank() || u.userInfo != null || u.fragment != null || u.rawQuery != null || (u.port != -1 && u.port !in 1..65535))
-                "Use a secure wss:// server URL without credentials, query, or fragment." else null
+            if (url.length > 2048 || u.scheme !in setOf("ws", "wss") || u.host.isNullOrBlank() || u.userInfo != null || u.fragment != null || u.rawQuery != null || (u.port != -1 && u.port !in 1..65535))
+                "Use a ws:// or wss:// server URL without credentials, query, or fragment." else null
         } catch (_: Exception) { "Invalid WebSocket server URL." }
     }
 }

@@ -92,13 +92,14 @@ class ListenTogetherTest {
         val factory = SocketFactory()
         val manager = ListenTogether(OkHttpClient(), MemoryPrefs(), TestPlayer(), scope, socketFactory = factory)
         try {
-            manager.configure(ListenOptions(serverUrl = "ws://example.com/ws", username = "Name"))
+            manager.configure(ListenOptions(serverUrl = "http://example.com/ws", username = "Name"))
             assertNotNull(manager.state.value.error)
             assertEquals(DEFAULT_LISTEN_SERVER, manager.options.value.serverUrl)
             manager.join("bad")
             assertEquals(0, factory.opens)
             assertNotNull(ListenTogether.validateServer("wss://user:pass@example.com/ws"))
             assertNotNull(ListenTogether.validateServer("wss://example.com:0/ws"))
+            assertNull(ListenTogether.validateServer("ws://example.com/ws"))
             assertNull(ListenTogether.validateServer(DEFAULT_LISTEN_SERVER))
         } finally { manager.close(); scope.cancel() }
     }
