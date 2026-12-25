@@ -143,8 +143,7 @@ fun ListenTogetherScreen(
                 }
             }
 
-            val displayErr = localErrorMsg ?: state.error
-            displayErr?.let { err ->
+            localErrorMsg?.let { err ->
                 Text(err, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.background(scheme.errorContainer, RoundedCornerShape(12.dp)).padding(16.dp), color = scheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
             }
 
