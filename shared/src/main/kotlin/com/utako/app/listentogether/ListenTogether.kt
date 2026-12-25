@@ -15,7 +15,7 @@ import okio.ByteString.Companion.toByteString
 import java.net.URI
 import java.util.Locale
 
-const val DEFAULT_LISTEN_SERVER = "wss://192.168.18.132:8787/v1/live"
+const val DEFAULT_LISTEN_SERVER = "ws://192.168.18.132:8787/v1/live"
 private const val SERVER_KEY = "listen_server"
 private const val MAX_ITEMS = 100
 private const val MAX_FRAME = 256 * 1024
