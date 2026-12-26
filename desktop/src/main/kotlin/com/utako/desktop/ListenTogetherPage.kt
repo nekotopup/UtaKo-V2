@@ -52,6 +52,7 @@ fun ListenTogetherPage(
     val scope = rememberCoroutineScope()
 
     var username by remember { mutableStateOf(options.username) }
+    var server by remember { mutableStateOf(options.serverUrl.ifBlank { DEFAULT_LISTEN_SERVER }) }
     var joining by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var blockName by remember { mutableStateOf("") }
@@ -73,7 +74,7 @@ fun ListenTogetherPage(
 
     fun save(): Boolean {
         val next = ListenOptions(
-            serverUrl = DEFAULT_LISTEN_SERVER,
+            serverUrl = server.trim().ifBlank { DEFAULT_LISTEN_SERVER },
             username = username.trim(),
             autoApproveJoins = options.autoApproveJoins,
             autoApproveSuggestions = options.autoApproveSuggestions,
@@ -127,6 +128,7 @@ fun ListenTogetherPage(
             LTCard {
                 Text("Koneksi kamu", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), enabled = !active, singleLine = true, label = { Text("Nama tampilan") })
+                OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), enabled = !active, singleLine = true, label = { Text("Server WebSocket") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), supportingText = { Text("Contoh: ws://IP_LAPTOP:8787/v1/live") })
                 if ((!joining && !active) || state.isHost) {
                     LTToggle("Setujui otomatis permintaan gabung", options.autoApproveJoins, !busy) { manager.configure(options.copy(autoApproveJoins = it)) }
                     LTToggle("Setujui otomatis usulan lagu", options.autoApproveSuggestions, !busy) { manager.configure(options.copy(autoApproveSuggestions = it)) }

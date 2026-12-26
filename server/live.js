@@ -2,8 +2,9 @@
 "use strict";
 
 /*
- * WebSocket "Dengar Bersama" seperti Auvalys (/v1/live).
- * Protokol JSON sederhana di atas WebSocket; state ruang tetap di memori.
+ * WebSocket "Dengar Bersama" (/v1/live).
+ * Menerima protokol Protobuf klien Utako (Android/desktop) dan protokol JSON Auvalys;
+ * state ruang tetap di memori.
  * Jalankan: node server/live.js
  *   PORT=8787 SUPABASE_URL=... SUPABASE_ANON_KEY=... ALLOW_ANON=false node server/live.js
  */
@@ -11,11 +12,13 @@
 const http = require("http");
 const crypto = require("crypto");
 const fs = require("fs");
+const os = require("os");
 
 const PORT = Number(process.env.PORT || 8787);
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-const ALLOW_ANON = process.env.ALLOW_ANON === "true";
+// Klien Utako memakai nama tampilan di pesan create/join, jadi anonim diizinkan secara default.
+const ALLOW_ANON = process.env.ALLOW_ANON !== "false";
 const MAX_FRAME = 1 << 20; // 1 MiB
 const MAX_QUEUE = 100;
 const DAY_MS = 86_400_000;
@@ -25,13 +28,97 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 function id() { return crypto.randomUUID(); }
 function code() {
-    const bytes = crypto.getRandomValues(new Uint8Array(5));
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
     let c = "";
     for (const b of bytes) c += CODE_ALPHABET[b % CODE_ALPHABET.length];
     return c;
 }
 function sha(s) { return crypto.createHash("sha256").update(s).digest("hex"); }
 function now() { return Date.now(); }
+
+// ---------- Protobuf wire codec (kompatibel dengan Wire.kt klien Utako) ----------
+function pbReadVarint(buf, cursor) {
+    let result = 0, shift = 0;
+    while (cursor.i < buf.length) {
+        const b = buf[cursor.i++];
+        result += (b & 127) * Math.pow(2, shift);
+        if (b < 128) return result;
+        shift += 7;
+        if (shift > 63) throw new Error("bad varint");
+    }
+    throw new Error("truncated varint");
+}
+function pbParse(buf) {
+    const out = [];
+    const cursor = { i: 0 };
+    while (cursor.i < buf.length) {
+        const raw = pbReadVarint(buf, cursor);
+        const n = Math.floor(raw / 8), w = raw & 7;
+        if (n <= 0) throw new Error("bad field");
+        if (w === 0) out.push({ n, w, v: pbReadVarint(buf, cursor) });
+        else if (w === 2) {
+            const len = pbReadVarint(buf, cursor);
+            if (len < 0 || cursor.i + len > buf.length) throw new Error("bad length");
+            out.push({ n, w, v: buf.subarray(cursor.i, cursor.i + len) });
+            cursor.i += len;
+        } else if (w === 5) {
+            if (cursor.i + 4 > buf.length) throw new Error("truncated fixed32");
+            out.push({ n, w, v: buf.readUInt32LE(cursor.i) }); cursor.i += 4;
+        } else if (w === 1) {
+            if (cursor.i + 8 > buf.length) throw new Error("truncated fixed64");
+            cursor.i += 8;
+        } else throw new Error("unsupported wire type");
+    }
+    return out;
+}
+function pbField(fs, n) { return fs.find((f) => f.n === n); }
+function pbStr(fs, n, fallback = "") { const f = pbField(fs, n); return f && f.w === 2 ? f.v.toString("utf8") : fallback; }
+function pbNum(fs, n, fallback = 0) { const f = pbField(fs, n); return f && f.w === 0 ? f.v : fallback; }
+function pbBool(fs, n) { return pbNum(fs, n) !== 0; }
+function pbBytes(fs, n) { const f = pbField(fs, n); return f && f.w === 2 ? f.v : null; }
+function pbFloat(fs, n, fallback = 0) {
+    const f = pbField(fs, n);
+    if (!f || f.w !== 5) return fallback;
+    const b = Buffer.allocUnsafe(4); b.writeUInt32LE(f.v >>> 0); return b.readFloatLE(0);
+}
+function pbRepeated(fs, n) { return fs.filter((f) => f.n === n && f.w === 2).map((f) => pbParse(f.v)); }
+class PbWriter {
+    constructor() { this.chunks = []; }
+    raw(buf) { this.chunks.push(buf); return this; }
+    varintBytes(value) {
+        let n = BigInt(Math.trunc(value));
+        if (n < 0n) n = BigInt.asUintN(64, n);
+        const bytes = [];
+        do { let b = Number(n & 127n); n >>= 7n; if (n > 0n) b |= 128; bytes.push(b); } while (n > 0n);
+        return Buffer.from(bytes);
+    }
+    tag(n, w) { return this.varintBytes(n * 8 + w); }
+    varintField(n, v) { return this.raw(this.tag(n, 0)).raw(this.varintBytes(v)); }
+    bool(n, v) { return v ? this.varintField(n, 1) : this; }
+    float(n, v) { const b = Buffer.allocUnsafe(4); b.writeFloatLE(Number(v) || 0, 0); return this.raw(this.tag(n, 5)).raw(b); }
+    bytes(n, v) { const b = Buffer.isBuffer(v) ? v : Buffer.from(v || []); return this.raw(this.tag(n, 2)).raw(this.varintBytes(b.length)).raw(b); }
+    string(n, v) { return v && String(v).length ? this.bytes(n, Buffer.from(String(v), "utf8")) : this; }
+    message(n, fn) { const w = new PbWriter(); fn(w); return this.bytes(n, w.result()); }
+    result() { return Buffer.concat(this.chunks); }
+}
+function pbEnvelope(type, payload = Buffer.alloc(0)) {
+    return new PbWriter().string(1, type).bytes(2, payload).result();
+}
+function pbDecodeEnvelope(buf) {
+    const fs = pbParse(buf);
+    const type = pbStr(fs, 1);
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(type)) throw new Error("bad message type");
+    return { type, payload: pbBytes(fs, 2) || Buffer.alloc(0) };
+}
+function pbTrack(song) {
+    const durationMs = Math.max(0, Math.round((song.durationSec || 0) * 1000));
+    return new PbWriter().string(1, song.id).string(2, song.title).string(3, song.artist)
+        .varintField(5, durationMs).string(6, `https://i.ytimg.com/vi/${song.id}/mqdefault.jpg`).result();
+}
+function decodePbTrackFields(fs) {
+    return { id: pbStr(fs, 1), title: pbStr(fs, 2).slice(0, 200), artist: pbStr(fs, 3).slice(0, 200), durationSec: Math.floor(pbNum(fs, 5) / 1000) };
+}
+function decodePbTrack(buf) { return decodePbTrackFields(pbParse(buf)); }
 
 function validSong(s) {
     return s &&
@@ -105,6 +192,9 @@ class Room {
             muted: false,
         });
         this.queue = [];
+        this.track = null;
+        this.volume = 1;
+        this.revision = 0;
         this.play = { currentId: null, index: 0, pos: 0, updatedAt: now(), playing: false };
         this.suggestions = new Map();
         this.chat = [];
@@ -137,15 +227,27 @@ class LiveServer {
     constructor() {
         this.rooms = new Map(); // id -> Room
         this.byCode = new Map(); // code -> id
-        this.sockets = new Map(); // WebSocket -> { user, roomId }
+        this.sockets = new Map(); // WebSocket -> { user, roomId, protocol }
+        this.pendingJoins = new Map(); // userId -> { ws, code, name }
     }
 
     send(ws, event) {
-        if (ws.readyState !== 1) return;
+        if (!ws || ws.destroyed) return;
         try { sendFrame(ws, JSON.stringify(event), 1); } catch (_) {}
     }
 
+    sendProto(ws, type, payload = Buffer.alloc(0)) {
+        if (!ws || ws.destroyed) return;
+        try { sendFrame(ws, pbEnvelope(type, payload), 2); } catch (_) {}
+    }
+
+    sendProtoError(ws, code, message) {
+        this.sendProto(ws, "error", new PbWriter().string(1, code).string(2, message).result());
+    }
+
     sendError(ws, code, message) {
+        const u = this.sockets.get(ws);
+        if (u && u.protocol === "proto") { this.sendProtoError(ws, code, message); return; }
         this.send(ws, { t: "error", code, message });
     }
 
@@ -155,6 +257,19 @@ class LiveServer {
             const u = this.sockets.get(ws);
             if (u && u.roomId === room.id) this.send(ws, event);
         }
+    }
+
+    broadcastProto(room, type, payload, exceptWs) {
+        for (const [ws] of this.sockets) {
+            if (ws === exceptWs) continue;
+            const u = this.sockets.get(ws);
+            if (u && u.roomId === room.id && u.protocol === "proto") this.sendProto(ws, type, payload);
+        }
+    }
+
+    socketOfUser(userId) {
+        for (const [ws, u] of this.sockets) if (u.user.id === userId) return ws;
+        return null;
     }
 
     roomOf(ws) {
@@ -167,7 +282,6 @@ class LiveServer {
         try {
             user = await resolveUser(req);
         } catch (err) {
-            const code = err.code || 4001;
             try {
                 ws.write(
                     `HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n${err.message || "unauthorized"}\r\n`,
@@ -178,28 +292,275 @@ class LiveServer {
         }
 
         ws.user = user;
-        this.sockets.set(ws, { user, roomId: null });
-        this.send(ws, { t: "welcome", id: user.id, name: user.name });
+        this.sockets.set(ws, { user, roomId: null, protocol: null });
     }
 
     leave(ws) {
         const u = this.sockets.get(ws);
-        if (!u || !u.roomId) return;
+        if (!u) return;
+        for (const [pid, pending] of this.pendingJoins) if (pending.ws === ws) this.pendingJoins.delete(pid);
+        if (!u.roomId) return;
         const room = this.rooms.get(u.roomId);
         if (room) {
             room.members.delete(u.user.id);
-            this.broadcast(room, { t: "room.member", left: [u.user.id] }, ws);
-            if (room.members.size === 0) {
-                this.rooms.delete(room.id);
-                this.byCode.delete(room.code);
-            } else if (room.host === u.user.id) {
-                // Host pergi: anggota tertua menjadi host.
-                const oldest = room.memberList().sort((a, b) => a.joinedAt - b.joinedAt)[0];
-                room.host = oldest.id;
-                this.broadcast(room, { t: "room.hostChanged", host: oldest.id }, null);
+            if (u.protocol === "proto") {
+                this.broadcastProto(room, "user_disconnected", new PbWriter().string(1, u.user.id).result(), ws);
+                if (room.members.size === 0) {
+                    this.rooms.delete(room.id);
+                    this.byCode.delete(room.code);
+                } else if (room.host === u.user.id) {
+                    const oldest = room.memberList().sort((a, b) => a.joinedAt - b.joinedAt)[0];
+                    room.host = oldest.id;
+                    this.broadcastProto(room, "host_changed", new PbWriter().string(1, oldest.id).result(), null);
+                }
+            } else {
+                this.broadcast(room, { t: "room.member", left: [u.user.id] }, ws);
+                if (room.members.size === 0) {
+                    this.rooms.delete(room.id);
+                    this.byCode.delete(room.code);
+                } else if (room.host === u.user.id) {
+                    // Host pergi: anggota tertua menjadi host.
+                    const oldest = room.memberList().sort((a, b) => a.joinedAt - b.joinedAt)[0];
+                    room.host = oldest.id;
+                    this.broadcast(room, { t: "room.hostChanged", host: oldest.id }, null);
+                }
             }
         }
         u.roomId = null;
+    }
+
+    // ---------- Protobuf protocol (Utako Android/desktop client) ----------
+    onProtoMessage(ws, bytes) {
+        const env = pbDecodeEnvelope(bytes);
+        switch (env.type) {
+            case "client_capabilities": break;
+            case "create_room": this.protoCreate(ws, pbParse(env.payload)); break;
+            case "join_room": this.protoJoin(ws, pbParse(env.payload)); break;
+            case "leave_room": this.leave(ws); break;
+            case "ping": this.protoPing(ws, pbParse(env.payload)); break;
+            case "request_sync": this.protoSyncState(ws); break;
+            case "playback_action": this.protoPlayback(ws, pbParse(env.payload)); break;
+            case "buffer_ready": {
+                const trackId = pbStr(pbParse(env.payload), 1);
+                this.sendProto(ws, "buffer_complete", new PbWriter().string(1, trackId).result());
+                break;
+            }
+            case "suggest_track": this.protoSuggest(ws, pbParse(env.payload)); break;
+            case "approve_join": this.protoApproveJoin(ws, pbParse(env.payload)); break;
+            case "reject_join": this.protoRejectJoin(ws, pbParse(env.payload)); break;
+            case "approve_suggestion": this.protoDecideSuggestion(ws, pbParse(env.payload), true); break;
+            case "reject_suggestion": this.protoDecideSuggestion(ws, pbParse(env.payload), false); break;
+            case "kick_user": this.protoKick(ws, pbParse(env.payload)); break;
+            default: this.sendProtoError(ws, "bad_request", "Tipe pesan tidak dikenal.");
+        }
+    }
+
+    protoCreate(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const clean = (s) => String(s || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+        const name = clean(pbStr(f, 1)) || clean(u.user.name) || "Tamu";
+        u.user.name = name;
+        const room = new Room(u.user, name, false);
+        this.rooms.set(room.id, room);
+        this.byCode.set(room.code, room.id);
+        u.roomId = room.id;
+        this.sendProto(ws, "room_created", new PbWriter().string(1, room.code).string(2, room.id).string(3, room.id).result());
+    }
+
+    protoJoin(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const code = pbStr(f, 1).trim().toUpperCase();
+        const clean = (s) => String(s || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+        const name = clean(pbStr(f, 2)) || clean(u.user.name) || "Tamu";
+        if (!/^[A-Z0-9]{8}$/.test(code)) { this.sendProtoError(ws, "bad_request", "Kode ruang harus 8 huruf atau angka."); return; }
+        const roomId = this.byCode.get(code);
+        const room = roomId ? this.rooms.get(roomId) : null;
+        if (!room || room.endedAt) { this.sendProtoError(ws, "not_found", "Ruang tidak ditemukan."); return; }
+        u.user.name = name;
+        if (u.roomId) this.leave(ws);
+        const hostWs = this.socketOfUser(room.host);
+        if (!hostWs || this.sockets.get(hostWs).protocol !== "proto") {
+            this.sendProtoError(ws, "not_found", "Host ruangan sedang tidak tersambung.");
+            return;
+        }
+        this.pendingJoins.set(u.user.id, { ws, code, name });
+        this.sendProto(hostWs, "join_request", new PbWriter().string(1, u.user.id).string(2, name).result());
+    }
+
+    protoApproveJoin(ws, f) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya host yang bisa menyetujui permintaan gabung."); return; }
+        const id = pbStr(f, 1);
+        const pending = this.pendingJoins.get(id);
+        if (!pending || pending.code !== room.code) { this.sendProtoError(ws, "not_found", "Permintaan gabung tidak ditemukan."); return; }
+        this.pendingJoins.delete(id);
+        const guestWs = pending.ws;
+        const gu = this.sockets.get(guestWs);
+        if (!gu) return;
+        gu.user.name = pending.name;
+        if (gu.roomId) this.leave(guestWs);
+        room.members.set(gu.user.id, { id: gu.user.id, name: gu.user.name, avatar: gu.user.avatar, joinedAt: now(), muted: false });
+        gu.roomId = room.id;
+        const payload = new PbWriter()
+            .string(1, room.code).string(2, gu.user.id).string(3, gu.user.id)
+            .bytes(4, this.protoRoomPayload(room)).result();
+        this.sendProto(guestWs, "join_approved", payload);
+        this.broadcastProto(room, "user_joined", new PbWriter().string(1, gu.user.id).string(2, gu.user.name).result(), guestWs);
+    }
+
+    protoRejectJoin(ws, f) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || room.host !== u.user.id) return;
+        const id = pbStr(f, 1);
+        const pending = this.pendingJoins.get(id);
+        if (!pending) return;
+        this.pendingJoins.delete(id);
+        this.sendProto(pending.ws, "join_rejected", new PbWriter().string(1, "Permintaan gabung ditolak.").result());
+    }
+
+    protoPing(ws, f) {
+        const t = pbNum(f, 1), seq = pbNum(f, 2), stamp = now();
+        this.sendProto(ws, "pong", new PbWriter().varintField(1, t).varintField(2, stamp).varintField(3, stamp).varintField(4, seq).result());
+    }
+
+    protoRoomPayload(room) {
+        const w = new PbWriter().string(1, room.code).string(2, room.host);
+        for (const m of room.members.values()) w.message(3, (u) => u.string(1, m.id).string(2, m.name));
+        if (room.track) w.bytes(4, pbTrack(room.track));
+        w.bool(5, room.play.playing).varintField(6, room.play.pos).varintField(7, room.play.updatedAt)
+            .float(8, room.volume).varintField(10, room.revision);
+        for (const song of room.queue) w.bytes(9, pbTrack(song));
+        return w.result();
+    }
+
+    protoSyncState(ws) {
+        const room = this.roomOf(ws);
+        if (!room) return;
+        const w = new PbWriter();
+        if (room.track) w.bytes(1, pbTrack(room.track));
+        w.bool(2, room.play.playing).varintField(3, room.play.pos).varintField(4, room.play.updatedAt)
+            .float(6, room.volume).varintField(7, room.revision);
+        for (const song of room.queue) w.bytes(5, pbTrack(song));
+        this.sendProto(ws, "sync_state", w.result());
+    }
+
+    protoTrackList(f, n) {
+        return pbRepeated(f, n).map(decodePbTrackFields).filter(validSong);
+    }
+
+    protoPlayback(ws, f) {
+        const u = this.sockets.get(ws);
+        const room = this.roomOf(ws);
+        if (!room || !u) return;
+        if (room.control !== "all" && room.host !== u.user.id) {
+            this.sendProtoError(ws, "forbidden", "Hanya host yang mengatur pemutaran.");
+            return;
+        }
+        const action = pbStr(f, 1), trackId = pbStr(f, 2), at = pbNum(f, 3);
+        if (!action) return;
+        const trackBytes = pbBytes(f, 4);
+        if (action === "change_track") {
+            if (!trackBytes) return;
+            const track = decodePbTrack(trackBytes);
+            if (!validSong(track)) { this.sendProtoError(ws, "bad_request", "Lagu tidak valid."); return; }
+            room.track = track;
+            room.play.currentId = track.id;
+            room.play.pos = at;
+            room.play.updatedAt = now();
+            room.play.playing = false;
+            room.queue = this.protoTrackList(f, 6);
+        } else if (action === "sync_queue") {
+            room.queue = this.protoTrackList(f, 6);
+        } else if (action === "queue_clear") {
+            room.queue = [];
+        } else if (action === "queue_add") {
+            if (trackBytes) {
+                const song = decodePbTrack(trackBytes);
+                if (validSong(song)) {
+                    if (pbBool(f, 5)) room.queue.unshift(song); else room.queue.push(song);
+                    room.queue = room.queue.slice(0, MAX_QUEUE);
+                }
+            }
+        } else if (action === "set_volume") {
+            const v = pbFloat(f, 8, room.volume);
+            if (Number.isFinite(v)) room.volume = Math.min(1, Math.max(0, v));
+        } else if (action === "play" || action === "pause" || action === "seek") {
+            if (trackId && room.track && trackId !== room.track.id) return;
+            room.play.pos = at;
+            room.play.updatedAt = now();
+            if (action !== "seek") room.play.playing = action === "play";
+        } else {
+            return;
+        }
+        room.revision += 1;
+        const out = new PbWriter().string(1, action).string(2, trackId).varintField(3, at);
+        if (trackBytes) out.bytes(4, trackBytes);
+        if (pbBool(f, 5)) out.bool(5, true);
+        if (["change_track", "sync_queue", "queue_add", "queue_clear"].includes(action)) {
+            for (const song of room.queue) out.bytes(6, pbTrack(song));
+        }
+        if (action === "set_volume") out.float(8, room.volume);
+        out.varintField(9, room.play.updatedAt).varintField(10, room.revision);
+        this.broadcastProto(room, "playback_action", out.result(), ws);
+    }
+
+    protoQueueAdd(ws, room, song) {
+        room.queue.push(song);
+        room.queue = room.queue.slice(-MAX_QUEUE);
+        room.revision += 1;
+        const w = new PbWriter().string(1, "queue_add").string(2, room.track ? room.track.id : "").varintField(3, room.play.pos)
+            .bytes(4, pbTrack(song)).bool(5, true);
+        for (const q of room.queue) w.bytes(6, pbTrack(q));
+        w.varintField(9, room.play.updatedAt).varintField(10, room.revision);
+        this.sendProto(ws, "playback_action", w.result());
+    }
+
+    protoSuggest(ws, f) {
+        const u = this.sockets.get(ws);
+        const room = this.roomOf(ws);
+        if (!u || !room) return;
+        if (room.host === u.user.id) return;
+        const trackBytes = pbBytes(f, 1);
+        if (!trackBytes) return;
+        const song = decodePbTrack(trackBytes);
+        if (!validSong(song)) { this.sendProtoError(ws, "bad_request", "Pilih lagu YouTube online yang valid."); return; }
+        const sid = id();
+        room.suggestions.set(sid, { id: sid, userId: u.user.id, userName: u.user.name, song, status: "pending", createdAt: now() });
+        const hostWs = this.socketOfUser(room.host);
+        if (hostWs && this.sockets.get(hostWs).protocol === "proto") {
+            this.sendProto(hostWs, "suggestion_received", new PbWriter().string(1, sid).string(2, u.user.id).string(3, u.user.name).bytes(4, trackBytes).result());
+        }
+    }
+
+    protoDecideSuggestion(ws, f, approve) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || !u || room.host !== u.user.id) return;
+        const sid = pbStr(f, 1);
+        const sug = room.suggestions.get(sid);
+        if (!sug) { this.sendProtoError(ws, "not_found", "Usulan tidak ditemukan."); return; }
+        room.suggestions.delete(sid);
+        this.sendProto(ws, approve ? "suggestion_approved" : "suggestion_rejected", new PbWriter().string(1, sid).result());
+        if (approve) this.protoQueueAdd(ws, room, sug.song);
+    }
+
+    protoKick(ws, f) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || !u || room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya host yang bisa mengeluarkan anggota."); return; }
+        const targetId = pbStr(f, 1);
+        if (!targetId || targetId === u.user.id) return;
+        const targetWs = this.socketOfUser(targetId);
+        if (!targetWs) return;
+        this.sendProto(targetWs, "kicked", new PbWriter().string(1, pbStr(f, 2) || "blocked_by_host").result());
+        room.members.delete(targetId);
+        const tu = this.sockets.get(targetWs);
+        if (tu) tu.roomId = null;
+        this.broadcastProto(room, "user_left", new PbWriter().string(1, targetId).result(), targetWs);
     }
 
     async onMessage(ws, msg) {
@@ -609,6 +970,11 @@ function drain(socket, server) {
             payload = socket._buf.subarray(keyOffset, end);
             payload = unmask(key, payload);
         }
+        if (f.finalized && f.finalLen > MAX_FRAME) {
+            socket._frame = null;
+            closeSocket(socket, 1009);
+            return;
+        }
         socket._buf = socket._buf.subarray(end);
         socket._frame = null;
 
@@ -622,19 +988,37 @@ function drain(socket, server) {
         }
         if (f.opcode === 10) continue;
 
-        if (f.opcode === 1 || f.opcode === 0) {
+        if (f.opcode === 1 || f.opcode === 2 || f.opcode === 0) {
             if (!socket._msg) socket._msg = { opcode: f.opcode, chunks: [] };
             socket._msg.chunks.push(payload);
             if (f.fin) {
-                const text = Buffer.concat(socket._msg.chunks).toString("utf8");
-                try {
-                    const msg = JSON.parse(text);
-                    if (!msg || typeof msg !== "object" || typeof msg.t !== "string") throw new Error("bad message");
-                    void server.onMessage(socket, msg);
-                } catch (_) {
-                    server.sendError(socket, "bad_request", "Pesan WebSocket tidak valid.");
-                }
+                const data = Buffer.concat(socket._msg.chunks);
+                const opcode = socket._msg.opcode;
                 socket._msg = null;
+                const state = server.sockets.get(socket);
+                if (opcode === 1) {
+                    if (state && !state.protocol) {
+                        state.protocol = "json";
+                        server.send(socket, { t: "welcome", id: state.user.id, name: state.user.name });
+                    }
+                    try {
+                        const msg = JSON.parse(data.toString("utf8"));
+                        if (!msg || typeof msg !== "object" || typeof msg.t !== "string") throw new Error("bad message");
+                        void server.onMessage(socket, msg);
+                    } catch (_) {
+                        server.sendError(socket, "bad_request", "Pesan WebSocket tidak valid.");
+                    }
+                } else {
+                    if (state && !state.protocol) {
+                        state.protocol = "proto";
+                        server.sendProto(socket, "server_capabilities", new PbWriter().bool(1, true).bool(5, true).result());
+                    }
+                    try {
+                        server.onProtoMessage(socket, data);
+                    } catch (_) {
+                        server.sendProtoError(socket, "bad_request", "Pesan WebSocket tidak valid.");
+                    }
+                }
             }
             continue;
         }
@@ -716,6 +1100,14 @@ httpServer.on("upgrade", (req, socket, head) =>
     upgradeWebSocket(req, socket, head, server),
 );
 
-httpServer.listen(PORT, () => {
+const HOST = process.env.HOST || "0.0.0.0";
+httpServer.listen(PORT, HOST, () => {
     console.log(`Dengar Bersama WebSocket berjalan di ws://localhost:${PORT}/v1/live`);
+    if (HOST === "0.0.0.0" || HOST === "::") {
+        for (const list of Object.values(os.networkInterfaces())) {
+            for (const net of list || []) {
+                if (net.family === "IPv4" && !net.internal) console.log(`  LAN: ws://${net.address}:${PORT}/v1/live`);
+            }
+        }
+    }
 });
