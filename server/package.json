@@ -1,0 +1,13 @@
+{
+  "name": "utako-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Utako Listen Together WebSocket server",
+  "main": "live.js",
+  "scripts": {
+    "start": "node live.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
