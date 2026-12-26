@@ -68,7 +68,6 @@ fun ListenTogetherScreen(
 
     var tab by rememberSaveable { mutableStateOf(0) }
     var username by rememberSaveable { mutableStateOf(options.username) }
-    var server by rememberSaveable { mutableStateOf(options.serverUrl.ifBlank { DEFAULT_LISTEN_SERVER }) }
     var autoJoins by rememberSaveable { mutableStateOf(options.autoApproveJoins) }
     var autoSuggestions by rememberSaveable { mutableStateOf(options.autoApproveSuggestions) }
     var volume by rememberSaveable { mutableStateOf(options.syncHostVolume) }
@@ -97,7 +96,6 @@ fun ListenTogetherScreen(
     LaunchedEffect(options, active, showCreate, showJoin, showSettings) {
         if (!active && !showCreate && !showJoin && !showSettings) {
             username = options.username
-            server = options.serverUrl.ifBlank { DEFAULT_LISTEN_SERVER }
             autoJoins = options.autoApproveJoins
             autoSuggestions = options.autoApproveSuggestions
             volume = options.syncHostVolume
@@ -111,7 +109,7 @@ fun ListenTogetherScreen(
 
     fun save(): Boolean {
         val next = ListenOptions(
-            serverUrl = server.trim().ifBlank { DEFAULT_LISTEN_SERVER },
+            serverUrl = DEFAULT_LISTEN_SERVER,
             username = username.trim(),
             autoApproveJoins = autoJoins,
             autoApproveSuggestions = autoSuggestions,
@@ -143,7 +141,6 @@ fun ListenTogetherScreen(
     fun openSettings() {
         localError = null
         username = options.username
-        server = options.serverUrl.ifBlank { DEFAULT_LISTEN_SERVER }
         autoJoins = options.autoApproveJoins
         autoSuggestions = options.autoApproveSuggestions
         volume = options.syncHostVolume
@@ -325,16 +322,15 @@ fun ListenTogetherScreen(
     if (showSettings) LTAccountDialog(
         title = "Pengaturan",
         username = username, onUsername = { username = it },
-        server = server, onServer = { server = it },
         confirm = "Simpan",
-        confirmEnabled = username.isNotBlank() && server.isNotBlank(),
+        confirmEnabled = username.isNotBlank(),
         onDismiss = { showSettings = false },
         onConfirm = { act { if (save()) showSettings = false } },
     ) {
         LTToggle("Setujui otomatis permintaan gabung", autoJoins, true) { autoJoins = it }
         LTToggle("Setujui otomatis usulan lagu", autoSuggestions, true) { autoSuggestions = it }
         LTToggle("Samakan volume dengan host", volume, true) { volume = it }
-        Text("Contoh: ws://IP_LAPTOP:8787/v1/live", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        Text("Server: $DEFAULT_LISTEN_SERVER", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
 
     if (showBlocked) AlertDialog(
@@ -521,7 +517,6 @@ private fun RoomBody(
 private fun LTAccountDialog(
     title: String, username: String, onUsername: (String) -> Unit,
     confirm: String, confirmEnabled: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit,
-    server: String? = null, onServer: ((String) -> Unit)? = null,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -531,10 +526,6 @@ private fun LTAccountDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(username, { onUsername(it.take(40)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nama tampilan") })
-                if (server != null && onServer != null) OutlinedTextField(
-                    server, { onServer(it.take(200)) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Server WebSocket") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
                 extra()
                 if (confirm == "Buat ruangan") Text("Hanya lagu YouTube online yang bisa dibagikan. Server melihat nama tampilan dan ID lagumu. Gunakan server yang kamu percaya.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }

@@ -15,7 +15,7 @@ import okio.ByteString.Companion.toByteString
 import java.net.URI
 import java.util.Locale
 
-const val DEFAULT_LISTEN_SERVER = "ws://192.168.18.132:8787/v1/live"
+const val DEFAULT_LISTEN_SERVER = "wss://ws.utako.biz.id/v1/live"
 private const val SERVER_KEY = "listen_server"
 private const val MAX_ITEMS = 100
 private const val MAX_FRAME = 256 * 1024
@@ -588,7 +588,7 @@ class ListenTogether(
     private fun finiteVolume(n: Float): Float { require(n.isFinite() && n in 0f..1f); return n }
     private fun serverTime(n: Long): Long { require(n in 0..253_402_300_799_999L); return if (n == 0L) System.currentTimeMillis() + clockOffset else n }
     private fun readOptions() = ListenOptions(
-        prefs.getString(SERVER_KEY, DEFAULT_LISTEN_SERVER) ?: DEFAULT_LISTEN_SERVER,
+        DEFAULT_LISTEN_SERVER,
         prefs.getString("listen_username", "") ?: "", prefs.getBoolean("listen_auto_join", false),
         prefs.getBoolean("listen_auto_suggest", false), prefs.getBoolean("listen_sync_volume", false),
         prefs.getStringSet("listen_blocked", emptySet()).orEmpty().take(MAX_ITEMS).toSet(),
