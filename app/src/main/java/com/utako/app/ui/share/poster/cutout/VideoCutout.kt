@@ -23,6 +23,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.GlRect
 import androidx.media3.common.util.Size
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.ByteBufferGlEffect
 import androidx.media3.effect.FrameDropEffect
@@ -72,7 +73,7 @@ import kotlin.math.roundToInt
  * memory: the preview frames as JPEGs and the mattes packed ([FramePack]); [VideoMatte] reads them back for the editor
  * and the exports. Runs on one background thread at low priority and can be cancelled at any time.
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 object VideoCutout {
     private const val TAG = "AuvalysCutout"
     internal const val MASKS = "masks.pack"

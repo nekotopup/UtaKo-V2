@@ -32,7 +32,7 @@ object MotionPhoto {
     /** The XMP packet of a motion photo whose video is [videoLength] bytes; the still matches [presentationTimestampUs]. */
     fun xmp(videoLength: Long, presentationTimestampUs: Long): String =
         buildString {
-            append("<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
+            append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
             append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Utako\">\n")
             append(" <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n")
             append("  <rdf:Description rdf:about=\"\"\n")

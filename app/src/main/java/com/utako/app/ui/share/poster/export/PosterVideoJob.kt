@@ -8,6 +8,8 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import com.utako.app.AppContainer
 import com.utako.app.ui.share.poster.Background
 import com.utako.app.ui.share.poster.PosterDoc
@@ -35,6 +37,7 @@ import kotlin.math.roundToInt
  * the part, so the end flows into the start. Prepare with [prepare] (off the main thread), then [start] and maybe
  * [cancel] on the main thread.
  */
+@OptIn(UnstableApi::class)
 class PosterVideoJob(
     private val context: Context,
     private val graph: AppContainer,

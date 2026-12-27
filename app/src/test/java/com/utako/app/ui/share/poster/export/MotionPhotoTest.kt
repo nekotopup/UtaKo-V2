@@ -58,7 +58,7 @@ class MotionPhotoTest {
         assertTrue(xmp.contains("<rdf:Seq>"))
         // the deleted MicroVideo fields are not written
         assertFalse(xmp.contains("MicroVideo"))
-        assertTrue(xmp.startsWith("<?xpacket begin=\"﻿\""))
+        assertTrue(xmp.startsWith("<?xpacket begin=\"\uFEFF\""))
         assertTrue(xmp.endsWith("<?xpacket end=\"w\"?>"))
     }
 
