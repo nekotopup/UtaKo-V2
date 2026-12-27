@@ -15,12 +15,18 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <!-- Android 12 and older have no separate music permission -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <!-- poster and share pictures: saving on Android 8 and 9 (10+ needs no permission) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- in-app updates: hands a downloaded new version to Android's installer, which asks the user first -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- to see whether the phone has the volume panel, which carries the output choice on Android 13 -->
     <queries>
         <intent><action android:name="android.settings.panel.action.VOLUME"/></intent>
         <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
+        <!-- poster share quick targets: Status WA, Status WA Bisnis, Instagram Story -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
+        <package android:name="com.instagram.android"/>
     </queries>
 
     <application
@@ -55,7 +61,7 @@
             </intent-filter>
         </activity>
         <!-- Separate poster editor window: survives process death through its saved session id. -->
-        <activity android:name=".ui.share.PosterActivity" android:exported="false"
+        <activity android:name=".ui.share.poster.PosterActivity" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:windowSoftInputMode="adjustResize"/>
         <!-- Private music-only screen above keyguard. System authentication remains untouched. -->
         <activity android:name=".player.LockScreenLyricsActivity" android:exported="false"
