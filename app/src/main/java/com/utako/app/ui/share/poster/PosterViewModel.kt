@@ -562,26 +562,35 @@ class PosterViewModel(app: Application) : AndroidViewModel(app) {
     fun choosePhoto(uri: Uri) {
         val s = session ?: return
         viewModelScope.launch {
-            busy = true
-            val maxSide = if (lowEnd) 1600 else 2048
-            val res = withContext(Dispatchers.IO) { PhotoLoader.load(ctx, uri, maxSide) }
-            busy = false
-            when (res) {
-                is PhotoLoader.Result.Ok -> {
-                    cancelCutout()
-                    dropVideoCut()
-                    withContext(Dispatchers.IO) {
-                        s.clearPhoto()
-                        PhotoLoader.cache(res.bitmap, s.photoFile)
+            try {
+                busy = true
+                val maxSide = if (lowEnd) 1600 else 2048
+                val res = withContext(Dispatchers.IO) { PhotoLoader.load(ctx, uri, maxSide) }
+                busy = false
+                when (res) {
+                    is PhotoLoader.Result.Ok -> {
+                        cancelCutout()
+                        dropVideoCut()
+                        withContext(Dispatchers.IO) {
+                            s.clearPhoto()
+                            PhotoLoader.cache(res.bitmap, s.photoFile)
+                        }
+                        setPhoto(res.bitmap)
+                        hasVideo = false
+                        change { it.copy(video = null, photo = it.photo.copy(zoom = 1f, panX = 0f, panY = 0f, rotation = 0, mirror = false)) }
+                        // ponytail: no automatic ONNX cut-out here; it crashed custom backgrounds on some phones.
+                        // The "Potong latar" button still runs it on request.
                     }
-                    setPhoto(res.bitmap)
-                    hasVideo = false
-                    change { it.copy(video = null, photo = it.photo.copy(zoom = 1f, panX = 0f, panY = 0f, rotation = 0, mirror = false)) }
-                    runCutout()
+                    PhotoLoader.Result.OutOfMemory -> _messages.tryEmit(R.string.poster_msg_out_of_memory)
+                    PhotoLoader.Result.TooLarge -> _messages.tryEmit(R.string.poster_msg_photo_too_large)
+                    PhotoLoader.Result.Unreadable -> _messages.tryEmit(R.string.poster_msg_photo_unreadable)
                 }
-                PhotoLoader.Result.OutOfMemory -> _messages.tryEmit(R.string.poster_msg_out_of_memory)
-                PhotoLoader.Result.TooLarge -> _messages.tryEmit(R.string.poster_msg_photo_too_large)
-                PhotoLoader.Result.Unreadable -> _messages.tryEmit(R.string.poster_msg_photo_unreadable)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                busy = false
+                Log.w("UtakoPoster", "photo background failed", t)
+                _messages.tryEmit(R.string.poster_msg_photo_unreadable)
             }
         }
     }
@@ -622,34 +631,42 @@ class PosterViewModel(app: Application) : AndroidViewModel(app) {
     fun chooseVideo(uri: Uri) {
         val s = session ?: return
         viewModelScope.launch {
-            busy = true
-            val info = withContext(Dispatchers.IO) { VideoSource.read(ctx, uri) }
-            if (info == null || info.durationMs < PosterClip.MIN_VIDEO_MS) {
+            try {
+                busy = true
+                val info = withContext(Dispatchers.IO) { VideoSource.read(ctx, uri) }
+                if (info == null || info.durationMs < PosterClip.MIN_VIDEO_MS) {
+                    busy = false
+                    _messages.tryEmit(if (info == null) R.string.poster_msg_video_unreadable else R.string.poster_msg_video_short)
+                    return@launch
+                }
+                VideoSource.keepAccess(ctx, uri)
+                val lengthSec = PosterClip.length(doc.motion.lengthSec, info.durationMs)
+                val start = PosterClip.defaultVideoStart(lengthSec * 1000L, info.durationMs)
+                val frame = withContext(Dispatchers.IO) { VideoSource.frame(ctx, uri, start, if (lowEnd) 1600 else 2048, info) }
                 busy = false
-                _messages.tryEmit(if (info == null) R.string.poster_msg_video_unreadable else R.string.poster_msg_video_short)
-                return@launch
-            }
-            VideoSource.keepAccess(ctx, uri)
-            val lengthSec = PosterClip.length(doc.motion.lengthSec, info.durationMs)
-            val start = PosterClip.defaultVideoStart(lengthSec * 1000L, info.durationMs)
-            val frame = withContext(Dispatchers.IO) { VideoSource.frame(ctx, uri, start, if (lowEnd) 1600 else 2048, info) }
-            busy = false
-            if (frame == null) {
+                if (frame == null) {
+                    _messages.tryEmit(R.string.poster_msg_video_unreadable)
+                    return@launch
+                }
+                cancelCutout()
+                dropVideoCut()
+                withContext(Dispatchers.IO) { s.clearPhoto() }
+                setPhoto(frame, video = true)
+                hasVideo = true
+                val v = PosterVideo(uri.toString(), info.durationMs, info.width, info.height, info.hasAudio, start)
+                change { d ->
+                    d.copy(
+                        video = v,
+                        photo = d.photo.copy(zoom = 1f, panX = 0f, panY = 0f, rotation = 0, mirror = false),
+                        motion = d.motion.copy(lengthSec = lengthSec, sound = PosterClip.sound(d.motion.sound, true, info.hasAudio)),
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                busy = false
+                Log.w("UtakoPoster", "video background failed", t)
                 _messages.tryEmit(R.string.poster_msg_video_unreadable)
-                return@launch
-            }
-            cancelCutout()
-            dropVideoCut()
-            withContext(Dispatchers.IO) { s.clearPhoto() }
-            setPhoto(frame, video = true)
-            hasVideo = true
-            val v = PosterVideo(uri.toString(), info.durationMs, info.width, info.height, info.hasAudio, start)
-            change { d ->
-                d.copy(
-                    video = v,
-                    photo = d.photo.copy(zoom = 1f, panX = 0f, panY = 0f, rotation = 0, mirror = false),
-                    motion = d.motion.copy(lengthSec = lengthSec, sound = PosterClip.sound(d.motion.sound, true, info.hasAudio)),
-                )
             }
         }
     }
@@ -834,16 +851,18 @@ class PosterViewModel(app: Application) : AndroidViewModel(app) {
                 Log.i("UtakoPoster", "cut-out took ${SystemClock.uptimeMillis() - started} ms")
                 session?.let { s ->
                     withContext(Dispatchers.IO) {
-                        val buf = ByteBuffer.allocate(mask.rowBytes * mask.height)
-                        mask.copyPixelsToBuffer(buf)
-                        val bytes = if (mask.rowBytes == mask.width) buf.array() else ByteArray(mask.width * mask.height).also { out -> for (y in 0 until mask.height) System.arraycopy(buf.array(), y * mask.rowBytes, out, y * mask.width, mask.width) }
-                        StickerLibrary.writeMask(s.maskFile, StickerMask(mask.width, mask.height, bytes))
+                        runCatching {
+                            val buf = ByteBuffer.allocate(mask.rowBytes * mask.height)
+                            mask.copyPixelsToBuffer(buf)
+                            val bytes = if (mask.rowBytes == mask.width) buf.array() else ByteArray(mask.width * mask.height).also { out -> for (y in 0 until mask.height) System.arraycopy(buf.array(), y * mask.rowBytes, out, y * mask.width, mask.width) }
+                            StickerLibrary.writeMask(s.maskFile, StickerMask(mask.width, mask.height, bytes))
+                        }
                     }
                 }
-                applyMask(mask)
+                if (!applyMask(mask)) return@launch
                 // the light side of the person sets the shadow direction, unless the user chose one
                 if (!doc.glass.directionTouched) {
-                    val side = withContext(Dispatchers.Default) { PersonCutout.lightSide(photo, mask) }
+                    val side = withContext(Dispatchers.Default) { runCatching { PersonCutout.lightSide(photo, mask) }.getOrDefault(0f) }
                     val c = (side / 0.15f).coerceIn(-1f, 1f)
                     val dir = 90f - 50f * c
                     doc = doc.copy(glass = doc.glass.copy(shadowDirection = dir))
@@ -854,17 +873,20 @@ class PosterViewModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
-    private suspend fun applyMask(mask: Bitmap) {
-        val photo = fullPhoto ?: return
-        val prevPhoto = previewPhoto ?: return
+    /** Builds the preview person from [mask]; false when that failed (the photo stays, without a cut-out). */
+    private suspend fun applyMask(mask: Bitmap): Boolean {
+        val photo = fullPhoto ?: return false
+        val prevPhoto = previewPhoto ?: return false
+        val pm = withContext(Dispatchers.Default) { runCatching { Bitmap.createScaledBitmap(mask, prevPhoto.width, prevPhoto.height, true) }.getOrNull() } ?: return false
+        val person = withContext(Dispatchers.Default) { runCatching { PersonCutout.personLayer(prevPhoto, pm) }.getOrNull() } ?: return false
         fullMask = mask
-        val pm = withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(mask, prevPhoto.width, prevPhoto.height, true) }
         previewMask = pm
-        previewPerson = withContext(Dispatchers.Default) { PersonCutout.personLayer(prevPhoto, pm) }
-        personBox = withContext(Dispatchers.Default) { PersonCutout.bounds(mask) }
+        previewPerson = person
+        personBox = withContext(Dispatchers.Default) { runCatching { PersonCutout.bounds(mask) }.getOrNull() }
         hasCutout = true
         renderer.clear()
         @Suppress("UNUSED_VARIABLE") val unused = photo
+        return true
     }
 
     /** Batal on the progress pill (and any new photo or video): the cut-out stops and is not made again by itself. */
@@ -1044,20 +1066,22 @@ class PosterViewModel(app: Application) : AndroidViewModel(app) {
                 if (stillMask != null) {
                     val m = stillMask
                     withContext(Dispatchers.IO) {
-                        val buf = ByteBuffer.allocate(m.rowBytes * m.height)
-                        m.copyPixelsToBuffer(buf)
-                        val bytes = if (m.rowBytes == m.width) buf.array() else ByteArray(m.width * m.height).also { o -> for (y in 0 until m.height) System.arraycopy(buf.array(), y * m.rowBytes, o, y * m.width, m.width) }
-                        StickerLibrary.writeMask(s.maskFile, StickerMask(m.width, m.height, bytes))
+                        runCatching {
+                            val buf = ByteBuffer.allocate(m.rowBytes * m.height)
+                            m.copyPixelsToBuffer(buf)
+                            val bytes = if (m.rowBytes == m.width) buf.array() else ByteArray(m.width * m.height).also { o -> for (y in 0 until m.height) System.arraycopy(buf.array(), y * m.rowBytes, o, y * m.width, m.width) }
+                            StickerLibrary.writeMask(s.maskFile, StickerMask(m.width, m.height, bytes))
+                        }
                     }
                     applyMask(m)
                     if (!doc.glass.directionTouched) {
-                        val side = withContext(Dispatchers.Default) { PersonCutout.lightSide(still, m) }
+                        val side = withContext(Dispatchers.Default) { runCatching { PersonCutout.lightSide(still, m) }.getOrDefault(0f) }
                         val c = (side / 0.15f).coerceIn(-1f, 1f)
                         doc = doc.copy(glass = doc.glass.copy(shadowDirection = 90f - 50f * c))
                         persist()
                     }
                 }
-                hasCutout = true
+                hasCutout = hasCutout && previewPerson != null
                 renderer.clear()
                 dirty = true
                 requestRender()

@@ -60,12 +60,14 @@ fun JumpBar(
     val files by lib.musicFolder.songs.collectAsState()
     val recentSearches by lib.recentSearches.list.collectAsState()
     var focused by remember { mutableStateOf(false) }
-    var sel by remember { mutableStateOf(0) }
     val q = query.trim()
+    // a new query starts from the first row at once (typing and pressing Enter before the frame ran used to pick a stale row)
+    var sel by remember(q) { mutableStateOf(0) }
     // the hint and the typed text share one style and line height, so the cursor sits on the text's own line
     val field = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 13.sp, lineHeight = 18.sp)
 
-    fun done(block: () -> Unit) = { onQuery(""); leave(); block() }
+    fun setQuery(text: String) { sel = 0; onQuery(text) }
+    fun done(block: () -> Unit) = { setQuery(""); leave(); block() }
     val items = remember(q, saved, recent, lists, files, recentSearches) {
         val has = { s: String -> q.isEmpty() || s.contains(q, ignoreCase = true) }
         buildList {
@@ -74,7 +76,7 @@ fun JumpBar(
             if (has("Now playing")) add(JumpItem("Go to", "Now playing", icon = Icons.Wave) { done { goNowPlaying() }() })
             if (has("Moods and genres")) add(JumpItem("Go to", "Moods and genres", icon = Icons.Search) { done { onBrowse() }() })
             // with nothing typed, the last few searches, to run again in one click
-            if (q.isEmpty()) recentSearches.take(4).forEach { r -> add(JumpItem("Recent searches", r, icon = Icons.Search) { onQuery(r); leave(); onSearch() }) }
+            if (q.isEmpty()) recentSearches.take(4).forEach { r -> add(JumpItem("Recent searches", r, icon = Icons.Search) { setQuery(r); leave(); onSearch() }) }
             if (q.isNotEmpty()) {
                 lists.filter { has(it.name) }.take(4).forEach { p -> add(JumpItem("Playlists", p.name, "${p.songCount} songs", Icons.Playlists) { done { goPage(Route.Playlist(p.id)) }() }) }
                 val own = (saved + recent.map { it }).distinctBy(SongEntity::id).filter { has(it.title) || has(it.artist) }.map(SongEntity::toSong)
@@ -84,8 +86,11 @@ fun JumpBar(
             }
         }
     }
-    LaunchedEffect(items.size, q) { sel = 0 }
-    fun pick() = items.getOrNull(sel)?.run?.invoke()
+    LaunchedEffect(items.size) { sel = sel.coerceIn(0, (items.size - 1).coerceAtLeast(0)) }
+    fun pick() {
+        sel = sel.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        items.getOrNull(sel)?.run?.invoke()
+    }
 
     Box {
         val jumpShape = if (Palette.neoStyle) RoundedCornerShape(NeoRadius) else CircleShape
@@ -96,14 +101,14 @@ fun JumpBar(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) Text("Jump to anything", style = field, color = Palette.ink.copy(alpha = 0.4f), maxLines = 1)
                 BasicTextField(
-                    query, onQuery, singleLine = true, textStyle = field.copy(color = Palette.ink), cursorBrush = SolidColor(Palette.accent),
+                    query, { setQuery(it) }, singleLine = true, textStyle = field.copy(color = Palette.ink), cursorBrush = SolidColor(Palette.accent),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent {
                         if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (it.key) {
                             Key.DirectionDown -> { sel = (sel + 1).coerceAtMost((items.size - 1).coerceAtLeast(0)); true }
                             Key.DirectionUp -> { sel = (sel - 1).coerceAtLeast(0); true }
                             Key.Enter, Key.NumPadEnter -> { pick(); true }
-                            Key.Escape -> { onQuery(""); leave(); true }
+                            Key.Escape -> { setQuery(""); leave(); true }
                             else -> false
                         }
                     },

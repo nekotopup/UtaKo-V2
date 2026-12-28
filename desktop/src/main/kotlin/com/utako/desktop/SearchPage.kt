@@ -68,9 +68,9 @@ fun SearchPage(
     val files by services.library.musicFolder.songs.collectAsState()
     val recent by services.library.recentSearches.list.collectAsState()
     // songs from the music folder that match come first, like the phone's songs on the phone
-    val local = remember(run, files, type) { if (type == SearchType.SONGS) com.utako.app.data.localMatches(files, q) else emptyList() }
+    val local = remember(run, q, files, type) { if (type == SearchType.SONGS) com.utako.app.data.localMatches(files, q) else emptyList() }
     // null while searching; a failure is the connection
-    val results by produceState<Result<Pair<List<Song>, List<PageLink>>>?>(null, run, type) {
+    val results by produceState<Result<Pair<List<Song>, List<PageLink>>>?>(null, run, q, type) {
         if (q.isEmpty()) return@produceState
         value = null
         value = runCatching {
