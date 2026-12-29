@@ -528,6 +528,14 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                 },
                                 onPlay = plVm::play,
                                 supabase = c.supabase,
+                                loadTaste = {
+                                    val now = System.currentTimeMillis()
+                                    val listens = c.listens.since(now - 180L * 24 * 60 * 60 * 1000)
+                                    val saved = c.db.songs().savedSongs()
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                        com.utako.app.temu.TemuTaste.build(listens, saved, now)
+                                    }
+                                },
                             )
                         }
                         composable(Routes.STORAGE) { com.utako.app.ui.settings.StorageScreen(settingsVm, { nav.popBackStack() }, inset, backup = backupActions) }
