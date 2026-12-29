@@ -59,7 +59,7 @@ data class DiscordActivity(val title: String, val artist: String, val cover: Str
         /** Covers kept on this device can't be shown: Discord fetches the picture itself. */
         fun of(id: String, title: String, artist: String, cover: String?, positionMs: Long, durationMs: Long, now: Long): DiscordActivity {
             val start = now - positionMs
-            return DiscordActivity(title, artist, cover?.takeIf { it.startsWith("https://") }, start, if (durationMs > 0) start + durationMs else null,
+            return DiscordActivity(title, artist, cover?.takeIf { it.startsWith("https://") }?.let { com.utako.app.data.source.largeArt(it) }, start, if (durationMs > 0) start + durationMs else null,
                 // only a YouTube id makes a link: local files and radio stations have a "local:" or "radio:" one
                 id.takeIf(YOUTUBE_ID::matches)?.let { "https://c21.utako.biz.id/$it" })
         }

@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.utako.app.MusicApp
@@ -222,7 +223,12 @@ class LockScreenLyricsActivity : ComponentActivity() {
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = {
-                                command(song.id, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() }
+                                command(song.id, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) { p ->
+                                    val i = p.currentMediaItemIndex
+                                    val repeat = if (p.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else p.repeatMode
+                                    val n = p.currentTimeline.getPreviousWindowIndex(i, repeat, p.shuffleModeEnabled)
+                                    p.seekTo(if (n != C.INDEX_UNSET) n else i, 0)
+                                }
                             }, enabled = snapshot.canPrevious, modifier = Modifier.size(56.dp)) {
                                 LockScreenGlyph(LockGlyph.PREVIOUS, stringResource(R.string.lock_lyrics_previous), Modifier.size(28.dp))
                             }
@@ -233,7 +239,12 @@ class LockScreenLyricsActivity : ComponentActivity() {
                                     stringResource(if (snapshot.wantsPlay) R.string.lock_lyrics_pause else R.string.lock_lyrics_play), Modifier.size(36.dp))
                             }
                             IconButton(onClick = {
-                                command(song.id, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
+                                command(song.id, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) { p ->
+                                    val i = p.currentMediaItemIndex
+                                    val repeat = if (p.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else p.repeatMode
+                                    val n = p.currentTimeline.getNextWindowIndex(i, repeat, p.shuffleModeEnabled)
+                                    if (n != C.INDEX_UNSET) p.seekTo(n, 0)
+                                }
                             }, enabled = snapshot.canNext, modifier = Modifier.size(56.dp)) {
                                 LockScreenGlyph(LockGlyph.NEXT, stringResource(R.string.lock_lyrics_next), Modifier.size(28.dp))
                             }

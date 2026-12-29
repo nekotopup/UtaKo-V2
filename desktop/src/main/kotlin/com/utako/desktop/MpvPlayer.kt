@@ -406,8 +406,8 @@ class MpvPlayer(
 
     override fun previous() = synchronized(lock) {
         if (queue.isEmpty()) return
-        val prev = if (_position.value > 3_000) null else previousIndex()
-        if (prev == null) seekTo(0) else { wants = true; load(prev) }
+        val prev = previousIndex()
+        if (prev != null) { wants = true; load(prev) } else seekTo(0)
     }
 
     override fun seekTo(ms: Long): Unit = synchronized(lock) {
@@ -446,7 +446,9 @@ class MpvPlayer(
      */
     private fun fillSuggestions() {
         if (roomGuest || !smart || filling || !shuffle || queue.isEmpty() || queue[index].isRadio) return
-        val ahead = (order ?: return).drop(1)
+        val full = order ?: return
+        val at = full.indexOf(index).takeIf { it >= 0 } ?: return
+        val ahead = full.drop(at + 1)
         val lastTip = ahead.indexOfLast { queue[it].suggested }
         if (lastTip >= 8 || ahead.size - lastTip - 1 < 3) return
         filling = true
@@ -460,7 +462,9 @@ class MpvPlayer(
                     // read again after the wait: the queue may have moved on
                     if (!smart || !shuffle) return@launch
                     val o = order ?: return@launch
-                    val next = o.drop(1)
+                    val pos = o.indexOf(index)
+                    if (pos < 0) return@launch
+                    val next = o.drop(pos + 1)
                     val stretch = next.drop(next.indexOfLast { queue[it].suggested } + 1)
                     val queued = queue.map { it.id }.toSet()
                     val no = notSuggested()
@@ -482,7 +486,7 @@ class MpvPlayer(
     private fun appendSimilarIfNeeded() {
         if (roomGuest || queue.isEmpty()) return
         val o = order
-        val ahead = if (o != null) o.size - 1 else queue.size - 1 - index
+        val ahead = if (o != null) o.size - 1 - o.indexOf(index) else queue.size - 1 - index
         val last = queue[o?.last() ?: queue.lastIndex]
         if (last.isRadio) return
         val repeats = repeat == RepeatMode.ONE || (repeat == RepeatMode.ALL && queue.size > 1)
@@ -538,11 +542,17 @@ class MpvPlayer(
 
     override fun move(from: Int, to: Int) = synchronized(lock) {
         if (from < 1 || to < 1 || from == to) return
-        val up = (order ?: (index until queue.size).toList()).drop(1).toMutableList()
+        val full = order
+        val up = (if (full != null) {
+            val at = full.indexOf(index).coerceAtLeast(0)
+            full.drop(at + 1).toMutableList()
+        } else (index until queue.size).toList()).toMutableList()
         if (maxOf(from, to) > up.size) return
         up.add(to - 1, up.removeAt(from - 1))
-        if (order != null) order = listOf(index) + up
-        else queue = queue.toMutableList().also { q -> val cur = index; q.add(cur + to, q.removeAt(cur + from)) }
+        if (full != null) {
+            val at = full.indexOf(index).coerceAtLeast(0)
+            order = full.take(at + 1) + up
+        } else queue = queue.toMutableList().also { q -> val cur = index; q.add(cur + to, q.removeAt(cur + from)) }
         publish(); save()
     }
 
@@ -611,7 +621,7 @@ class MpvPlayer(
         loading?.cancel()
         if (voice == null) letGo("another song")
         index = i
-        order = if (!shuffle) null else order?.let { o -> o.indexOf(i).takeIf { it >= 0 }?.let(o::drop) } ?: newOrder()
+        order = if (!shuffle) null else order?.takeIf { i in it } ?: newOrder()
         loaded = voice != null; buffering = voice == null; failed = false; ended = false
         codec = null; bitrate = voice?.bitrate; rate = null; decoded = null; sent = null; sourceBits = voice?.sourceBits
         slowStream = null; fellBack = false
@@ -635,7 +645,8 @@ class MpvPlayer(
         _position.value = voice?.posMs ?: pendingStart
         publish(); publishSound(); save()
         val song = queue[i]
-        val after = queue.getOrNull(order?.getOrNull(1) ?: (i + 1))?.id
+        val afterIdx = if (order != null) order?.let { o -> o.getOrNull(o.indexOf(i) + 1) } else (i + 1).takeIf { it < queue.size }
+        val after = queue.getOrNull(afterIdx ?: -1)?.id
         scope.launch { onSongChange(setOfNotNull(song.id, after)) }
         plays.restart(song.id.takeUnless { live })
         recorder?.let { r -> r.listenLog.write(listens.moved(song.id.takeUnless { live }, byListener)); if (!live) scope.launch { r.history.onPlayed(song) } }
@@ -1027,7 +1038,8 @@ class MpvPlayer(
             ended = ended, buffering = buffering && wants, failed = failed,
             prepared = loaded && !buffering && !failed,
             durationMs = durationMs, wholeMs = wholeMs, trim = trim,
-            queue = queue, currentIndex = index, shuffle = shuffle, smart = smart && shuffle, repeatMode = repeat, order = order, from = from,
+            queue = queue, currentIndex = index, shuffle = shuffle, smart = smart && shuffle, repeatMode = repeat,
+            order = order?.let { o -> o.indexOf(index).takeIf { it >= 0 }?.let(o::drop) }, from = from,
             quality = if (loaded) qualityLabel(codec, bitrate, rate, sourceBits) else null,
             onAir = onAir.takeIf { cur?.isRadio == true },
         )

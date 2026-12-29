@@ -36,6 +36,7 @@ internal fun settingsIcon(title: String) = when {
     title == "Tema" -> Icons.Sparkle
     title.startsWith("Music on") -> Icons.Phone
     title == "Lyrics" -> Icons.Lyrics
+    title == "Dynamic Island" -> Icons.Pill
     title == "Performa" -> Icons.Bolt
     title.startsWith("Storage") -> Icons.Storage
     title.startsWith("Listen") -> Icons.Headphones
@@ -52,6 +53,7 @@ internal val SEARCH_PAGES = listOf(
     SearchPage("Lyrics", "Style, sources, size, spacing, lock screen", Routes.SETTINGS_LYRICS) { Icons.Lyrics },
     SearchPage("Performa", "Effects, animation, refresh rate", Routes.SETTINGS_PERF) { Icons.Bolt },
     SearchPage("Listen Together", "Shared listening room", Routes.LISTEN_TOGETHER) { Icons.Headphones },
+    SearchPage("Dynamic Island", "Floating music pill over other apps", Routes.SETTINGS_ISLAND) { Icons.Pill },
     SearchPage("History", "Searches and listening history", Routes.SETTINGS_HISTORY) { Icons.History },
     SearchPage("Storage & backup", "Space used, backup and restore", Routes.STORAGE) { Icons.Storage },
     SearchPage("About", "Version and update", Routes.SETTINGS_ABOUT) { Icons.Info },
@@ -64,6 +66,7 @@ private const val THEME = "Tema"
 private const val PHONE = "Music on your phone"
 private const val LYRICS = "Lyrics"
 private const val PERF = "Performa"
+private const val ISLAND = "Dynamic Island"
 private const val STORAGE = "Storage & backup"
 private const val HISTORY = "History"
 private const val ABOUT = "About"
@@ -133,6 +136,12 @@ internal val SETTING_ITEMS = listOf(
     SettingItem("Lyrics animation", "Word timing and smooth following; respects reduced motion.", LYRICS, Routes.SETTINGS_LYRICS) { Icons.Lyrics },
     SettingItem("Blur effects", "Soft cover background and out-of-focus lines.", LYRICS, Routes.SETTINGS_LYRICS) { Icons.Lyrics },
     SettingItem("Lyrics sources", "BetterLyrics, LRC Red, Portato, SimpMusic, NetEase, Deezer, Unison, KuGou and more.", LYRICS, Routes.SETTINGS_LYRICS) { Icons.Lyrics },
+    // Dynamic Island
+    SettingItem("Show Dynamic Island", "Keep music in view in other apps", ISLAND, Routes.SETTINGS_ISLAND) { Icons.Pill },
+    SettingItem("Display over other apps", "Permission the island needs to show", ISLAND, Routes.SETTINGS_ISLAND) { Icons.Pill },
+    SettingItem("Pill content", "Cover, equalizer, title or lyric in the pill", ISLAND, Routes.SETTINGS_ISLAND) { Icons.Pill },
+    SettingItem("Presets", "iPhone, Glass, Colourful, Minimal, Liquid, Neon", ISLAND, Routes.SETTINGS_ISLAND) { Icons.Pill },
+    SettingItem("Fit to front camera", "Line the pill up with the camera cut-out", ISLAND, Routes.SETTINGS_ISLAND) { Icons.Pill },
     // Performa
     SettingItem("Performance mode", "Lighter effects on slower phones.", PERF, Routes.SETTINGS_PERF) { Icons.Bolt },
     SettingItem("Moving covers", "Covers slide and animate while songs change.", PERF, Routes.SETTINGS_PERF) { Icons.Bolt },

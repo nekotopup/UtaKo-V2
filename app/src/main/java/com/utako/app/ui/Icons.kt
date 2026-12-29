@@ -146,6 +146,7 @@ val Headphones = icon("headphones", "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 
     val Bolt = icon("bolt", "M11 21h-1l1-7H7.5c-.6 0-.5-.4-.3-.7L12.8 4h1.2l-1 7h3.4c.6 0 .6.4.4.7L11 21z")
     val Radio = icon("radio", "M7.76 16.24C6.67 15.16 6 13.66 6 12s.67-3.16 1.76-4.24l1.42 1.42C8.45 9.9 8 10.9 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0C17.33 15.16 18 13.66 18 12s-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm8 2c0 2.21-.9 4.21-2.35 5.65l1.42 1.42C20.88 17.26 22 14.76 22 12s-1.12-5.26-2.93-7.07l-1.42 1.42C19.1 7.79 20 9.79 20 12zM6.35 6.35L4.93 4.93C3.12 6.74 2 9.24 2 12s1.12 5.26 2.93 7.07l1.42-1.42C4.9 16.21 4 14.21 4 12s.9-4.21 2.35-5.65z")
     val Chevron =icon("chevron", "M9.4 6 8 7.4l4.6 4.6L8 16.6 9.4 18l6-6z")
+    val Pill = icon("pill", "M7.5 8h9a4 4 0 0 1 0 8h-9a4 4 0 0 1 0-8zm0 1.6a2.4 2.4 0 0 0 0 4.8h9a2.4 2.4 0 0 0 0-4.8z")
     /** The round ⋯ on Now playing: the same three dots as [More], lying down. */
     val Dots = icon("dots", "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z")
     /** Now playing's lyrics button: a speech bubble with two marks cut out ([Lyrics] stays the list for Settings). */

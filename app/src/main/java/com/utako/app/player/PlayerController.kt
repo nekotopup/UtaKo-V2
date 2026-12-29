@@ -184,8 +184,20 @@ class PlayerController(
         c.stop()
         c.clearMediaItems()
     }
-    override fun next() = run { it.seekToNextMediaItem() }
-    override fun previous() = run { it.seekToPreviousMediaItem() }
+    override fun next() = run { c ->
+        val i = c.currentMediaItemIndex
+        if (i == C.INDEX_UNSET) return@run
+        val repeat = if (c.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else c.repeatMode
+        val n = c.currentTimeline.getNextWindowIndex(i, repeat, c.shuffleModeEnabled)
+        if (n != C.INDEX_UNSET) c.seekTo(n, 0)
+    }
+    override fun previous() = run { c ->
+        val i = c.currentMediaItemIndex
+        if (i == C.INDEX_UNSET) return@run
+        val repeat = if (c.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else c.repeatMode
+        val n = c.currentTimeline.getPreviousWindowIndex(i, repeat, c.shuffleModeEnabled)
+        if (n != C.INDEX_UNSET) c.seekTo(n, 0) else c.seekTo(i, 0)
+    }
     override fun seekTo(ms: Long) = run { it.seekTo(ms) }
     override fun shuffleList(songs: List<Song>, from: String?) {
         scope.launch { playList(spreadShuffle(songs, runCatching { recentlyPlayed() }.getOrDefault(emptySet())), 0, from) }

@@ -229,6 +229,27 @@ class MpvPlayerTest {
         wait("back to the second song") { p.state.first { it.currentIndex == 1 } }
     }
 
+    @Test fun previousGoesToEarlierSongAfterThreeSecondsAndInShuffle() {
+        val p = player!!
+        val long = (0..1).map { Song("long$it", "Long$it", "A$it", 4, null) }
+        long.forEach { File(dir, "${it.id}.wav").writeBytes(silence(seconds = 4)) }
+        p.playList(long, 1)
+        wait("the second long song") { p.state.first { it.currentIndex == 1 && it.isPlaying } }
+        p.seekTo(3_400)
+        wait("past three seconds") { p.position.first { it > 3_000 } }
+        p.previous()
+        wait("back to the earlier song") { p.state.first { it.currentIndex == 0 } }
+
+        p.playList(long, 1)
+        wait("the second song again") { p.state.first { it.currentIndex == 1 && it.isPlaying } }
+        p.cycleShuffle()
+        val order = p.state.value.order!!
+        p.next()
+        wait("the next shuffled song") { p.state.first { it.currentIndex == order[1] && it.isPlaying } }
+        p.previous()
+        wait("the earlier shuffled song") { p.state.first { it.currentIndex == order[0] } }
+    }
+
     @Test fun repeatAllStartsOverAndRepeatOneStays() {
         val p = player!!
         p.cycleRepeat(); assertEquals(RepeatMode.ALL, p.state.value.repeatMode)

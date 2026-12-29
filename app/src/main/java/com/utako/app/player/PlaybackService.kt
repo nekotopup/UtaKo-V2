@@ -35,6 +35,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.utako.app.MainActivity
 import com.utako.app.MusicApp
 import com.utako.app.data.db.toEntity
+import com.utako.app.island.IslandController
 import com.utako.app.data.source.OkHttpDownloader
 import com.utako.app.data.source.isRadio
 import com.utako.app.data.source.isRadioId
@@ -124,6 +125,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
         lockScreenLyrics = LockScreenLyricsOverlay(this, player, c.settings, c.lyrics::get, scope)
+        IslandController.start(this, c, player)
         c.sleepTimer.attach(player)
         scope.launch {
             output.request.collectLatest { request ->
@@ -639,6 +641,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        IslandController.stop()
         lockScreenLyrics?.close()
         lockScreenLyrics = null
         (application as MusicApp).container.leaveListeningRoomIfStarted()
