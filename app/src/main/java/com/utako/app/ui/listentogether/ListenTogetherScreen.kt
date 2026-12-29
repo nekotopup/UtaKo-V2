@@ -177,6 +177,12 @@ fun ListenTogetherScreen(
         }
     }
 
+    // Obrolan umum owns its socket only while that tab shows on the landing screen.
+    LaunchedEffect(tab, active) {
+        if (tab == 1 && !active) manager.openPublicChat() else manager.closePublicChat()
+    }
+    DisposableEffect(Unit) { onDispose { manager.closePublicChat() } }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 24.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
@@ -271,14 +277,7 @@ fun ListenTogetherScreen(
                         }
                     }
                 } else {
-                    Column(
-                        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHigh.copy(alpha = .55f)).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.LyricsBubble, null, Modifier.size(34.dp), tint = scheme.onSurfaceVariant)
-                        Text("Obrolan umum", style = MaterialTheme.typography.titleSmall)
-                        Text("Belum ada obrolan umum di server ini.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    }
+                    PublicChatPanel(manager, options, ::act)
                 }
             }
         }
@@ -407,6 +406,15 @@ private fun RoomBody(
     snapshot: JSONObject?,
 ) {
     val scheme = MaterialTheme.colorScheme
+    var chatText by rememberSaveable { mutableStateOf("") }
+    var chatNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.chatReadyAt) {
+        chatNow = System.currentTimeMillis()
+        while (chatNow < state.chatReadyAt) { delay(minOf(250L, state.chatReadyAt - chatNow)); chatNow = System.currentTimeMillis() }
+    }
+    val chatWait = chatSecondsLeft(state.chatReadyAt, chatNow)
+    val visibleChat = state.chat.filterNot { blockedName(options.blockedNames, it.userName) }
+    val visibleQueue = state.queue
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LTCard {
             Text(if (state.isHost) "Kamu host" else "Kamu di ruangan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -420,10 +428,88 @@ private fun RoomBody(
             if (state.roomCode.isNotEmpty()) {
                 Text("Kode ruangan", style = MaterialTheme.typography.labelLarge)
                 LTCodeBoxes(state.roomCode)
-                OutlinedButton(onClick = { act { clipboard.setText(AnnotatedString(state.roomCode)) } }) { Text("Salin kode ruangan") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { act { clipboard.setText(AnnotatedString(state.roomCode)) } }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Salin kode") }
+                    OutlinedButton(
+                        onClick = { act { clipboard.setText(AnnotatedString("Ayo dengar bareng di UtaKo! Kode ruangan: ${state.roomCode}")) } },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) { Text("Salin undangan") }
+                }
             }
             Text("Kembali tidak memutus ruangan. Gunakan Keluar untuk memutus.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             OutlinedButton(onClick = { act(manager::leave) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error)) { Text("Keluar ruangan") }
+        }
+
+        LTCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Antrean berikutnya", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${visibleQueue.size} lagu", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            if (visibleQueue.isEmpty()) {
+                Text(
+                    if (state.isHost) "Belum ada lagu berikutnya. Tambah lagu lewat pencarian di bawah." else "Belum ada lagu berikutnya di ruangan.",
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                )
+            }
+            visibleQueue.forEachIndexed { index, song ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${index + 1}", Modifier.width(22.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(song.artist, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (state.isHost) Row(Modifier.fillMaxWidth().padding(start = 22.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { act { manager.playQueueSong(index) } }, enabled = ready, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Putar ${song.title}" }) { Text("Putar") }
+                        TextButton(onClick = { act { manager.moveQueueSong(index, index - 1) } }, enabled = ready && index > 0, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Naikkan ${song.title}" }) { Text("Naik") }
+                        TextButton(onClick = { act { manager.moveQueueSong(index, index + 1) } }, enabled = ready && index < visibleQueue.lastIndex, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Turunkan ${song.title}" }) { Text("Turun") }
+                        TextButton(onClick = { act { manager.removeQueueSong(index) } }, enabled = ready, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Hapus ${song.title}" }) { Text("Hapus") }
+                    }
+                }
+                if (index < visibleQueue.lastIndex) HorizontalDivider()
+            }
+            if (state.isHost && visibleQueue.isNotEmpty()) Text("Hanya host yang bisa mengubah antrean. Perubahan langsung terkirim ke semua anggota.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+
+        LTCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Obrolan ruang", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (visibleChat.isNotEmpty()) Text("${visibleChat.size} pesan", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            if (visibleChat.isEmpty()) {
+                Text(
+                    if (state.connected) "Belum ada pesan di ruangan ini." else "Obrolan tersedia setelah kamu masuk ruangan.",
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                )
+            }
+            visibleChat.forEach { msg ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(msg.userName.ifBlank { "Tamu" }, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        if (msg.userId.isNotEmpty() && msg.userId == state.selfId) Text("kamu", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                        Spacer(Modifier.weight(1f))
+                        if (msg.ts > 0) Text(chatClock(msg.ts), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    }
+                    Text(msg.text, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (state.connected && (state.isHost || (msg.userId.isNotEmpty() && msg.userId == state.selfId))) {
+                            TextButton(onClick = { act { manager.deleteChat(msg.id) } }, enabled = ready, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Hapus pesan dari ${msg.userName}" }) { Text("Hapus") }
+                        }
+                        if (msg.userName.isNotBlank() && msg.userId != state.selfId) {
+                            TextButton(onClick = { act { manager.block(msg.userName) } }, enabled = ready, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Blokir ${msg.userName}" }) { Text("Blokir") }
+                        }
+                    }
+                }
+                HorizontalDivider()
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(chatText, { chatText = it.take(300) }, Modifier.weight(1f), enabled = ready, label = { Text("Tulis pesan") }, maxLines = 3)
+                Button(onClick = { act { if (manager.sendChat(chatText)) chatText = "" } }, enabled = ready && chatText.isNotBlank() && chatWait == 0) {
+                    Text(if (chatWait > 0) "$chatWait dtk" else "Kirim")
+                }
+            }
+            Text("Satu pesan setiap 1 detik di obrolan ruang. Blokir menyembunyikan pesan dari nama itu di perangkatmu.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
 
         LTCard {
@@ -457,7 +543,10 @@ private fun RoomBody(
                         Text(user.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(if (user.connected) "Tersambung" else "Terputus", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
-                    if (state.isHost && user.name != options.username) TextButton(onClick = { act { manager.block(user.name) } }, enabled = ready) { Text("Blokir") }
+                    if (state.isHost && user.id != state.selfId) Row {
+                        TextButton(onClick = { act { manager.kick(user.id) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Keluarkan ${user.name}" }) { Text("Keluarkan") }
+                        TextButton(onClick = { act { manager.block(user.name) } }, enabled = ready, modifier = Modifier.semantics { contentDescription = "Blokir ${user.name}" }) { Text("Blokir") }
+                    }
                 }
             }
         }
@@ -474,17 +563,23 @@ private fun RoomBody(
         }
 
         LTCard {
-            Text("Usulkan lagu", style = MaterialTheme.typography.titleMedium)
-            Text(current?.let { "${it.title} · ${it.artist}" } ?: "Putar lagu YouTube online di player, lalu usulkan di sini.", color = scheme.onSurfaceVariant)
-            Button(onClick = { current?.let { song -> act { manager.suggest(song) } } }, enabled = ready && !state.isHost && current != null) { Text("Usulkan lagu yang diputar") }
+            Text(if (state.isHost) "Tambah / usulkan lagu" else "Usulkan lagu", style = MaterialTheme.typography.titleMedium)
             if (!state.isHost) {
-                OutlinedTextField(songQuery, { onSongQuery(it.take(200)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Cari lagu") })
-                OutlinedButton(onClick = onSearch, enabled = ready && !searching && songQuery.isNotBlank()) { Text(if (searching) "Mencari…" else "Cari") }
-                results.forEach { song ->
-                    TextButton(onClick = { act { manager.suggest(song) } }, enabled = ready) { Text("Suggest ${song.title} · ${song.artist}") }
+                Text(current?.let { "${it.title} · ${it.artist}" } ?: "Putar lagu YouTube online di player, lalu usulkan di sini.", color = scheme.onSurfaceVariant)
+                Button(onClick = { current?.let { song -> act { manager.suggest(song) } } }, enabled = ready && current != null) { Text("Usulkan lagu yang diputar") }
+            }
+            OutlinedTextField(songQuery, { onSongQuery(it.take(200)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (state.isHost) "Cari lagu untuk antrean" else "Cari lagu") })
+            OutlinedButton(onClick = onSearch, enabled = ready && !searching && songQuery.isNotBlank()) { Text(if (searching) "Mencari…" else "Cari") }
+            results.forEach { song ->
+                TextButton(onClick = { act { if (state.isHost) manager.addToQueue(song) else manager.suggest(song) } }, enabled = ready) {
+                    Text((if (state.isHost) "Tambah " else "Usulkan ") + song.title + " · " + song.artist)
                 }
             }
-            Text("Usulan dikirim ke host untuk disetujui kecuali setujui otomatis aktif.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Text(
+                if (state.isHost) "Lagu yang ditambah masuk ke antrean ruangan setelah lagu yang diputar. Usulan anggota menunggu persetujuanmu."
+                else "Usulan dikirim ke host untuk disetujui kecuali setujui otomatis aktif.",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
             state.suggestions.forEach { suggestion ->
                 HorizontalDivider()
                 Text(suggestion.song.title, fontWeight = FontWeight.SemiBold)
@@ -555,6 +650,67 @@ private fun LTJoinDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
+
+@Composable
+private fun PublicChatPanel(manager: ListenTogether, options: ListenOptions, act: (() -> Unit) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val chat by manager.publicChat.collectAsStateWithLifecycle()
+    var text by rememberSaveable { mutableStateOf("") }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(chat.readyAt) {
+        now = System.currentTimeMillis()
+        while (now < chat.readyAt) { delay(minOf(250L, chat.readyAt - now)); now = System.currentTimeMillis() }
+    }
+    val wait = chatSecondsLeft(chat.readyAt, now)
+    val visible = chat.messages.filterNot { blockedName(options.blockedNames, it.userName) }
+    LTCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Obrolan umum", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (chat.connected && chat.online > 0) Text("${chat.online} online", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            else if (!chat.loaded && !chat.connecting && !chat.connected && chat.error == null) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        }
+        chat.error?.let { error ->
+            Text(error, style = MaterialTheme.typography.bodySmall, color = scheme.error)
+            if (chat.retryRequired) OutlinedButton(onClick = { act { manager.openPublicChat() } }) { Text("Coba sambung lagi") }
+        }
+        if (visible.isEmpty() && chat.error == null) {
+            Text(
+                if (chat.loaded) "Belum ada pesan. Mulai obrolan!" else "Memuat obrolan umum…",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
+        }
+        visible.forEach { msg ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(msg.userName.ifBlank { "Tamu" }, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    if (msg.userId.isNotEmpty() && msg.userId == chat.selfId) Text("kamu", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                    Spacer(Modifier.weight(1f))
+                    if (msg.ts > 0) Text(chatClock(msg.ts), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+                Text(msg.text, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (chat.connected && msg.userId.isNotEmpty() && msg.userId == chat.selfId) {
+                        TextButton(onClick = { act { manager.deletePublicChat(msg.id) } }, enabled = true, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Hapus pesan ${msg.text}" }) { Text("Hapus") }
+                    } else if (msg.userName.isNotBlank()) {
+                        TextButton(onClick = { act { manager.block(msg.userName) } }, enabled = true, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.semantics { contentDescription = "Blokir ${msg.userName}" }) { Text("Blokir") }
+                    }
+                }
+            }
+            HorizontalDivider()
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(text, { text = it.take(300) }, Modifier.weight(1f), enabled = chat.connected, label = { Text("Tulis pesan") }, maxLines = 3)
+            Button(onClick = { act { if (manager.sendPublicChat(text)) text = "" } }, enabled = chat.connected && text.isNotBlank() && wait == 0) {
+                Text(if (wait > 0) "$wait dtk" else "Kirim")
+            }
+        }
+        Text("Satu pesan setiap 4 detik di Obrolan umum. Blokir menyembunyikan pesan dari nama itu di perangkatmu.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    }
+}
+
+private fun chatSecondsLeft(readyAt: Long, now: Long): Int = if (readyAt <= now) 0 else ((readyAt - now + 999) / 1000).toInt()
+private fun chatClock(ts: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts))
+private fun blockedName(names: Set<String>, name: String) = names.any { it.equals(name.trim(), true) }
 
 @Composable
 private fun LTCard(content: @Composable ColumnScope.() -> Unit) {

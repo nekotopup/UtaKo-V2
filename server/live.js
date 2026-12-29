@@ -23,6 +23,10 @@ const MAX_FRAME = 1 << 20; // 1 MiB
 const MAX_QUEUE = 100;
 const DAY_MS = 86_400_000;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CHAT_MAX = 100;
+const CHAT_MAX_LEN = 300;
+const CHAT_ROOM_GAP_MS = 1000;
+const CHAT_GLOBAL_GAP_MS = 4000;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
@@ -119,6 +123,35 @@ function decodePbTrackFields(fs) {
     return { id: pbStr(fs, 1), title: pbStr(fs, 2).slice(0, 200), artist: pbStr(fs, 3).slice(0, 200), durationSec: Math.floor(pbNum(fs, 5) / 1000) };
 }
 function decodePbTrack(buf) { return decodePbTrackFields(pbParse(buf)); }
+
+// ---------- Obrolan (chat) helpers: teks bersih, satu baris, 1..300 karakter ----------
+function cleanChatText(raw) {
+    if (typeof raw !== "string") return "";
+    let out = "";
+    let lastSpace = false;
+    for (const ch of raw) {
+        let c = ch;
+        if (c === "\n" || c === "\r" || c === "\t") c = " ";
+        else if (c < " " || c === "\u007f") continue;
+        if (c === " ") {
+            if (lastSpace || out.length === 0) continue;
+            lastSpace = true;
+        } else lastSpace = false;
+        out += c;
+    }
+    out = out.trim();
+    if (!out) return "";
+    return Array.from(out).length > CHAT_MAX_LEN ? "" : out;
+}
+function pbChatMsg(m) {
+    return new PbWriter().string(1, m.id).string(2, m.userId).string(3, m.userName).string(4, m.text).varintField(5, m.ts).result();
+}
+function pbChatHistory(channel, msgs, selfId) {
+    const w = new PbWriter().string(1, channel);
+    for (const m of msgs) w.bytes(2, pbChatMsg(m));
+    if (selfId) w.string(3, selfId);
+    return w.result();
+}
 
 function validSong(s) {
     return s &&
@@ -229,6 +262,8 @@ class LiveServer {
         this.byCode = new Map(); // code -> id
         this.sockets = new Map(); // WebSocket -> { user, roomId, protocol }
         this.pendingJoins = new Map(); // userId -> { ws, code, name }
+        this.globalChat = []; // Obrolan umum: maks 100 pesan terakhir
+        this.globalSubs = new Set(); // WebSocket yang berlangganan Obrolan umum (proto atau JSON)
     }
 
     send(ws, event) {
@@ -255,7 +290,8 @@ class LiveServer {
         for (const [ws] of this.sockets) {
             if (ws === exceptWs) continue;
             const u = this.sockets.get(ws);
-            if (u && u.roomId === room.id) this.send(ws, event);
+            // Klien Protobuf tidak pernah menerima frame JSON; pesan JSON hanya untuk klien JSON.
+            if (u && u.roomId === room.id && u.protocol !== "proto") this.send(ws, event);
         }
     }
 
@@ -292,7 +328,48 @@ class LiveServer {
         }
 
         ws.user = user;
-        this.sockets.set(ws, { user, roomId: null, protocol: null });
+        this.sockets.set(ws, { user, roomId: null, protocol: null, lastChatRoom: 0, lastChatGlobal: 0 });
+    }
+
+    // ---------- Obrolan umum (public chat, "global") ----------
+    pushGlobalChat(msg) {
+        this.globalChat.push(msg);
+        if (this.globalChat.length > CHAT_MAX) this.globalChat = this.globalChat.slice(-CHAT_MAX);
+    }
+
+    broadcastPresence() {
+        const count = this.globalSubs.size;
+        const proto = new PbWriter().varintField(1, count).result();
+        for (const ws of this.globalSubs) {
+            const u = this.sockets.get(ws);
+            if (!u) continue;
+            if (u.protocol === "proto") this.sendProto(ws, "presence", proto);
+            else this.send(ws, { t: "presence", online: count });
+        }
+    }
+
+    broadcastGlobalProto(type, payload) {
+        for (const ws of this.globalSubs) {
+            const u = this.sockets.get(ws);
+            if (u && u.protocol === "proto") this.sendProto(ws, type, payload);
+        }
+    }
+
+    broadcastGlobalJson(event) {
+        for (const ws of this.globalSubs) {
+            const u = this.sockets.get(ws);
+            if (u && u.protocol !== "proto") this.send(ws, event);
+        }
+    }
+
+    hasGlobalSub(ws) {
+        return this.globalSubs.has(ws);
+    }
+
+    disconnect(ws) {
+        this.leave(ws);
+        this.sockets.delete(ws);
+        if (this.globalSubs.delete(ws)) this.broadcastPresence();
     }
 
     leave(ws) {
@@ -351,6 +428,11 @@ class LiveServer {
             case "approve_suggestion": this.protoDecideSuggestion(ws, pbParse(env.payload), true); break;
             case "reject_suggestion": this.protoDecideSuggestion(ws, pbParse(env.payload), false); break;
             case "kick_user": this.protoKick(ws, pbParse(env.payload)); break;
+            case "chat_join": this.protoChatJoin(ws, pbParse(env.payload)); break;
+            case "chat_leave": this.protoChatLeave(ws); break;
+            case "chat_history": this.protoChatHistory(ws, pbParse(env.payload)); break;
+            case "chat_send": this.protoChatSend(ws, pbParse(env.payload)); break;
+            case "chat_delete": this.protoChatDelete(ws, pbParse(env.payload)); break;
             default: this.sendProtoError(ws, "bad_request", "Tipe pesan tidak dikenal.");
         }
     }
@@ -409,6 +491,8 @@ class LiveServer {
             .bytes(4, this.protoRoomPayload(room)).result();
         this.sendProto(guestWs, "join_approved", payload);
         this.broadcastProto(room, "user_joined", new PbWriter().string(1, gu.user.id).string(2, gu.user.name).result(), guestWs);
+        // Riwayat obrolan ruang langsung tersampaikan lagi setelah bergabung.
+        this.sendProto(guestWs, "chat_history", pbChatHistory("room", room.chat, gu.user.id));
     }
 
     protoRejectJoin(ws, f) {
@@ -563,6 +647,89 @@ class LiveServer {
         this.broadcastProto(room, "user_left", new PbWriter().string(1, targetId).result(), targetWs);
     }
 
+    // ---------- Protobuf obrolan ----------
+    protoChatJoin(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const channel = pbStr(f, 1) || "global";
+        if (channel !== "global") { this.sendProtoError(ws, "bad_request", "Kanal obrolan tidak dikenal."); return; }
+        this.globalSubs.add(ws);
+        this.sendProto(ws, "chat_history", pbChatHistory("global", this.globalChat, u.user.id));
+        this.broadcastPresence();
+    }
+
+    protoChatLeave(ws) {
+        if (this.globalSubs.delete(ws)) this.broadcastPresence();
+    }
+
+    protoChatHistory(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const channel = pbStr(f, 1) || (u.roomId ? "room" : "global");
+        if (channel === "global") {
+            if (!this.globalSubs.has(ws)) { this.sendProtoError(ws, "forbidden", "Gabung obrolan umum dulu."); return; }
+            this.sendProto(ws, "chat_history", pbChatHistory("global", this.globalChat, u.user.id));
+        } else {
+            const room = this.roomOf(ws);
+            if (!room) { this.sendProtoError(ws, "not_found", "Tidak berada di ruangan."); return; }
+            this.sendProto(ws, "chat_history", pbChatHistory("room", room.chat, u.user.id));
+        }
+    }
+
+    protoChatSend(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const channel = pbStr(f, 3) || (u.roomId ? "room" : "global");
+        const text = cleanChatText(pbStr(f, 1));
+        if (!text) { this.sendProtoError(ws, "bad_request", "Pesan harus 1–300 karakter."); return; }
+        const t = now();
+        if (channel === "global") {
+            if (!this.globalSubs.has(ws)) { this.sendProtoError(ws, "forbidden", "Gabung obrolan umum dulu."); return; }
+            if (t - (u.lastChatGlobal || 0) < CHAT_GLOBAL_GAP_MS) { this.sendProtoError(ws, "slow_mode", "Terlalu cepat. Tunggu beberapa detik."); return; }
+            u.lastChatGlobal = t;
+            const msg = { id: id(), userId: u.user.id, userName: u.user.name, text, ts: t };
+            this.pushGlobalChat(msg);
+            this.broadcastGlobalProto("chat_message", pbChatMsg(msg));
+            this.broadcastGlobalJson({ t: "chat.msg", ch: "global", ...msg });
+            return;
+        }
+        const room = this.roomOf(ws);
+        if (!room) { this.sendProtoError(ws, "not_found", "Tidak berada di ruangan."); return; }
+        if (t - (u.lastChatRoom || 0) < CHAT_ROOM_GAP_MS) { this.sendProtoError(ws, "slow_mode", "Terlalu cepat. Tunggu sebentar."); return; }
+        u.lastChatRoom = t;
+        const msg = { id: id(), userId: u.user.id, userName: u.user.name, text, ts: t };
+        room.chat.push(msg);
+        if (room.chat.length > CHAT_MAX) room.chat = room.chat.slice(-CHAT_MAX);
+        this.broadcastProto(room, "chat_message", pbChatMsg(msg), null);
+        this.broadcast(room, { t: "room.chat.msg", ...msg }, null);
+    }
+
+    protoChatDelete(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const targetId = pbStr(f, 1);
+        const channel = pbStr(f, 2) || (u.roomId ? "room" : "global");
+        if (!targetId) return;
+        if (channel === "global") {
+            if (!this.globalSubs.has(ws)) return;
+            const at = this.globalChat.findIndex((m) => m.id === targetId);
+            if (at < 0) { this.sendProtoError(ws, "not_found", "Pesan tidak ditemukan."); return; }
+            if (this.globalChat[at].userId !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya penulis yang bisa menghapus pesan."); return; }
+            this.globalChat.splice(at, 1);
+            this.broadcastGlobalProto("chat_deleted", new PbWriter().string(1, targetId).string(2, "global").result());
+            this.broadcastGlobalJson({ t: "chat.deleted", ch: "global", id: targetId });
+            return;
+        }
+        const room = this.roomOf(ws);
+        if (!room) return;
+        const at = room.chat.findIndex((m) => m.id === targetId);
+        if (at < 0) { this.sendProtoError(ws, "not_found", "Pesan tidak ditemukan."); return; }
+        if (room.chat[at].userId !== u.user.id && room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya penulis atau host yang bisa menghapus pesan."); return; }
+        room.chat.splice(at, 1);
+        this.broadcastProto(room, "chat_deleted", new PbWriter().string(1, targetId).string(2, "room").result(), null);
+        this.broadcast(room, { t: "room.chat.deleted", id: targetId }, null);
+    }
+
     async onMessage(ws, msg) {
         if (!ws.user) {
             this.sendError(ws, "unauthorized", "Masuk dulu.");
@@ -600,8 +767,17 @@ class LiveServer {
             case "room.decide":
                 await this.decide(ws, msg.id, msg.approve);
                 break;
+            case "chat.sub":
+                await this.jsonChatSub(ws, msg.ch);
+                break;
+            case "chat.unsub":
+                await this.jsonChatUnsub(ws, msg.ch);
+                break;
+            case "chat.history":
+                await this.jsonChatHistory(ws, msg.ch);
+                break;
             case "chat.send":
-                await this.chatSend(ws, msg.text);
+                await this.chatSend(ws, msg.text, msg.ch);
                 break;
             case "ping":
                 sendFrame(ws, Buffer.isBuffer(msg.p) ? msg.p : "", 10);
@@ -861,23 +1037,61 @@ class LiveServer {
         }
     }
 
-    async chatSend(ws, text) {
+    async jsonChatSub(ws, ch) {
+        if (ch !== "global") return;
+        this.globalSubs.add(ws);
+        this.send(ws, { t: "chat.history", ch: "global", msgs: this.globalChat.slice(-CHAT_MAX) });
+        this.broadcastPresence();
+    }
+
+    async jsonChatUnsub(ws, ch) {
+        if (ch === "global" && this.globalSubs.delete(ws)) this.broadcastPresence();
+    }
+
+    async jsonChatHistory(ws, ch) {
+        if (ch === "global") {
+            if (!this.globalSubs.has(ws)) { this.sendError(ws, "forbidden", "Gabung obrolan umum dulu."); return; }
+            this.send(ws, { t: "chat.history", ch: "global", msgs: this.globalChat.slice(-CHAT_MAX) });
+            return;
+        }
         const room = this.roomOf(ws);
-        if (!room) return;
-        if (typeof text !== "string" || text.length === 0 || text.length > 300) {
+        if (room) this.send(ws, { t: "chat.history", ch: `room:${room.id}`, msgs: room.chat.slice(-CHAT_MAX) });
+    }
+
+    async chatSend(ws, text, ch) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const clean = cleanChatText(text);
+        if (!clean) {
             this.sendError(ws, "bad_request", "Pesan harus 1–300 karakter.");
             return;
         }
+        const t = now();
+        if (ch === "global") {
+            if (!this.globalSubs.has(ws)) { this.sendError(ws, "forbidden", "Gabung obrolan umum dulu."); return; }
+            if (t - (u.lastChatGlobal || 0) < CHAT_GLOBAL_GAP_MS) { this.sendError(ws, "slow_mode", "Terlalu cepat. Tunggu beberapa detik."); return; }
+            u.lastChatGlobal = t;
+            const msg = { id: id(), userId: u.user.id, userName: u.user.name, text: clean, ts: t };
+            this.pushGlobalChat(msg);
+            this.broadcastGlobalJson({ t: "chat.msg", ch: "global", ...msg });
+            this.broadcastGlobalProto("chat_message", pbChatMsg(msg));
+            return;
+        }
+        const room = this.roomOf(ws);
+        if (!room) return;
+        if (t - (u.lastChatRoom || 0) < CHAT_ROOM_GAP_MS) { this.sendError(ws, "slow_mode", "Terlalu cepat. Tunggu sebentar."); return; }
+        u.lastChatRoom = t;
         const msg = {
             id: id(),
-            userId: ws.user.id,
-            userName: ws.user.name,
-            text: text.replace(/\n/g, " ").trim(),
-            ts: now(),
+            userId: u.user.id,
+            userName: u.user.name,
+            text: clean,
+            ts: t,
         };
         room.chat.push(msg);
-        if (room.chat.length > 100) room.chat = room.chat.slice(-100);
+        if (room.chat.length > CHAT_MAX) room.chat = room.chat.slice(-CHAT_MAX);
         this.broadcast(room, { t: "room.chat.msg", ...msg }, null);
+        this.broadcastProto(room, "chat_message", pbChatMsg(msg), null);
     }
 }
 
@@ -927,7 +1141,7 @@ function setupSocket(socket, server) {
     });
     socket.on("end", () => closeSocket(socket, 1000));
     socket.on("error", () => closeSocket(socket, 1006));
-    socket.on("close", () => server.leave(socket));
+    socket.on("close", () => server.disconnect(socket));
 }
 
 function drain(socket, server) {

@@ -18,6 +18,10 @@ import java.util.Locale
 const val DEFAULT_LISTEN_SERVER = "wss://ws.utako.biz.id/v1/live"
 private const val SERVER_KEY = "listen_server"
 private const val MAX_ITEMS = 100
+private const val MAX_CHAT = 200
+private const val MAX_CHAT_LEN = 300
+private const val ROOM_CHAT_GAP_MS = 1_000L
+private const val PUBLIC_CHAT_GAP_MS = 4_000L
 private const val MAX_FRAME = 256 * 1024
 private const val DAY_MS = 86_400_000L
 private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
@@ -34,12 +38,22 @@ data class ListenOptions(
 )
 data class ListenUser(val id: String, val name: String, val connected: Boolean = true)
 data class ListenSuggestion(val id: String, val userName: String, val song: Song)
+/** One chat line of a room or of "Obrolan umum". [ts] is the server's timestamp in ms. */
+data class ListenChatMsg(val id: String, val userId: String, val userName: String, val text: String, val ts: Long)
+/** "Obrolan umum": the public channel of the Listen Together server, usable without a room. */
+data class ListenPublicChatState(
+    val connected: Boolean = false, val connecting: Boolean = false, val loaded: Boolean = false,
+    val messages: List<ListenChatMsg> = emptyList(), val online: Int = 0, val selfId: String = "",
+    val readyAt: Long = 0L, val error: String? = null, val retryRequired: Boolean = false,
+)
 data class ListenState(
     val connected: Boolean = false, val connecting: Boolean = false, val roomCode: String = "",
     val isHost: Boolean = false, val waitingForApproval: Boolean = false,
     val users: List<ListenUser> = emptyList(), val joins: List<ListenUser> = emptyList(),
     val suggestions: List<ListenSuggestion> = emptyList(), val error: String? = null,
     val playbackLocked: Boolean = false, val retryRequired: Boolean = false,
+    val selfId: String = "", val queue: List<Song> = emptyList(),
+    val chat: List<ListenChatMsg> = emptyList(), val chatReadyAt: Long = 0L,
 )
 
 /** Call actions on the player's dispatcher (Main). Only explicit Create/Join opens a socket. */
@@ -55,6 +69,18 @@ class ListenTogether(
     private val token: String get() = options.value.authToken
     private val _state = MutableStateFlow(ListenState())
     val state: StateFlow<ListenState> = _state.asStateFlow()
+    private val _publicChat = MutableStateFlow(ListenPublicChatState())
+    val publicChat: StateFlow<ListenPublicChatState> = _publicChat.asStateFlow()
+    private var chatSocket: WebSocket? = null
+    private var chatGeneration = 0L
+    private var chatIncoming: Channel<ByteArray>? = null
+    private var chatReaderJob: Job? = null
+    private var chatPingJob: Job? = null
+    private var chatTimeoutJob: Job? = null
+    private var chatNegotiated = false
+    private var chatPingTime = 0L
+    private var chatPingSequence = 0L
+    private var chatLastPongAt = 0L
     private var socket: WebSocket? = null
     private var closed = false
     private var generation = 0L
@@ -257,6 +283,15 @@ class ListenTogether(
                         player.setRoomGuest(!host)
                         pendingJoins.clear(); pendingSuggestions.clear()
                         _state.value = state.value.copy(isHost = host, playbackLocked = !host, joins = emptyList(), suggestions = emptyList())
+                        if (host) {
+                            // The new host carries the room's upcoming songs into its own player so the queue survives.
+                            val s = player.state.value
+                            if (s.current?.id == roomTrack?.id) {
+                                var added = 0
+                                roomQueue.forEach { song -> if (song.id != s.current?.id) { player.insert(s.currentIndex + 1 + added, song); added++ } }
+                            }
+                            setStateQueue(upcoming(player.state.value))
+                        } else setStateQueue(roomQueue)
                         resetPublication()
                         if (!host) { player.pause(); send("request_sync") }
                     }
@@ -272,6 +307,17 @@ class ListenTogether(
                         pendingSuggestions.remove(Wire.str(f, 1)); publishPending()
                     }
                     "server_restarting" -> fail("Server restarting. Retry manually when it is available.")
+                    "chat_history" -> {
+                        val msgs = Wire.repeated(f, 2).mapNotNull(::parseChatMsgOrNull)
+                        _state.value = state.value.copy(chat = mergeChatMsgs(msgs))
+                    }
+                    "chat_message" -> parseChatMsgOrNull(f)?.let { msg ->
+                        _state.value = state.value.copy(chat = appendChatMsg(state.value.chat, msg))
+                    }
+                    "chat_deleted" -> {
+                        val id = Wire.str(f, 1)
+                        _state.value = state.value.copy(chat = state.value.chat.filterNot { it.id == id })
+                    }
                 }
             }
         }
@@ -280,7 +326,7 @@ class ListenTogether(
     private fun authenticated(code: String, host: Boolean) {
         timeoutJob?.cancel()
         player.setRoomGuest(!host)
-        _state.value = ListenState(connected = true, roomCode = code, isHost = host, playbackLocked = !host)
+        _state.value = ListenState(connected = true, roomCode = code, isHost = host, playbackLocked = !host, selfId = userId)
         lastPongAt = System.currentTimeMillis()
         val gen = generation
         monitorJob = ownScope.launch {
@@ -328,10 +374,12 @@ class ListenTogether(
                 action("queue_clear", lastPublishedTrack!!.first, 0)
                 resetPublication()
             }
+            setStateQueue(emptyList())
             return
         }
         val key = track.id to s.currentIndex
         val queue = upcoming(s)
+        setStateQueue(queue)
         val ids = queue.map { it.id }
         val changed = key != lastPublishedTrack
         if (changed) {
@@ -374,12 +422,15 @@ class ListenTogether(
                 val song = Wire.bytes(f, 4)?.let(::parseTrack) ?: return
                 val s = player.state.value
                 if (validSong(song)) player.insert(if (Wire.bool(f, 5)) (s.currentIndex + 1).coerceAtMost(s.queue.size) else s.queue.size, song)
-                lastPublishedQueue = upcoming(player.state.value).map { it.id }
+                val up = upcoming(player.state.value)
+                lastPublishedQueue = up.map { it.id }
+                setStateQueue(up)
             }
             return // Echoes must never rewind the host's own player.
         }
         if (action in setOf("sync_queue", "queue_add", "queue_remove", "queue_clear")) {
             roomQueue = if (action == "queue_clear") emptyList() else Wire.repeated(f, 6).map(::trackFromFields)
+            setStateQueue(roomQueue)
             return
         }
         if (action == "set_volume") { roomVolume = finiteVolume(Wire.float(f, 8)); applyVolume(roomVolume); return }
@@ -390,6 +441,7 @@ class ListenTogether(
             roomTrack = track; roomQueue = Wire.repeated(f, 6).map(::trackFromFields)
             roomPosition = position(Wire.num(f, 3)); roomTime = serverTime(Wire.num(f, 9)); roomPlaying = false
             trackRevision = revision
+            setStateQueue(roomQueue)
             prepareGuest()
         } else if (id.isEmpty() || id == roomTrack?.id) {
             when (action) {
@@ -411,6 +463,7 @@ class ListenTogether(
         roomTrack = track; roomQueue = queue.map(::trackFromFields)
         roomPosition = at; roomPlaying = playing; roomTime = serverTime(updated)
         roomVolume = finiteVolume(volume); applyVolume(roomVolume)
+        setStateQueue(roomQueue)
         if (track == null) {
             bufferTimeout?.cancel()
             preparation?.cancel(); preparationId++; waitingBuffer = false; readySent = false; player.pause()
@@ -518,14 +571,242 @@ class ListenTogether(
         configure(options.value.copy(blockedNames = options.value.blockedNames.filterNot { it.equals(cleaned, true) }.toSet() + cleaned))
     }
     fun unblock(name: String) = configure(options.value.copy(blockedNames = options.value.blockedNames.filterNot { it.equals(name.trim(), true) }.toSet()))
-    private fun blocked(name: String) = options.value.blockedNames.any { it.equals(name.trim(), true) }
-    private fun enforceBlocks() {
-        state.value.users.filter { it.id != userId && blocked(it.name) }.forEach {
-            send("kick_user", Wire.Writer().string(1, it.id).string(2, "blocked_by_host").result())
-        }
-        pendingJoins.values.toList().filter { blocked(it.name) }.forEach { rejectJoin(it.id) }
-        pendingSuggestions.values.toList().filter { blocked(it.userName) }.forEach { rejectSuggestion(it.id) }
+
+    // ---------------------------------------------------------------- obrolan ruang
+    /** Sends [raw] to the room's chat; false when nothing was sent (slow mode, offline, bad text). */
+    fun sendChat(raw: String): Boolean {
+        val cur = state.value
+        if (!cur.connected || cur.waitingForApproval) { reportError("Belum tersambung ke ruangan."); return false }
+        val now = System.currentTimeMillis()
+        if (cur.chatReadyAt > now) return false
+        val text = cleanChatText(raw) ?: run { reportError("Pesan harus 1–300 karakter."); return false }
+        val ok = send("chat_send", Wire.Writer().string(1, text).string(3, "room").result())
+        if (ok) _state.value = state.value.copy(chatReadyAt = now + ROOM_CHAT_GAP_MS, error = null)
+        return ok
     }
+    /** Deletes chat message [id] in the room; the server checks authorship and host rights. */
+    fun deleteChat(id: String) {
+        if (!state.value.connected || id.isBlank()) return
+        if (send("chat_delete", Wire.Writer().string(1, id).string(2, "room").result()))
+            _state.value = state.value.copy(chat = state.value.chat.filterNot { it.id == id })
+    }
+
+    // ---------------------------------------------------------------- host controls
+    /** The host kicks [id] from the room at once. */
+    fun kick(id: String) {
+        if (isHost() && id.isNotBlank() && id != userId) send("kick_user", Wire.Writer().string(1, id).string(2, "kicked_by_host").result())
+    }
+    /** The host puts [song] into the room's queue after the playing song. */
+    fun addToQueue(song: Song) {
+        if (!isHost()) { reportError("Hanya host yang bisa menambah lagu."); return }
+        if (!validSong(song)) { reportError("Pilih lagu YouTube online yang valid."); return }
+        val s = player.state.value
+        if (s.current == null) player.playList(listOf(song), 0, "Listen Together")
+        else player.insert(s.queue.size, song)
+    }
+    /** The host plays the queue song at [index] (0 = next) now. */
+    fun playQueueSong(index: Int) {
+        if (!isHost()) return
+        val s = player.state.value
+        val at = upcomingIndices(s).getOrNull(index) ?: return
+        player.skipTo(at)
+        if (!player.state.value.wantsPlay) player.toggle()
+    }
+    /** The host removes the queue song at [index] from the room's queue. */
+    fun removeQueueSong(index: Int) {
+        if (!isHost()) return
+        val s = player.state.value
+        val at = upcomingIndices(s).getOrNull(index) ?: return
+        val song = s.queue.getOrNull(at) ?: return
+        player.remove(at, song.id)
+    }
+    /** The host moves the queue song at [from] to [to] (both 0-based, 0 = next song). */
+    fun moveQueueSong(from: Int, to: Int) {
+        if (!isHost()) return
+        val n = upcomingIndices(player.state.value).size
+        if (from !in 0 until n || to !in 0 until n || from == to) return
+        player.move(from + 1, to + 1)
+    }
+    private fun upcomingIndices(s: PlayerUiState) =
+        s.upNextIndices().drop(1).filter { i -> s.queue.getOrNull(i)?.let(::validSong) == true }.take(MAX_ITEMS)
+    private fun setStateQueue(queue: List<Song>) {
+        val cur = _state.value
+        if (cur.queue.size != queue.size || cur.queue.asSequence().zip(queue.asSequence()).any { it.first.id != it.second.id })
+            _state.value = cur.copy(queue = queue)
+    }
+    // ---------------------------------------------------------------- Obrolan umum
+    fun openPublicChat() {
+        if (closed) return
+        if (chatSocket != null) return
+        val invalid = validateServer(options.value.serverUrl)
+        if (invalid != null) { _publicChat.value = _publicChat.value.copy(error = invalid); return }
+        val gen = chatGeneration
+        chatNegotiated = false
+        _publicChat.value = _publicChat.value.copy(connecting = true, connected = false, loaded = false, error = null, retryRequired = false)
+        val incoming = Channel<ByteArray>(64)
+        chatIncoming = incoming
+        chatReaderJob = ownScope.launch {
+            for (bytes in incoming) {
+                try {
+                    val decoded = withContext(Dispatchers.Default) { Wire.envelope(bytes) }
+                    if (validChat(gen)) onPublicChatFrame(decoded.first, Wire.parse(decoded.second))
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { if (validChat(gen)) failPublicChat("Pesan server obrolan umum tidak valid.") }
+            }
+        }
+        val listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                ownScope.launch {
+                    if (!validChat(gen)) { webSocket.cancel(); return@launch }
+                    sendPublic("client_capabilities", Wire.Writer().bool(1, true).string(3, "Utako").result())
+                }
+            }
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                if (bytes.size > MAX_FRAME || !incoming.trySend(bytes.toByteArray()).isSuccess) {
+                    webSocket.cancel()
+                    ownScope.launch { if (validChat(gen)) failPublicChat("Koneksi obrolan umum melebihi batas pesan.") }
+                }
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                ownScope.launch { if (validChat(gen)) failPublicChat("Server tidak memakai protokol Protobuf.") }
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                ownScope.launch { if (validChat(gen)) failPublicChat("Koneksi obrolan umum terputus.") }
+            }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, null)
+                ownScope.launch { if (validChat(gen)) failPublicChat("Koneksi obrolan umum ditutup.") }
+            }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                ownScope.launch { if (validChat(gen)) failPublicChat("Koneksi obrolan umum ditutup.") }
+            }
+        }
+        try {
+            val req = Request.Builder().url(options.value.serverUrl).build()
+            val authed = if (token.isNotBlank()) req.newBuilder().header("Authorization", "Bearer $token").build() else req
+            chatSocket = socketFactory.newWebSocket(authed, listener)
+            chatTimeoutJob = ownScope.launch {
+                delay(15_000)
+                if (validChat(gen) && _publicChat.value.connecting) failPublicChat("Koneksi obrolan umum habis waktu.")
+            }
+        } catch (_: Exception) { failPublicChat("Tidak bisa membuka koneksi obrolan umum.") }
+    }
+
+    fun closePublicChat() {
+        chatGeneration++
+        chatNegotiated = false
+        chatTimeoutJob?.cancel(); chatTimeoutJob = null
+        chatPingJob?.cancel(); chatPingJob = null
+        chatReaderJob?.cancel(); chatReaderJob = null
+        chatIncoming?.close(); chatIncoming = null
+        chatSocket?.let { old ->
+            chatSocket = null
+            runCatching { old.send(Wire.encodeEnvelope("chat_leave", Wire.Writer().string(1, "global").result()).toByteString()); if (!old.close(1000, "bye")) old.cancel() }
+                .onFailure { old.cancel() }
+        }
+        _publicChat.value = ListenPublicChatState()
+    }
+
+    /** Sends [raw] to Obrolan umum; false when nothing was sent. */
+    fun sendPublicChat(raw: String): Boolean {
+        val now = System.currentTimeMillis()
+        val cur = _publicChat.value
+        if (!cur.connected) { _publicChat.value = cur.copy(error = "Obrolan umum belum tersambung."); return false }
+        if (cur.readyAt > now) return false
+        val text = cleanChatText(raw) ?: run { _publicChat.value = cur.copy(error = "Pesan harus 1–300 karakter."); return false }
+        val ok = sendPublic("chat_send", Wire.Writer().string(1, text).string(3, "global").result())
+        if (ok) _publicChat.value = _publicChat.value.copy(readyAt = now + PUBLIC_CHAT_GAP_MS, error = null)
+        return ok
+    }
+    /** Deletes [id] from Obrolan umum (only the author may). */
+    fun deletePublicChat(id: String) {
+        if (id.isBlank() || !_publicChat.value.connected) return
+        if (sendPublic("chat_delete", Wire.Writer().string(1, id).string(2, "global").result()))
+            _publicChat.value = _publicChat.value.copy(messages = _publicChat.value.messages.filterNot { it.id == id })
+    }
+
+    override fun close() { if (!closed) { closePublicChat(); leaveInternal(); closed = true; job.cancel() } }
+
+    private fun onPublicChatFrame(type: String, f: List<Wire.Field>) {
+        when (type) {
+            "server_capabilities" -> {
+                if (chatNegotiated) return
+                if (!Wire.bool(f, 1)) { failPublicChat("Server tidak mendukung Protobuf."); return }
+                chatNegotiated = true
+                sendPublic("chat_join", Wire.Writer().string(1, "global").result())
+            }
+            "chat_history" -> {
+                val msgs = Wire.repeated(f, 2).mapNotNull(::parseChatMsgOrNull)
+                chatTimeoutJob?.cancel(); chatTimeoutJob = null
+                chatLastPongAt = System.currentTimeMillis()
+                startChatPing(chatGeneration)
+                _publicChat.value = _publicChat.value.copy(connecting = false, connected = true, loaded = true,
+                    messages = mergeChatMsgs(msgs), selfId = Wire.str(f, 3), error = null, retryRequired = false)
+            }
+            "chat_message" -> parseChatMsgOrNull(f)?.let { msg ->
+                _publicChat.value = _publicChat.value.copy(messages = appendChatMsg(_publicChat.value.messages, msg))
+            }
+            "chat_deleted" -> {
+                val id = Wire.str(f, 1)
+                _publicChat.value = _publicChat.value.copy(messages = _publicChat.value.messages.filterNot { it.id == id })
+            }
+            "presence" -> _publicChat.value = _publicChat.value.copy(online = Wire.num(f, 1).coerceIn(0, 100_000).toInt())
+            "pong" -> if (Wire.num(f, 1) == chatPingTime) chatLastPongAt = System.currentTimeMillis()
+            "error" -> {
+                val message = cleanText(Wire.str(f, 2), 160).ifBlank { "Server tidak bisa memproses permintaan." }
+                if (!_publicChat.value.connected) failPublicChat(message) else _publicChat.value = _publicChat.value.copy(error = message)
+            }
+        }
+    }
+
+    private fun startChatPing(gen: Long) {
+        chatPingJob?.cancel()
+        chatPingJob = ownScope.launch {
+            while (validChat(gen) && _publicChat.value.connected) {
+                if (System.currentTimeMillis() - chatLastPongAt > 35_000) { failPublicChat("Koneksi obrolan umum habis waktu."); return@launch }
+                chatPingTime = System.currentTimeMillis(); chatPingSequence++
+                sendPublic("ping", Wire.Writer().varintField(1, chatPingTime).varintField(2, chatPingSequence).result())
+                delay(10_000)
+            }
+        }
+    }
+
+    private fun failPublicChat(message: String) {
+        chatGeneration++
+        chatNegotiated = false
+        chatTimeoutJob?.cancel(); chatTimeoutJob = null
+        chatPingJob?.cancel(); chatPingJob = null
+        chatReaderJob?.cancel(); chatReaderJob = null
+        chatIncoming?.close(); chatIncoming = null
+        val old = chatSocket; chatSocket = null
+        if (old != null) runCatching { old.cancel() }
+        _publicChat.value = ListenPublicChatState(error = message, retryRequired = true)
+    }
+
+    private fun sendPublic(type: String, payload: ByteArray = byteArrayOf()): Boolean {
+        val target = chatSocket ?: return false
+        if (closed) return false
+        val sent = target.send(Wire.encodeEnvelope(type, payload).toByteString())
+        if (!sent) failPublicChat("Koneksi obrolan umum tidak bisa mengirim pesan.")
+        return sent
+    }
+
+    private fun validChat(gen: Long) = !closed && gen == chatGeneration
+
+    private fun parseChatMsgOrNull(f: List<Wire.Field>): ListenChatMsg? {
+        val id = runCatching { identifier(Wire.str(f, 1)) }.getOrNull() ?: return null
+        val text = cleanText(Wire.str(f, 4), MAX_CHAT_LEN)
+        if (text.isBlank()) return null
+        return ListenChatMsg(
+            id = id,
+            userId = cleanText(Wire.str(f, 2), 128),
+            userName = cleanText(Wire.str(f, 3), 40),
+            text = text,
+            ts = Wire.num(f, 5).coerceIn(0, 253_402_300_799_999L),
+        )
+    }
+
+    private fun blocked(name: String) = options.value.blockedNames.any { it.equals(name.trim(), true) }
     private fun publishPending() { _state.value = state.value.copy(joins = pendingJoins.values.toList(), suggestions = pendingSuggestions.values.toList()) }
     private fun send(type: String, payload: ByteArray = byteArrayOf()): Boolean {
         val target = socket ?: return false
@@ -562,8 +843,14 @@ class ListenTogether(
             runCatching { player.setRoomGuest(false) }
         }
     }
-    override fun close() { if (!closed) { leaveInternal(); closed = true; job.cancel() } }
     private fun isHost() = state.value.connected && state.value.isHost
+    private fun enforceBlocks() {
+        state.value.users.filter { it.id != userId && blocked(it.name) }.forEach {
+            send("kick_user", Wire.Writer().string(1, it.id).string(2, "blocked_by_host").result())
+        }
+        pendingJoins.values.toList().filter { blocked(it.name) }.forEach { rejectJoin(it.id) }
+        pendingSuggestions.values.toList().filter { blocked(it.userName) }.forEach { rejectSuggestion(it.id) }
+    }
     private fun valid(gen: Long) = !closed && gen == generation
     private fun reportError(message: String?) { _state.value = state.value.copy(error = message) }
     private fun resetPublication() { lastPublishedTrack = null; lastPublishedQueue = emptyList(); lastPublishedPlaying = null; lastPublishedVolume = null; lastPublishAt = 0 }
@@ -608,4 +895,36 @@ class ListenTogether(
 internal fun timelinePosition(position: Long, updated: Long, now: Long, playing: Boolean, duration: Long): Long {
     val elapsed = if (playing) (now - updated).coerceIn(0, 10_000) else 0L
     return (position.coerceIn(0, DAY_MS) + elapsed).coerceAtMost(if (duration > 0) duration.coerceAtMost(DAY_MS) else DAY_MS)
+}
+
+/** Chat text as the server accepts it: one line, no control characters, trimmed, 1..300 code points. */
+internal fun cleanChatText(raw: String): String? {
+    val out = StringBuilder()
+    var lastSpace = false
+    for (ch in raw) {
+        val c = when {
+            ch == '\n' || ch == '\r' || ch == '\t' -> ' '
+            ch.isISOControl() -> continue
+            else -> ch
+        }
+        if (c == ' ' && (lastSpace || out.isEmpty())) continue
+        out.append(c)
+        lastSpace = c == ' '
+    }
+    val text = out.toString().trim()
+    if (text.isEmpty() || text.codePointCount(0, text.length) > MAX_CHAT_LEN) return null
+    return text
+}
+
+internal fun appendChatMsg(msgs: List<ListenChatMsg>, msg: ListenChatMsg, max: Int = MAX_CHAT): List<ListenChatMsg> {
+    if (msgs.any { it.id == msg.id }) return msgs
+    val next = if (msgs.isEmpty() || msgs.last().ts <= msg.ts) msgs + msg else (msgs + msg).sortedBy { it.ts }
+    return if (next.size > max) next.takeLast(max) else next
+}
+
+internal fun mergeChatMsgs(msgs: List<ListenChatMsg>, max: Int = MAX_CHAT): List<ListenChatMsg> {
+    val seen = HashSet<String>()
+    val out = ArrayList<ListenChatMsg>(msgs.size)
+    for (m in msgs.sortedBy { it.ts }) if (seen.add(m.id)) out += m
+    return if (out.size > max) out.takeLast(max) else out
 }
