@@ -31,6 +31,7 @@ internal data class SearchPage(val label: String, val hint: String, val route: S
 internal data class SettingItem(val title: String, val hint: String, val page: String, val route: String, val icon: () -> ImageVector)
 
 internal fun settingsIcon(title: String) = when {
+    title == "Spotify" -> Icons.List
     title.startsWith("Sound") -> Icons.Mix
     title == "Tampilan" -> Icons.Palette
     title == "Tema" -> Icons.Sparkle

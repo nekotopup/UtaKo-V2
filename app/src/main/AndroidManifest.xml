@@ -78,6 +78,7 @@
         </activity>
         <!-- Shared Google account and read-only YouTube sign-in through Supabase. -->
         <activity android:name=".data.youtube.YouTubeLoginActivity" android:exported="false"/>
+        <activity android:name=".data.spotify.SpotifyLoginActivity" android:exported="false"/>
         <activity android:name=".data.supabase.AccountRedirectActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

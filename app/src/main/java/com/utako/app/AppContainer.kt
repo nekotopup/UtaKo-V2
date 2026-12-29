@@ -33,6 +33,16 @@ class AppContainer(private val context: Context) {
      */
     val client: OkHttpClient = OkHttpClient.Builder().connectionPool(okhttp3.ConnectionPool(5, 10, java.util.concurrent.TimeUnit.SECONDS)).build()
     val youtubeWeb by lazy { com.utako.app.data.youtube.YouTubeWebAccount(client, com.utako.app.data.youtube.YouTubeSessionStore(context)) }
+    /** Spotify web session (sp_dc cookie, encrypted outside backup); Spotify audio is never played here. */
+    val spotify by lazy {
+        com.utako.app.data.spotify.SpotifyAccount(
+            client,
+            com.utako.app.data.spotify.SpotifySessionStore(context),
+            com.utako.app.data.spotify.SpotifyTokenPage(context.applicationContext, client)::fetch,
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+            java.io.File(context.noBackupFilesDir, "spotify/queries.json"),
+        )
+    }
     /** Covers only: keeps up to 50 MB on disk, so a cover seen once loads instantly next time, even offline. */
     val imageClient: OkHttpClient = client.newBuilder().cache(okhttp3.Cache(java.io.File(context.cacheDir, "covers"), 50L * 1024 * 1024)).build()
     /** Songs played but not saved: up to the size chosen in Settings (1 GB at first), least recently played go first. Replays start at once and use no data. */

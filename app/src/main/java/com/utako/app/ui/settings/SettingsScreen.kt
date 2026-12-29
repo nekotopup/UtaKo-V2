@@ -109,6 +109,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, bottomInset: Dp, o
         Entry("Listen Together", "Create or join a shared listening room", Routes.LISTEN_TOGETHER),
         Entry("History", "Searches and listening history", Routes.SETTINGS_HISTORY),
         Entry("About", "Version ${BuildConfig.VERSION_NAME}" + if (checked > 0) " · checked ${checkedText(checked)}" else "", Routes.SETTINGS_ABOUT),
+        Entry("Spotify", "Bring your Spotify playlists and Liked Songs here, matched to YouTube", Routes.SPOTIFY),
         Entry("Change log", "What's new in each version", Routes.SETTINGS_CHANGELOG),
     )
     val shown = if (query.isBlank()) entries else entries.filter { it.title.contains(query, true) || it.summary.contains(query, true) }

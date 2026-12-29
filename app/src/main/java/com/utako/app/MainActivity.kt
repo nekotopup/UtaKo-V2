@@ -147,6 +147,10 @@ object Routes {
     const val SETTINGS_ABOUT = "settings/about"
     const val SETTINGS_CHANGELOG = "settings/changelog"
     const val ACCOUNT = "settings/account"
+    const val SPOTIFY = "spotify"
+    const val SPOTIFY_LIBRARY = "spotify/library"
+    const val SPOTIFY_PLAYLIST = "spotify/playlist?uri={uri}&name={name}&owner={owner}&cover={cover}"
+    fun spotifyPlaylist(p: com.utako.app.data.spotify.SpotifyPlaylistInfo) = "spotify/playlist?uri=${Uri.encode(p.uri)}&name=${Uri.encode(p.name)}&owner=${Uri.encode(p.owner.orEmpty())}&cover=${Uri.encode(p.coverUrl.orEmpty())}"
     const val PROFILE = "profile"
     const val TITIK_TEMU = "profile/titik-temu"
     const val SAVED = "saved"
@@ -505,6 +509,38 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                         nav.navigate(Routes.playlist(id))
                                     }
                                 },
+                            )
+                        }
+                        composable(Routes.SPOTIFY) {
+                            com.utako.app.ui.spotify.SpotifyScreen(
+                                c.spotify, { nav.popBackStack() }, inset,
+                                onOpenLibrary = { nav.navigate(Routes.SPOTIFY_LIBRARY) },
+                                onLogin = { context.startActivity(android.content.Intent(context, com.utako.app.data.spotify.SpotifyLoginActivity::class.java)) },
+                            )
+                        }
+                        composable(Routes.SPOTIFY_LIBRARY) {
+                            com.utako.app.ui.spotify.SpotifyLibraryScreen(
+                                c.spotify, { nav.popBackStack() }, inset,
+                                onOpenPlaylist = { nav.navigate(Routes.spotifyPlaylist(it)) },
+                                onLogin = { context.startActivity(android.content.Intent(context, com.utako.app.data.spotify.SpotifyLoginActivity::class.java)) },
+                            )
+                        }
+                        composable(Routes.SPOTIFY_PLAYLIST, listOf("uri", "name", "owner", "cover").map { navArgument(it) { type = NavType.StringType; defaultValue = "" } }) { e ->
+                            val a = e.arguments!!
+                            com.utako.app.ui.spotify.SpotifyPlaylistScreen(
+                                c.spotify,
+                                uri = a.getString("uri")?.takeIf { it.isNotBlank() } ?: com.utako.app.data.spotify.SpotifyPlaylistInfo.LIKED_SONGS_URI,
+                                initialName = a.getString("name").orEmpty(),
+                                initialOwner = a.getString("owner")?.ifBlank { null },
+                                initialCover = a.getString("cover")?.ifBlank { null },
+                                onBack = { nav.popBackStack() },
+                                bottomInset = inset,
+                                onImport = { list ->
+                                    // the sheet lives on the Playlists tab: start the import, then show it there
+                                    importVm.startWith(list)
+                                    nav.goToTab(Routes.PLAYLISTS)
+                                },
+                                onLogin = { context.startActivity(android.content.Intent(context, com.utako.app.data.spotify.SpotifyLoginActivity::class.java)) },
                             )
                         }
                         composable(Routes.EQUALIZER) { com.utako.app.ui.settings.EqualizerScreen(c.settings, c.spectrum, c.autoEq, player.isPlaying, { nav.popBackStack() }, inset) }

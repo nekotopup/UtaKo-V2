@@ -91,6 +91,14 @@ class PlaylistImport(
         }
     }
 
+    /** Imports a list already read elsewhere (the signed-in Spotify account): skips the link and embed fetch. */
+    fun startList(list: SpotifyPlaylist) {
+        job?.cancel()
+        if (list.tracks.isEmpty()) { _state.value = ImportState.Failed(EMPTY); return }
+        _state.value = ImportState.Opening
+        job = scope.launch { run(list) }
+    }
+
     /** No search: the songs are YouTube's already, so they go straight in, in the playlist's order. */
     private fun startYouTube(url: String) {
         job = scope.launch {

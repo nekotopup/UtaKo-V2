@@ -29,4 +29,5 @@ class ImportViewModel(
     fun cancel() = core.cancel()
     fun retry() = core.retry()
     fun start(link: String) = core.start(link)
+    fun startWith(list: SpotifyPlaylist) = core.startList(list)
 }
