@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import android.content.SharedPreferences
 import android.provider.Settings as AndroidSettings
 import com.utako.app.AppContainer
@@ -54,6 +55,7 @@ import kotlin.math.max
 
 /** One overlay window of the island; all drawing and touches go to the controller. */
 @SuppressLint("ViewConstructor")
+@UnstableApi
 internal class IslandView(context: Context, val isCard: Boolean) : View(context) {
     override fun onDraw(canvas: Canvas) {
         IslandController.drawInto(this, canvas)
@@ -71,8 +73,9 @@ internal class IslandView(context: Context, val isCard: Boolean) : View(context)
  * updated together. Everything runs on the main thread and every failure is caught.
  */
 @SuppressLint("StaticFieldLeak")
+@UnstableApi
 object IslandController {
-    private const val TAG = "AuvalysIsland"
+    private const val TAG = "UtakoIsland"
     private lateinit var app: Context
     private lateinit var container: AppContainer
     private lateinit var prefs: SharedPreferences
