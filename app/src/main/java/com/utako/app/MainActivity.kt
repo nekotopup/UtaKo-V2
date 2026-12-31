@@ -554,22 +554,14 @@ fun AppShell(c: AppContainer, sharedText: String? = null, onSharedRead: () -> Un
                                 onTitikTemu = { nav.navigate(Routes.TITIK_TEMU) })
                         }
                         composable(Routes.TITIK_TEMU) {
-                            val liked by remember { c.db.songs().observeSaved() }.collectAsStateWithLifecycle(emptyList())
-                            com.utako.app.ui.account.TitikTemuScreen(
-                                liked, { nav.popBackStack() }, inset,
-                                onInvite = {
-                                    val who = c.account.profile.value?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }
-                                        ?: c.settings.name.value.takeIf { it.isNotBlank() }
-                                    com.utako.app.ui.share.sendText(context, "Yuk dengerin bareng di Utako" + (who?.let { " — $it" } ?: "") + ". Lagu yang kita sama-sama suka ada di Titik Temu.")
-                                },
-                                onPlay = plVm::play,
-                                supabase = c.supabase,
-                                loadTaste = {
-                                    val now = System.currentTimeMillis()
-                                    val listens = c.listens.since(now - 180L * 24 * 60 * 60 * 1000)
-                                    val saved = c.db.songs().savedSongs()
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                        com.utako.app.temu.TemuTaste.build(listens, saved, now)
+                            com.utako.app.ui.temu.TitikTemuHost(
+                                app = c,
+                                onBack = { nav.popBackStack() },
+                                bottomInset = inset,
+                                onSignIn = { nav.navigate(Routes.ACCOUNT) },
+                                onSavePlaylist = { name, songs ->
+                                    kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                                        plVm.createWith(name, songs) { _, _ -> if (cont.isActive) cont.resumeWith(Result.success(true)) }
                                     }
                                 },
                             )

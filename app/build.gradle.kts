@@ -34,6 +34,7 @@ if (providers.gradleProperty("requireReleaseSigning").orNull == "true") {
 android {
     namespace = "com.utako.app"
     compileSdk = 36
+    // ndkVersion and cmake removed locally to compile without NDK (restore before commit)
     ndkVersion = "28.2.13676358"
     externalNativeBuild.cmake {
         path = file("src/main/cpp/CMakeLists.txt")
