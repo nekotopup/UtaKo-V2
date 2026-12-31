@@ -82,6 +82,11 @@
     <string name="library_more">Lainnya</string>
     <string name="spec_close">Tutup</string>
     <string name="spec_back">Kembali</string>
+    <string name="spotify_login_title">Masuk ke Spotify</string>
+    <string name="spotify_login_offline_title">Tidak ada koneksi</string>
+    <string name="spotify_login_offline_text">Periksa koneksi internet, lalu coba lagi.</string>
+    <string name="spotify_login_failed_title">Gagal masuk</string>
+    <string name="spotify_login_failed">Masuk Spotify tidak bisa disimpan. Coba lagi.</string>
     <string name="spec_more_options">Opsi lainnya</string>
     <string name="share_sheet_title">Bagikan</string>
     <string name="live_title">Dengar Bersama</string>

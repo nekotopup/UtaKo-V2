@@ -83,6 +83,11 @@
     <string name="library_more">More</string>
     <string name="spec_close">Close</string>
     <string name="spec_back">Back</string>
+    <string name="spotify_login_title">Sign in to Spotify</string>
+    <string name="spotify_login_offline_title">No connection</string>
+    <string name="spotify_login_offline_text">Check your internet connection, then try again.</string>
+    <string name="spotify_login_failed_title">Couldn\'t sign in</string>
+    <string name="spotify_login_failed">Spotify\'s sign-in could not be saved. Try again.</string>
     <string name="spec_more_options">More options</string>
     <string name="share_sheet_title">Share</string>
 </resources>
