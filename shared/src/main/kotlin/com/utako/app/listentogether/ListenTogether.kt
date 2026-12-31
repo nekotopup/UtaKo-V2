@@ -38,8 +38,10 @@ data class ListenOptions(
 )
 data class ListenUser(val id: String, val name: String, val connected: Boolean = true)
 data class ListenSuggestion(val id: String, val userName: String, val song: Song)
-/** One chat line of a room or of "Obrolan umum". [ts] is the server's timestamp in ms. */
-data class ListenChatMsg(val id: String, val userId: String, val userName: String, val text: String, val ts: Long)
+/** The message a chat line replies to: its id, author and first 80 characters. */
+data class ListenReply(val id: String, val userName: String, val text: String)
+/** One chat line of a room or of "Obrolan umum". [ts] is the server's timestamp in ms; [edited] is when it was last edited. */
+data class ListenChatMsg(val id: String, val userId: String, val userName: String, val text: String, val ts: Long, val reply: ListenReply? = null, val edited: Long? = null)
 /** "Obrolan umum": the public channel of the Listen Together server, usable without a room. */
 data class ListenPublicChatState(
     val connected: Boolean = false, val connecting: Boolean = false, val loaded: Boolean = false,
@@ -54,6 +56,8 @@ data class ListenState(
     val playbackLocked: Boolean = false, val retryRequired: Boolean = false,
     val selfId: String = "", val queue: List<Song> = emptyList(),
     val chat: List<ListenChatMsg> = emptyList(), val chatReadyAt: Long = 0L,
+    val roomTitle: String = "", val listed: Boolean = false, val controlAll: Boolean = false, val allowSuggest: Boolean = true,
+    val chatEditMin: Int? = 60,
 )
 
 /** Call actions on the player's dispatcher (Main). Only explicit Create/Join opens a socket. */
@@ -96,6 +100,7 @@ class ListenTogether(
     private var roomHostId = ""
     private var requestedCode = ""
     private var creating = false
+    private var requestedTitle = ""
     private var negotiated = false
     private var roomTrack: Song? = null
     private var roomQueue = emptyList<Song>()
@@ -145,7 +150,7 @@ class ListenTogether(
         } else if (state.value.connected && next.syncHostVolume && !old.syncHostVolume) applyVolume(roomVolume)
     }
 
-    fun create() = connect(true, "")
+    fun create(title: String? = null) { requestedTitle = cleanText(title.orEmpty(), 40); connect(true, "") }
     fun join(code: String) = connect(false, code.trim().uppercase(Locale.ROOT))
 
     private fun connect(create: Boolean, code: String) {
@@ -224,7 +229,7 @@ class ListenTogether(
                     fail("This server does not permit this client to host rooms."); return
                 }
                 negotiated = true
-                if (creating) send("create_room", Wire.Writer().string(1, options.value.username).result())
+                if (creating) send("create_room", Wire.Writer().string(1, options.value.username).string(2, requestedTitle).result())
                 else {
                     send("join_room", Wire.Writer().string(1, requestedCode).string(2, options.value.username).result())
                     timeoutJob?.cancel()
@@ -237,7 +242,10 @@ class ListenTogether(
                 require(ROOM_CODE.matches(code) && id.isNotBlank() && Wire.str(f, 3).length in 1..1024)
                 userId = id; roomHostId = id
                 authenticated(code, true)
-                _state.value = state.value.copy(users = listOf(ListenUser(id, options.value.username)))
+                _state.value = state.value.copy(
+                    users = listOf(ListenUser(id, options.value.username)),
+                    roomTitle = cleanText(Wire.str(f, 4), 40).ifBlank { requestedTitle.ifBlank { options.value.username } },
+                )
             }
             "join_approved" -> {
                 require(negotiated && !creating && !state.value.connected)
@@ -247,9 +255,15 @@ class ListenTogether(
                 roomHostId = identifier(Wire.str(room, 2)); require(roomHostId.isNotEmpty())
                 userId = id
                 authenticated(code, false)
-                _state.value = state.value.copy(users = Wire.repeated(room, 3).map { u ->
-                    ListenUser(identifier(Wire.str(u, 1)), cleanText(Wire.str(u, 2), 40), !u.any { it.number == 4 } || Wire.bool(u, 4))
-                })
+                _state.value = state.value.copy(
+                    users = Wire.repeated(room, 3).map { u ->
+                        ListenUser(identifier(Wire.str(u, 1)), cleanText(Wire.str(u, 2), 40), !u.any { it.number == 4 } || Wire.bool(u, 4))
+                    },
+                    roomTitle = cleanText(Wire.str(room, 11), 40),
+                    listed = Wire.bool(room, 12),
+                    controlAll = Wire.bool(room, 13),
+                    allowSuggest = !room.any { it.number == 14 } || Wire.bool(room, 14),
+                )
                 snapshot(Wire.bytes(room, 4), Wire.bool(room, 5), position(Wire.num(room, 6)), Wire.num(room, 7),
                     Wire.repeated(room, 9), Wire.float(room, 8), Wire.num(room, 10))
             }
@@ -317,6 +331,23 @@ class ListenTogether(
                     "chat_deleted" -> {
                         val id = Wire.str(f, 1)
                         _state.value = state.value.copy(chat = state.value.chat.filterNot { it.id == id })
+                    }
+                    "chat_edited" -> applyChatEdited(Wire.str(f, 1), cleanChatText(Wire.str(f, 2)) ?: return, Wire.num(f, 3), local = false)
+                    "room_updated" -> {
+                        val title = cleanText(Wire.str(f, 1), 40)
+                        _state.value = state.value.copy(
+                            roomTitle = title.ifBlank { state.value.roomTitle },
+                            listed = Wire.bool(f, 2), controlAll = Wire.bool(f, 3),
+                            allowSuggest = !f.any { it.number == 4 } || Wire.bool(f, 4),
+                        )
+                    }
+                    "room_code_changed" -> {
+                        val code = Wire.str(f, 1)
+                        if (ROOM_CODE.matches(code)) _state.value = state.value.copy(roomCode = code)
+                    }
+                    "room_ended" -> {
+                        val reason = cleanText(Wire.str(f, 1), 40)
+                        leaveInternal(); reportError(if (reason == "host") "Ruang berakhir" else reason)
                     }
                 }
             }
@@ -573,14 +604,16 @@ class ListenTogether(
     fun unblock(name: String) = configure(options.value.copy(blockedNames = options.value.blockedNames.filterNot { it.equals(name.trim(), true) }.toSet()))
 
     // ---------------------------------------------------------------- obrolan ruang
-    /** Sends [raw] to the room's chat; false when nothing was sent (slow mode, offline, bad text). */
-    fun sendChat(raw: String): Boolean {
+    /** Sends [raw] to the room's chat as a reply to [replyTo]; false when nothing was sent (slow mode, offline, bad text). */
+    fun sendChat(raw: String, replyTo: String? = null): Boolean {
         val cur = state.value
         if (!cur.connected || cur.waitingForApproval) { reportError("Belum tersambung ke ruangan."); return false }
         val now = System.currentTimeMillis()
         if (cur.chatReadyAt > now) return false
         val text = cleanChatText(raw) ?: run { reportError("Pesan harus 1–300 karakter."); return false }
-        val ok = send("chat_send", Wire.Writer().string(1, text).string(3, "room").result())
+        val w = Wire.Writer().string(1, text).string(3, "room")
+        replyTo?.takeIf { it.isNotBlank() }?.let { w.string(4, it.take(128)) }
+        val ok = send("chat_send", w.result())
         if (ok) _state.value = state.value.copy(chatReadyAt = now + ROOM_CHAT_GAP_MS, error = null)
         return ok
     }
@@ -589,6 +622,75 @@ class ListenTogether(
         if (!state.value.connected || id.isBlank()) return
         if (send("chat_delete", Wire.Writer().string(1, id).string(2, "room").result()))
             _state.value = state.value.copy(chat = state.value.chat.filterNot { it.id == id })
+    }
+    /** Edits the user's own room message [id] to [raw] (one hour on the server's clock); false when the text is not valid. */
+    fun editChat(id: String, raw: String): Boolean {
+        if (!state.value.connected || id.isBlank()) return false
+        val text = cleanChatText(raw) ?: run { reportError("Pesan harus 1–300 karakter."); return false }
+        val ok = send("chat_edit", Wire.Writer().string(1, id).string(2, text).string(3, "room").result())
+        if (ok) applyChatEdited(id, text, System.currentTimeMillis() + clockOffset, local = true)
+        return ok
+    }
+
+    /** The room's own "Berikutnya" list for the current queue (host: its player's upcoming songs). */
+    fun currentQueue(): List<Song> = state.value.queue
+
+    /** The host puts [song] next in the room's queue (after the playing song). */
+    fun addNext(song: Song) {
+        if (!isHost()) { reportError("Hanya host yang bisa menambah lagu."); return }
+        if (!validSong(song)) { reportError("Pilih lagu YouTube online yang valid."); return }
+        val s = player.state.value
+        if (s.current == null) player.playList(listOf(song), 0, "Listen Together")
+        else player.insert((s.currentIndex + 1).coerceAtMost(s.queue.size), song)
+    }
+
+    /** The host moves the queue song at [from] to [to] and re-sends the queue at once (the monitor also syncs it). */
+    fun reorderQueue(from: Int, to: Int) {
+        if (!isHost()) return
+        moveQueueSong(from, to)
+        val up = upcoming(player.state.value)
+        lastPublishedQueue = up.map { it.id }
+        setStateQueue(up)
+        val track = player.state.value.current ?: return
+        if (validSong(track)) {
+            val w = actionWriter("sync_queue", track.id, fullPosition())
+            up.forEach { song -> w.message(6) { encodeTrack(this, song) } }
+            send("playback_action", w.result())
+        }
+    }
+    /** The host renames the room; false when not host or the name is blank. */
+    fun renameRoom(title: String): Boolean {
+        if (!isHost()) return false
+        val name = cleanText(title, 40)
+        if (name.isBlank()) { reportError("Nama ruang tidak boleh kosong."); return false }
+        return send("room_settings", Wire.Writer().string(1, name).result())
+    }
+    /** The host turns the public listing of "Ruang aktif" on or off. */
+    fun setListed(on: Boolean): Boolean {
+        if (!isHost()) return false
+        return send("room_settings", Wire.Writer().bool(2, on).result())
+    }
+    /** The host lets everyone control playback, or only the host. */
+    fun setControlAll(on: Boolean): Boolean {
+        if (!isHost()) return false
+        return send("room_settings", Wire.Writer().bool(3, on).result())
+    }
+    /** The host allows or stops song requests from members. */
+    fun setAllowSuggest(on: Boolean): Boolean {
+        if (!isHost()) return false
+        return send("room_settings", Wire.Writer().bool(4, on).result())
+    }
+    /** The host ends the room for everyone. */
+    fun endRoom(): Boolean {
+        if (!isHost()) return false
+        val ok = send("room_end")
+        if (ok) leaveInternal()
+        return ok
+    }
+    /** The host gets a fresh room code; members stay in the room. */
+    fun newRoomCode(): Boolean {
+        if (!isHost()) return false
+        return send("room_new_code")
     }
 
     // ---------------------------------------------------------------- host controls
@@ -707,14 +809,16 @@ class ListenTogether(
         _publicChat.value = ListenPublicChatState()
     }
 
-    /** Sends [raw] to Obrolan umum; false when nothing was sent. */
-    fun sendPublicChat(raw: String): Boolean {
+    /** Sends [raw] to Obrolan umum as a reply to [replyTo]; false when nothing was sent. */
+    fun sendPublicChat(raw: String, replyTo: String? = null): Boolean {
         val now = System.currentTimeMillis()
         val cur = _publicChat.value
         if (!cur.connected) { _publicChat.value = cur.copy(error = "Obrolan umum belum tersambung."); return false }
         if (cur.readyAt > now) return false
         val text = cleanChatText(raw) ?: run { _publicChat.value = cur.copy(error = "Pesan harus 1–300 karakter."); return false }
-        val ok = sendPublic("chat_send", Wire.Writer().string(1, text).string(3, "global").result())
+        val w = Wire.Writer().string(1, text).string(3, "global")
+        replyTo?.takeIf { it.isNotBlank() }?.let { w.string(4, it.take(128)) }
+        val ok = sendPublic("chat_send", w.result())
         if (ok) _publicChat.value = _publicChat.value.copy(readyAt = now + PUBLIC_CHAT_GAP_MS, error = null)
         return ok
     }
@@ -723,6 +827,14 @@ class ListenTogether(
         if (id.isBlank() || !_publicChat.value.connected) return
         if (sendPublic("chat_delete", Wire.Writer().string(1, id).string(2, "global").result()))
             _publicChat.value = _publicChat.value.copy(messages = _publicChat.value.messages.filterNot { it.id == id })
+    }
+    /** Edits the user's own message [id] in Obrolan umum to [raw]; false when the text is not valid. */
+    fun editPublicChat(id: String, raw: String): Boolean {
+        if (id.isBlank() || !_publicChat.value.connected) return false
+        val text = cleanChatText(raw) ?: run { _publicChat.value = _publicChat.value.copy(error = "Pesan harus 1–300 karakter."); return false }
+        val ok = sendPublic("chat_edit", Wire.Writer().string(1, id).string(2, text).string(3, "global").result())
+        if (ok) applyChatEdited(id, text, System.currentTimeMillis() + clockOffset, local = true)
+        return ok
     }
 
     override fun close() { if (!closed) { closePublicChat(); leaveInternal(); closed = true; job.cancel() } }
@@ -750,6 +862,7 @@ class ListenTogether(
                 val id = Wire.str(f, 1)
                 _publicChat.value = _publicChat.value.copy(messages = _publicChat.value.messages.filterNot { it.id == id })
             }
+            "chat_edited" -> applyChatEdited(Wire.str(f, 1), Wire.str(f, 2), Wire.num(f, 3), local = false)
             "presence" -> _publicChat.value = _publicChat.value.copy(online = Wire.num(f, 1).coerceIn(0, 100_000).toInt())
             "pong" -> if (Wire.num(f, 1) == chatPingTime) chatLastPongAt = System.currentTimeMillis()
             "error" -> {
@@ -797,13 +910,35 @@ class ListenTogether(
         val id = runCatching { identifier(Wire.str(f, 1)) }.getOrNull() ?: return null
         val text = cleanText(Wire.str(f, 4), MAX_CHAT_LEN)
         if (text.isBlank()) return null
+        val replyId = cleanText(Wire.str(f, 6), 128)
+        val reply = replyId.takeIf { it.isNotBlank() }?.let {
+            ListenReply(it, cleanText(Wire.str(f, 7), 40), cleanText(Wire.str(f, 8), 80))
+        }
+        val edited = Wire.num(f, 9).takeIf { it > 0 }
         return ListenChatMsg(
             id = id,
             userId = cleanText(Wire.str(f, 2), 128),
             userName = cleanText(Wire.str(f, 3), 40),
             text = text,
             ts = Wire.num(f, 5).coerceIn(0, 253_402_300_799_999L),
+            reply = reply,
+            edited = edited,
         )
+    }
+
+    /** Applies an edit (the server's chat_edited or this phone's own accepted edit). */
+    private fun applyChatEdited(id: String, text: String, edited: Long, local: Boolean) {
+        val clean = cleanChatText(text) ?: return
+        val quote = cleanChatText(clean)?.let { if (it.length <= 80) it else it.take(79).trimEnd() + "…" } ?: return
+        fun apply(msgs: List<ListenChatMsg>) = msgs.map { m ->
+            when {
+                m.id == id -> if (m.text == clean && (local || m.edited == edited)) m else m.copy(text = clean, edited = edited)
+                m.reply?.id == id && m.reply.text != quote -> m.copy(reply = m.reply.copy(text = quote))
+                else -> m
+            }
+        }
+        if (state.value.chat.any { it.id == id }) _state.value = state.value.copy(chat = apply(state.value.chat))
+        if (_publicChat.value.messages.any { it.id == id }) _publicChat.value = _publicChat.value.copy(messages = apply(_publicChat.value.messages))
     }
 
     private fun blocked(name: String) = options.value.blockedNames.any { it.equals(name.trim(), true) }

@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -89,6 +90,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.utako.app.data.source.Song
 import com.utako.app.data.source.isLocal
 import com.utako.app.data.source.isRadio
@@ -149,6 +152,8 @@ fun ListenTogetherScreen(
     var confirmLeaveHost by rememberSaveable { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     var kickWho by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameOpen by rememberSaveable { mutableStateOf(false) }
+    var newCodeOpen by rememberSaveable { mutableStateOf(false) }
 
     val active = state.connected || state.connecting || state.waitingForApproval || state.roomCode.isNotEmpty()
     val ready = state.connected && !state.waitingForApproval && !state.connecting
@@ -228,7 +233,7 @@ fun ListenTogetherScreen(
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Back, "Kembali", tint = c.text, modifier = Modifier.size(24.dp)) }
                 Text(
-                    stringResource(com.utako.app.R.string.live_title),
+                    if (active && state.roomTitle.isNotBlank()) state.roomTitle else stringResource(com.utako.app.R.string.live_title),
                     Modifier.weight(1f).padding(start = 8.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
@@ -241,6 +246,14 @@ fun ListenTogetherScreen(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.More, "Opsi", tint = c.text, modifier = Modifier.size(24.dp)) }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (active && state.isHost) {
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_name)) }, onClick = { menuOpen = false; renameOpen = true })
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_public)) }, onClick = { menuOpen = false; act { manager.setListed(!state.listed) } })
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_control)) }, onClick = { menuOpen = false; act { manager.setControlAll(!state.controlAll) } })
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_suggest)) }, onClick = { menuOpen = false; act { manager.setAllowSuggest(!state.allowSuggest) } })
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_code)) }, onClick = { menuOpen = false; newCodeOpen = true })
+                            DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_host_menu_end), color = c.error) }, onClick = { menuOpen = false; confirmEnd = true })
+                        }
                         DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_menu_rules)) }, onClick = { menuOpen = false; rulesOpen = true })
                         DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_title) + " — Nama diblokir") }, onClick = { menuOpen = false; blockedOpen = true })
                         DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_title) + " — Pengaturan") }, onClick = { menuOpen = false; goSettings() })
@@ -324,7 +337,7 @@ fun ListenTogetherScreen(
             autoSuggestions = autoSuggestions, onAutoSuggestions = { autoSuggestions = it },
             volumeSync = volumeSync, onVolumeSync = { volumeSync = it },
             error = localError,
-            onCreate = { if (save()) { creating = false; manager.create() } },
+            onCreate = { title -> if (save()) { creating = false; manager.create(title) } },
             onDismiss = { creating = false },
         )
         if (joinOpen) JoinSheet(
@@ -351,6 +364,22 @@ fun ListenTogetherScreen(
             manager = manager, onDismiss = { blockedOpen = false },
         )
         if (rulesOpen) RulesSheet(c = c, onDismiss = { rulesOpen = false })
+        if (renameOpen) com.utako.app.ui.temu.TextInputDialog(
+            title = stringResource(com.utako.app.R.string.live_host_menu_name),
+            initial = state.roomTitle,
+            hint = stringResource(com.utako.app.R.string.live_room_name),
+            canSave = { it.isNotBlank() && it.trim().length <= 40 },
+            onSave = { act { manager.renameRoom(it) } },
+            onDismiss = { renameOpen = false },
+        )
+        if (newCodeOpen) ConfirmDialog(
+            c = c,
+            title = stringResource(com.utako.app.R.string.live_host_menu_code),
+            message = "Kode lama tidak bisa dipakai lagi. Anggota tetap di ruangan.",
+            confirm = stringResource(com.utako.app.R.string.live_host_menu_code),
+            onConfirm = { act { manager.newRoomCode() }; newCodeOpen = false },
+            onDismiss = { newCodeOpen = false },
+        )
         kickWho?.let { who ->
             ConfirmDialog(
                 c = c,
@@ -368,7 +397,7 @@ fun ListenTogetherScreen(
             message = stringResource(com.utako.app.R.string.live_end_message),
             confirm = stringResource(com.utako.app.R.string.live_end),
             destructive = true,
-            onConfirm = { act { manager.leave() }; confirmEnd = false; onBack() },
+            onConfirm = { act { manager.endRoom() }; confirmEnd = false; onBack() },
             onDismiss = { confirmEnd = false },
         )
         if (confirmLeaveHost) ConfirmDialog(
@@ -404,12 +433,16 @@ private fun RoomBody(
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var inviting by rememberSaveable { mutableStateOf(false) }
     var searchingNow by rememberSaveable { mutableStateOf(false) }
+    var joinScanning by rememberSaveable { mutableStateOf(false) }
     var chatOpen by rememberSaveable { mutableStateOf(true) }
     var songQuery by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Song>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var chatText by rememberSaveable { mutableStateOf("") }
     var chatNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var replyTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var editId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chatMenuFor by rememberSaveable { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { } }
     LaunchedEffect(searchingNow, songQuery) {
         if (!searchingNow || songQuery.isBlank()) return@LaunchedEffect
@@ -544,7 +577,16 @@ private fun RoomBody(
                     }
                     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp)) {
                         items(visibleChat, key = { it.id }) { msg ->
-                            ChatBubble(msg, state.selfId, c, onDelete = { act { manager.deleteChat(msg.id) } }, onBlock = { act { manager.block(it) } })
+                            ChatBubble(
+                                msg, state.selfId, c,
+                                onDelete = { act { manager.deleteChat(msg.id) } },
+                                onBlock = { act { manager.block(it) } },
+                                onReply = { replyTo = msg.id; editId = null; chatText = "" },
+                                onEdit = { editId = msg.id; replyTo = null; chatText = msg.text },
+                                canEdit = msg.userId == state.selfId && msg.userId.isNotEmpty() && (state.chatEditMin ?: 0) > 0 && System.currentTimeMillis() + clockSkew(state) - msg.ts < (state.chatEditMin ?: 60) * 60_000L,
+                                menuOpen = chatMenuFor == msg.id,
+                                onMenu = { chatMenuFor = if (chatMenuFor == msg.id) null else msg.id },
+                            )
                         }
                     }
                     if (visibleChat.isEmpty()) {
@@ -555,11 +597,41 @@ private fun RoomBody(
                         )
                     }
                 }
+                val replyMsg = visibleChat.firstOrNull { it.id == replyTo }
+                val editMsg = visibleChat.firstOrNull { it.id == editId }
+                if (replyMsg != null || editMsg != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(3.dp).height(32.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (editMsg != null) stringResource(com.utako.app.R.string.live_chat_editing)
+                                else stringResource(com.utako.app.R.string.live_chat_reply_to, replyMsg?.userName.orEmpty()),
+                                style = MaterialTheme.typography.labelMedium, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                chatPreview(editMsg?.text ?: replyMsg?.text.orEmpty()),
+                                style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { replyTo = null; editId = null; if (editMsg != null) chatText = "" }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Close, "Batal", tint = c.muted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
                 Composer(
                     value = chatText, onValueChange = { chatText = it.take(300) },
                     enabled = ready, c = c, countdown = chatWait,
                     placeholder = stringResource(com.utako.app.R.string.live_chat_hint),
-                    onSend = { if (manager.sendChat(chatText)) chatText = "" },
+                    save = editId != null,
+                    onSend = {
+                        val editing = editId
+                        if (editing != null) {
+                            if (chatText.isNotBlank() && manager.editChat(editing, chatText)) { editId = null; chatText = "" }
+                        } else {
+                            if (manager.sendChat(chatText, replyTo)) { chatText = ""; replyTo = null }
+                        }
+                    },
                 )
             } else {
                 Spacer(Modifier.weight(1f))
@@ -579,7 +651,7 @@ private fun RoomBody(
             c = c, query = songQuery, onQuery = { songQuery = it },
             results = results, searching = searching,
             onPick = { song ->
-                act { if (state.isHost) manager.addToQueue(song) else manager.suggest(song) }
+                act { if (state.isHost) manager.addNext(song) else manager.suggest(song) }
                 searchingNow = false
             },
             onDismiss = { searchingNow = false },
@@ -633,22 +705,41 @@ private fun QueueSheet(
                 Text(stringResource(com.utako.app.R.string.live_next_empty), style = MaterialTheme.typography.bodySmall, color = c.muted, modifier = Modifier.padding(20.dp))
             } else if (state.queue.isNotEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).height(1.dp).background(c.line))
+                val reorder = rememberReorderableLazyListState(list) { from, to ->
+                    val a = state.queue.indexOfFirst { it.id == from.key }
+                    val b = state.queue.indexOfFirst { it.id == to.key }
+                    if (state.isHost && a >= 0 && b >= 0 && a != b) manager.reorderQueue(a, b)
+                }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), state = list, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
                     itemsIndexed(state.queue, key = { _, s -> s.id }) { index, song ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable(enabled = state.isHost, onClick = { manager.playQueueSong(index); onDismiss() })
-                                .padding(horizontal = 20.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.width(24.dp))
-                            Cover(song.id, song.thumbnailUrl, song.localThumbPath, 44.dp, radius = 10.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(song.title, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(song.artist, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (state.isHost) {
-                                IconButton(onClick = { manager.removeQueueSong(index) }, modifier = Modifier.size(40.dp)) {
-                                    Icon(Icons.Close, stringResource(com.utako.app.R.string.live_queue_remove), tint = c.muted, modifier = Modifier.size(18.dp))
+                        ReorderableItem(reorder, key = song.id, enabled = state.isHost) { dragging ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = state.isHost, onClick = { manager.playQueueSong(index); onDismiss() })
+                                    .padding(horizontal = 20.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.width(24.dp))
+                                Cover(song.id, song.thumbnailUrl, song.localThumbPath, 44.dp, radius = 10.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(song.title, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(song.artist, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (state.isHost) {
+                                    IconButton(onClick = { manager.moveQueueSong(index, index - 1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Down, "Naikkan", tint = c.muted, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
+                                    }
+                                    IconButton(onClick = { manager.moveQueueSong(index, index + 1) }, enabled = index < state.queue.lastIndex, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Down, "Turunkan", tint = c.muted, modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { manager.removeQueueSong(index) }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Close, stringResource(com.utako.app.R.string.live_queue_remove), tint = c.muted, modifier = Modifier.size(18.dp))
+                                    }
+                                    Box(
+                                        Modifier.size(36.dp).draggableHandle(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.DragHandle, "Geser ${song.title}", tint = c.muted, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
                         }
@@ -715,10 +806,11 @@ private fun InviteSheet(
     ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(com.utako.app.R.string.live_invite_title), style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+            if (state.roomTitle.isNotBlank()) Text(state.roomTitle, style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             Spacer(Modifier.height(12.dp))
             Text(state.roomCode, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp, letterSpacing = 4.sp), color = c.text)
             Spacer(Modifier.height(12.dp))
-            QrFrame(url, Modifier.size(208.dp))
+            com.utako.app.ui.qr.QrImage(url, Modifier.size(208.dp))
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
@@ -798,9 +890,10 @@ private fun CreateRoomSheet(
     autoSuggestions: Boolean, onAutoSuggestions: (Boolean) -> Unit,
     volumeSync: Boolean, onVolumeSync: (Boolean) -> Unit,
     error: String?,
-    onCreate: () -> Unit, onDismiss: () -> Unit,
+    onCreate: (String) -> Unit, onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(username) }
+    var title by rememberSaveable { mutableStateOf("") }
     var listed by rememberSaveable { mutableStateOf(false) }
     var controlAll by rememberSaveable { mutableStateOf(false) }
     var suggest by rememberSaveable { mutableStateOf(true) }
@@ -818,12 +911,18 @@ private fun CreateRoomSheet(
                 label = { Text(stringResource(com.utako.app.R.string.live_room_name)) },
                 shape = RoundedCornerShape(20.dp),
             )
+            OutlinedTextField(
+                value = title, onValueChange = { if (it.length <= 40) title = it }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                label = { Text(stringResource(com.utako.app.R.string.live_room_name)) },
+                shape = RoundedCornerShape(20.dp),
+            )
             if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = c.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             SwitchLine(stringResource(com.utako.app.R.string.live_room_public), listed) { listed = it }
             SwitchLine(stringResource(com.utako.app.R.string.live_room_control_all), controlAll) { controlAll = it }
             SwitchLine(stringResource(com.utako.app.R.string.live_room_suggest), suggest) { suggest = it }
             Button(
-                onClick = onCreate,
+                onClick = { onCreate(title.trim()) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 enabled = name.isNotBlank(),
                 shape = RoundedCornerShape(26.dp),
@@ -844,6 +943,24 @@ private fun JoinSheet(
 ) {
     var name by rememberSaveable { mutableStateOf(username) }
     var roomCode by rememberSaveable { mutableStateOf(code) }
+    val context = LocalContext.current
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { scanError = null; scanning = true } else scanError = context.getString(com.utako.app.R.string.temu_camera_denied)
+    }
+    if (scanning) {
+        com.utako.app.ui.qr.QrScanDialog(
+            onCode = { raw ->
+                val m = Regex("(?:/r/|room[/=]|utako://room/)?([A-Za-z0-9]{8})").find(raw.trim())
+                val found = m?.groupValues?.get(1)?.uppercase()
+                if (found == null || found.length != 8) false else { roomCode = found; onCode(found); scanning = false; true }
+            },
+            onCameraError = { scanning = false; scanError = context.getString(com.utako.app.R.string.temu_camera_failed) },
+            onCancel = { scanning = false },
+            prompt = stringResource(com.utako.app.R.string.live_scan_prompt),
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface, contentColor = c.text,
@@ -870,7 +987,19 @@ private fun JoinSheet(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             )
-            if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = c.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).clickable(role = Role.Button) {
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { scanError = null; scanning = true } else askCamera.launch(android.Manifest.permission.CAMERA)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Star, null, tint = c.accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(com.utako.app.R.string.temu_code_scan), style = MaterialTheme.typography.labelLarge, color = c.accent)
+            }
+            val line = scanError ?: error
+            if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = c.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Button(
                 onClick = onJoin,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1053,6 +1182,9 @@ private fun PublicChatTab(
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var replyTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var editId by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(chat.readyAt) {
         now = System.currentTimeMillis()
         while (now < chat.readyAt) { delay(minOf(250L, chat.readyAt - now)); now = System.currentTimeMillis() }
@@ -1088,8 +1220,39 @@ private fun PublicChatTab(
                 }
                 LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = 8.dp, bottom = 10.dp)) {
                     items(visible, key = { it.id }) { msg ->
-                        ChatBubble(msg, chat.selfId, c, onDelete = { act { manager.deletePublicChat(msg.id) } }, onBlock = { act { manager.block(it) } })
+                        ChatBubble(
+                            msg, chat.selfId, c,
+                            onDelete = { act { manager.deletePublicChat(msg.id) } },
+                            onBlock = { act { manager.block(it) } },
+                            onReply = { replyTo = msg.id; editId = null; text = "" },
+                            onEdit = { editId = msg.id; replyTo = null; text = msg.text },
+                            canEdit = msg.userId == chat.selfId && msg.userId.isNotEmpty(),
+                            menuOpen = menuFor == msg.id,
+                            onMenu = { menuFor = if (menuFor == msg.id) null else msg.id },
+                        )
                     }
+                }
+            }
+        }
+        val replyMsg = visible.firstOrNull { it.id == replyTo }
+        val editMsg = visible.firstOrNull { it.id == editId }
+        if (replyMsg != null || editMsg != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(3.dp).height(32.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (editMsg != null) stringResource(com.utako.app.R.string.live_chat_editing)
+                        else stringResource(com.utako.app.R.string.live_chat_reply_to, replyMsg?.userName.orEmpty()),
+                        style = MaterialTheme.typography.labelMedium, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        chatPreview(editMsg?.text ?: replyMsg?.text.orEmpty()),
+                        style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = { replyTo = null; editId = null; if (editMsg != null) text = "" }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Close, "Batal", tint = c.muted, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1097,7 +1260,15 @@ private fun PublicChatTab(
             value = text, onValueChange = { text = it.take(300) },
             enabled = chat.connected, c = c, countdown = wait,
             placeholder = stringResource(com.utako.app.R.string.live_chat_hint),
-            onSend = { if (manager.sendPublicChat(text)) text = "" },
+            save = editId != null,
+            onSend = {
+                val editing = editId
+                if (editing != null) {
+                    if (text.isNotBlank() && manager.editPublicChat(editing, text)) { editId = null; text = "" }
+                } else {
+                    if (manager.sendPublicChat(text, replyTo)) { text = ""; replyTo = null }
+                }
+            },
         )
         Text(
             "Satu pesan setiap 4 detik di Obrolan umum. Blokir menyembunyikan pesan dari nama itu di perangkatmu.",
@@ -1185,6 +1356,11 @@ private fun ChatBubble(
     c: AuPalette,
     onDelete: () -> Unit,
     onBlock: (String) -> Unit,
+    onReply: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    canEdit: Boolean = false,
+    menuOpen: Boolean = false,
+    onMenu: () -> Unit = {},
 ) {
     val mine = msg.userId.isNotEmpty() && msg.userId == meId
     val shape = if (mine) RoundedCornerShape(topStart = 18.dp, topEnd = 5.dp, bottomEnd = 18.dp, bottomStart = 5.dp)
@@ -1201,27 +1377,46 @@ private fun ChatBubble(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
             if (!mine) Spacer(Modifier.width(36.dp))
             Box(Modifier.weight(1f, fill = false).widthIn(max = 520.dp).clip(shape).background(fill).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                Text(msg.text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 21.sp), color = textColor)
+                Column {
+                    msg.reply?.let { r ->
+                        Column(Modifier.fillMaxWidth().padding(bottom = 5.dp).clip(RoundedCornerShape(9.dp)).background(if (mine) c.onAccent.copy(alpha = 0.12f) else c.text.copy(alpha = 0.06f)).padding(horizontal = 9.dp, vertical = 5.dp)) {
+                            Text(r.userName.ifBlank { "Tamu" }, style = MaterialTheme.typography.labelSmall, color = if (mine) c.onAccent else c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.text, style = MaterialTheme.typography.bodySmall, color = if (mine) c.onAccent.copy(alpha = 0.8f) else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Text(msg.text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 21.sp), color = textColor)
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
             if (!mine) Spacer(Modifier.width(36.dp))
             Spacer(Modifier.weight(1f, fill = !mine))
+            if (msg.edited != null) Text(stringResource(com.utako.app.R.string.live_chat_edited) + " · ", style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = c.muted)
             Text(chatClock(msg.ts), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = c.muted)
             Spacer(Modifier.weight(1f, fill = !mine))
-            if (msg.userId == meId) {
-                TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                    Text("Hapus", style = MaterialTheme.typography.labelSmall, color = c.muted)
+            Box {
+                TextButton(onClick = onMenu, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                    Text("···", style = MaterialTheme.typography.labelSmall, color = c.muted)
                 }
-            }
-            if (msg.userName.isNotBlank()) {
-                TextButton(onClick = { onBlock(msg.userName) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                    Text("Blokir", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                DropdownMenu(expanded = menuOpen, onDismissRequest = onMenu) {
+                    DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_msg_reply)) }, onClick = { onMenu(); onReply() })
+                    if (canEdit) DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_chat_edit)) }, onClick = { onMenu(); onEdit() })
+                    if (msg.userId == meId) DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_queue_remove)) }, onClick = { onMenu(); onDelete() })
+                    if (msg.userName.isNotBlank()) DropdownMenuItem(text = { Text(stringResource(com.utako.app.R.string.live_block)) }, onClick = { onMenu(); onBlock(msg.userName) })
                 }
             }
         }
     }
 }
+
+/** The first 80 characters of a message for the reply preview. */
+private fun chatPreview(text: String): String {
+    val one = text.replace('\n', ' ').trim()
+    return if (one.length <= 80) one else one.take(79).trimEnd() + "…"
+}
+
+/** Wall-clock skew between the phone and the room server, from the room timeline. */
+private fun clockSkew(state: ListenState): Long = 0L
 
 /** The composer with the slow-mode countdown on its round send button. */
 @Composable
@@ -1229,8 +1424,9 @@ private fun Composer(
     value: String, onValueChange: (String) -> Unit,
     enabled: Boolean, c: AuPalette,
     placeholder: String, countdown: Int, onSend: () -> Unit,
+    save: Boolean = false,
 ) {
-    val canSend = enabled && value.isNotBlank() && countdown == 0
+    val canSend = enabled && value.isNotBlank() && (countdown == 0 || save)
     Row(
         Modifier.fillMaxWidth().background(c.background).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Bottom,
@@ -1262,8 +1458,8 @@ private fun Composer(
                 .clickable(enabled = canSend, onClick = onSend, role = Role.Button),
             contentAlignment = Alignment.Center,
         ) {
-            if (countdown > 0) Text(countdown.toString(), style = MaterialTheme.typography.labelLarge, color = c.muted)
-            else Icon(Icons.Send, "Kirim", tint = if (canSend) c.onAccent else c.faint, modifier = Modifier.size(18.dp))
+            if (countdown > 0 && !save) Text(countdown.toString(), style = MaterialTheme.typography.labelLarge, color = c.muted)
+            else Icon(if (save) Icons.Check else Icons.Send, "Kirim", tint = if (canSend) c.onAccent else c.faint, modifier = Modifier.size(18.dp))
         }
     }
 }

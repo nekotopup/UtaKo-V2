@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <!-- "On this phone": plays the music files already on the phone; asked for only when that tab is opened -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <!-- QR code scanning (Dengar Bersama / Titik Temu invite): asked for only when scanning -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Android 12 and older have no separate music permission -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <!-- poster and share pictures: saving on Android 8 and 9 (10+ needs no permission) -->

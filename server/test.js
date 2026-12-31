@@ -254,7 +254,39 @@ async function run() {
     // Setelah jeda slow mode host (1 detik), host bisa mengirim lagi di obrolan ruang.
     await new Promise((r) => setTimeout(r, CHAT_ROOM_GAP_MS + 100));
     a.send("chat_send", new Writer().str(1, "pesan proto").str(3, "room").buf());
-    await a.next("chat_message", (m) => str(m.fields, 4) === "pesan proto");
+    const hostSecond = await a.next("chat_message", (m) => str(m.fields, 4) === "pesan proto");
+    const hostSecondId = str(hostSecond.fields, 1);
+
+    // 8. Balasan (reply) dan edit pesan di obrolan ruang.
+    await new Promise((r) => setTimeout(r, CHAT_ROOM_GAP_MS + 100));
+    a.send("chat_send", new Writer().str(1, "balasan proto").str(3, "room").str(4, hostSecondId).buf());
+    const replied = await a.next("chat_message", (m) => str(m.fields, 4) === "balasan proto");
+    assert.equal(str(replied.fields, 6), hostSecondId);
+    assert.equal(str(replied.fields, 7), "Host");
+    assert.equal(str(replied.fields, 8), "pesan proto");
+
+    a.send("chat_edit", new Writer().str(1, hostSecondId).str(2, "pesan diedit").str(3, "room").buf());
+    const edited = await a.next("chat_edited", (m) => str(m.fields, 1) === hostSecondId);
+    assert.equal(str(edited.fields, 2), "pesan diedit");
+    assert.ok(num(edited.fields, 3) > 0);
+
+    // 9. Host: ganti nama, pengaturan, kode baru, lalu akhiri ruang.
+    a.send("room_settings", new Writer().str(1, "Nama Baru").vint(2, 1).vint(3, 1).vint(4, 0).buf());
+    const updated = await a.next("room_updated");
+    assert.equal(str(updated.fields, 1), "Nama Baru");
+    assert.equal(num(updated.fields, 2), 1);
+    assert.equal(num(updated.fields, 3), 1);
+    assert.equal(num(updated.fields, 4), 0);
+
+    a.send("room_new_code", new Writer().buf());
+    const codeChanged = await a.next("room_code_changed");
+    const newCode = str(codeChanged.fields, 1);
+    assert.equal(newCode.length, 8);
+    assert.notEqual(newCode, code);
+
+    a.send("room_end", new Writer().buf());
+    const ended = await a.next("room_ended");
+    assert.equal(str(ended.fields, 1), "host");
 
     a.close(); b.close(); c.close();
 }

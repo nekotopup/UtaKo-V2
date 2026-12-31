@@ -656,6 +656,8 @@ internal fun InviteSheet(info: TemuInfo, onDismiss: () -> Unit) {
                 color = c.text,
                 maxLines = 1,
             )
+            Spacer(Modifier.height(18.dp))
+            com.utako.app.ui.qr.QrImage(link, Modifier.size(208.dp))
             Spacer(Modifier.height(22.dp))
             SheetButton(stringResource(R.string.temu_invite_share), modifier = Modifier.padding(horizontal = 20.dp)) { shareLink(context, link, info.code) }
             Spacer(Modifier.height(10.dp))
@@ -749,8 +751,36 @@ internal fun JoinCodeAlert(busy: Boolean, error: String?, onSubmit: (String) -> 
     val typed = TemuCodes.parse(text)
     val invalid = typed == null && text.count { it.isLetterOrDigit() } >= TemuCodes.LENGTH
     val focus = remember { FocusRequester() }
+    val context = LocalContext.current
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { scanError = null; scanning = true } else scanError = context.getString(R.string.temu_camera_denied)
+    }
+    fun startScan() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            scanError = null; scanning = true
+        } else askCamera.launch(android.Manifest.permission.CAMERA)
+    }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val submit: () -> Unit = { if (!busy) typed?.let { onSubmit(it) } }
+    if (scanning) {
+        com.utako.app.ui.qr.QrScanDialog(
+            onCode = { raw ->
+                val code = TemuCodes.parse(raw)
+                if (code == null) false else {
+                    text = code
+                    onEdit()
+                    scanning = false
+                    if (!busy) onSubmit(code)
+                    true
+                }
+            },
+            onCameraError = { scanning = false; scanError = context.getString(R.string.temu_camera_failed) },
+            onCancel = { scanning = false },
+            prompt = stringResource(R.string.temu_scan_prompt),
+        )
+    }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         containerColor = IosPop.solid(c.dark),
@@ -768,6 +798,7 @@ internal fun JoinCodeAlert(busy: Boolean, error: String?, onSubmit: (String) -> 
                 )
                 val line = when {
                     busy -> stringResource(R.string.social_err_later)
+                    scanError != null -> scanError
                     error != null -> error
                     invalid -> stringResource(R.string.temu_code_invalid)
                     else -> null
@@ -781,13 +812,13 @@ internal fun JoinCodeAlert(busy: Boolean, error: String?, onSubmit: (String) -> 
                     modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(top = 6.dp),
                 )
                 Row(
-                    Modifier.align(Alignment.CenterHorizontally).heightIn(min = 32.dp).padding(top = 4.dp),
+                    Modifier.align(Alignment.CenterHorizontally).heightIn(min = 32.dp).padding(top = 4.dp).clickable(role = Role.Button) { if (!busy) startScan() },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     M3Icon(AuIcons.Qr, null, tint = c.accent, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.temu_code_hint), style = Ts.rowTitleSmall, color = c.accent)
+                    Text(stringResource(R.string.temu_code_scan), style = Ts.rowTitleSmall, color = c.accent)
                 }
             }
         },

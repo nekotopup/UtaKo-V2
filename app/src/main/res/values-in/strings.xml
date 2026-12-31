@@ -161,6 +161,17 @@
     <string name="live_chat_empty">Belum ada pesan.</string>
     <string name="live_chat_connecting">MenyambungÃ¢â‚¬Â¦</string>
     <string name="live_chat_bad_text">Pesan harus 1Ã¢â‚¬â€œ300 karakter, maksimal 5 baris.</string>
+    <string name="live_chat_reply_to">Membalas @%1$s</string>
+    <string name="live_chat_edit">Edit</string>
+    <string name="live_chat_editing">Edit pesan</string>
+    <string name="live_chat_edited">diedit</string>
+    <string name="live_chat_save_edit">Simpan</string>
+    <string name="live_chat_edit_late">Pesan hanya bisa diedit dalam 1 jam.</string>
+    <string name="live_chat_edit_closed">Waktu untuk mengedit pesan ini sudah habis.</string>
+    <string name="live_chat_edit_not_yours">Kamu hanya bisa mengedit pesan sendiri.</string>
+    <string name="live_chat_edit_gone">Pesan ini sudah tidak ada.</string>
+    <string name="live_chat_quote_gone">Pesan aslinya sudah tidak ada.</string>
+    <string name="live_chat_you">Kamu</string>
     <string name="live_msg_reply">Balas</string>
     <string name="live_msg_copy">Salin</string>
     <string name="live_msg_copied">Pesan disalin</string>

@@ -144,13 +144,21 @@ function cleanChatText(raw) {
     return Array.from(out).length > CHAT_MAX_LEN ? "" : out;
 }
 function pbChatMsg(m) {
-    return new PbWriter().string(1, m.id).string(2, m.userId).string(3, m.userName).string(4, m.text).varintField(5, m.ts).result();
+    const w = new PbWriter().string(1, m.id).string(2, m.userId).string(3, m.userName).string(4, m.text).varintField(5, m.ts);
+    if (m.reply) w.string(6, m.reply.id || "").string(7, m.reply.userName || "").string(8, m.reply.text || "");
+    if (m.edited) w.varintField(9, m.edited);
+    return w.result();
 }
 function pbChatHistory(channel, msgs, selfId) {
     const w = new PbWriter().string(1, channel);
     for (const m of msgs) w.bytes(2, pbChatMsg(m));
     if (selfId) w.string(3, selfId);
     return w.result();
+}
+function cleanChatQuote(raw) {
+    const s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    return Array.from(s).slice(0, 80).join("");
 }
 
 function validSong(s) {
@@ -414,6 +422,9 @@ class LiveServer {
             case "create_room": this.protoCreate(ws, pbParse(env.payload)); break;
             case "join_room": this.protoJoin(ws, pbParse(env.payload)); break;
             case "leave_room": this.leave(ws); break;
+            case "room_settings": this.protoRoomSettings(ws, pbParse(env.payload)); break;
+            case "room_end": this.protoRoomEnd(ws); break;
+            case "room_new_code": this.protoRoomNewCode(ws); break;
             case "ping": this.protoPing(ws, pbParse(env.payload)); break;
             case "request_sync": this.protoSyncState(ws); break;
             case "playback_action": this.protoPlayback(ws, pbParse(env.payload)); break;
@@ -433,6 +444,7 @@ class LiveServer {
             case "chat_history": this.protoChatHistory(ws, pbParse(env.payload)); break;
             case "chat_send": this.protoChatSend(ws, pbParse(env.payload)); break;
             case "chat_delete": this.protoChatDelete(ws, pbParse(env.payload)); break;
+            case "chat_edit": this.protoChatEdit(ws, pbParse(env.payload)); break;
             default: this.sendProtoError(ws, "bad_request", "Tipe pesan tidak dikenal.");
         }
     }
@@ -443,11 +455,55 @@ class LiveServer {
         const clean = (s) => String(s || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
         const name = clean(pbStr(f, 1)) || clean(u.user.name) || "Tamu";
         u.user.name = name;
-        const room = new Room(u.user, name, false);
+        const room = new Room(u.user, clean(pbStr(f, 2)) || name, false);
         this.rooms.set(room.id, room);
         this.byCode.set(room.code, room.id);
         u.roomId = room.id;
-        this.sendProto(ws, "room_created", new PbWriter().string(1, room.code).string(2, room.id).string(3, room.id).result());
+        this.sendProto(ws, "room_created", new PbWriter().string(1, room.code).string(2, room.id).string(3, room.id).string(4, room.title).result());
+    }
+
+    protoRoomSettings(ws, f) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || !u) return;
+        if (room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya host yang bisa mengubah pengaturan ruang."); return; }
+        const name = String(pbStr(f, 1) || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+        if (name) room.title = name;
+        if (f.some((x) => x.n === 2)) room.isPublic = pbBool(f, 2);
+        if (f.some((x) => x.n === 3)) room.control = pbBool(f, 3) ? "all" : "host";
+        if (f.some((x) => x.n === 4)) room.allowSuggest = pbBool(f, 4);
+        this.broadcastProto(room, "room_updated", new PbWriter().string(1, room.title).bool(2, room.isPublic).bool(3, room.control === "all").bool(4, room.allowSuggest).result(), null);
+        this.broadcast(room, { t: "room.settings", name: room.title, public: room.isPublic, control: room.control, allowSuggest: room.allowSuggest }, null);
+    }
+
+    protoRoomEnd(ws) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || !u) return;
+        if (room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya host yang bisa mengakhiri ruang."); return; }
+        room.endedAt = now();
+        this.broadcastProto(room, "room_ended", new PbWriter().string(1, "host").result(), null);
+        this.broadcast(room, { t: "room.ended", reason: "host" }, null);
+        this.rooms.delete(room.id);
+        this.byCode.delete(room.code);
+        for (const [sock] of this.sockets) {
+            const su = this.sockets.get(sock);
+            if (su && su.roomId === room.id) su.roomId = null;
+        }
+    }
+
+    protoRoomNewCode(ws) {
+        const room = this.roomOf(ws);
+        const u = this.sockets.get(ws);
+        if (!room || !u) return;
+        if (room.host !== u.user.id) { this.sendProtoError(ws, "forbidden", "Hanya host yang bisa mengganti kode."); return; }
+        let next = code();
+        while (this.byCode.has(next)) next = code();
+        this.byCode.delete(room.code);
+        room.code = next;
+        this.byCode.set(next, room.id);
+        this.broadcastProto(room, "room_code_changed", new PbWriter().string(1, next).result(), null);
+        this.broadcast(room, { t: "room.code", code: next }, null);
     }
 
     protoJoin(ws, f) {
@@ -460,6 +516,7 @@ class LiveServer {
         const roomId = this.byCode.get(code);
         const room = roomId ? this.rooms.get(roomId) : null;
         if (!room || room.endedAt) { this.sendProtoError(ws, "not_found", "Ruang tidak ditemukan."); return; }
+        if (room.members.size >= 10) { this.sendProtoError(ws, "full", "Ruang ini sudah penuh."); return; }
         u.user.name = name;
         if (u.roomId) this.leave(ws);
         const hostWs = this.socketOfUser(room.host);
@@ -518,6 +575,7 @@ class LiveServer {
         w.bool(5, room.play.playing).varintField(6, room.play.pos).varintField(7, room.play.updatedAt)
             .float(8, room.volume).varintField(10, room.revision);
         for (const song of room.queue) w.bytes(9, pbTrack(song));
+        w.string(11, room.title).bool(12, room.isPublic).bool(13, room.control === "all").bool(14, room.allowSuggest);
         return w.result();
     }
 
@@ -682,12 +740,15 @@ class LiveServer {
         const channel = pbStr(f, 3) || (u.roomId ? "room" : "global");
         const text = cleanChatText(pbStr(f, 1));
         if (!text) { this.sendProtoError(ws, "bad_request", "Pesan harus 1–300 karakter."); return; }
+        const replyId = pbStr(f, 4);
         const t = now();
         if (channel === "global") {
             if (!this.globalSubs.has(ws)) { this.sendProtoError(ws, "forbidden", "Gabung obrolan umum dulu."); return; }
             if (t - (u.lastChatGlobal || 0) < CHAT_GLOBAL_GAP_MS) { this.sendProtoError(ws, "slow_mode", "Terlalu cepat. Tunggu beberapa detik."); return; }
             u.lastChatGlobal = t;
+            const reply = replyId ? this.globalChat.find((m) => m.id === replyId) : null;
             const msg = { id: id(), userId: u.user.id, userName: u.user.name, text, ts: t };
+            if (reply) msg.reply = { id: reply.id, userName: reply.userName, text: cleanChatQuote(reply.text) };
             this.pushGlobalChat(msg);
             this.broadcastGlobalProto("chat_message", pbChatMsg(msg));
             this.broadcastGlobalJson({ t: "chat.msg", ch: "global", ...msg });
@@ -697,11 +758,43 @@ class LiveServer {
         if (!room) { this.sendProtoError(ws, "not_found", "Tidak berada di ruangan."); return; }
         if (t - (u.lastChatRoom || 0) < CHAT_ROOM_GAP_MS) { this.sendProtoError(ws, "slow_mode", "Terlalu cepat. Tunggu sebentar."); return; }
         u.lastChatRoom = t;
+        const reply = replyId ? room.chat.find((m) => m.id === replyId) : null;
         const msg = { id: id(), userId: u.user.id, userName: u.user.name, text, ts: t };
+        if (reply) msg.reply = { id: reply.id, userName: reply.userName, text: cleanChatQuote(reply.text) };
         room.chat.push(msg);
         if (room.chat.length > CHAT_MAX) room.chat = room.chat.slice(-CHAT_MAX);
         this.broadcastProto(room, "chat_message", pbChatMsg(msg), null);
         this.broadcast(room, { t: "room.chat.msg", ...msg }, null);
+    }
+
+    protoChatEdit(ws, f) {
+        const u = this.sockets.get(ws);
+        if (!u) return;
+        const channel = pbStr(f, 3) || (u.roomId ? "room" : "global");
+        const id = pbStr(f, 1);
+        const text = cleanChatText(pbStr(f, 2));
+        if (!id) return;
+        if (!text) { this.sendProtoError(ws, "bad_request", "Pesan harus 1–300 karakter."); return; }
+        const list = channel === "global" ? (this.globalSubs.has(ws) ? this.globalChat : null) : (this.roomOf(ws) || {}).chat;
+        if (!list) { this.sendProtoError(ws, channel === "global" ? "forbidden" : "not_found", "Tidak berada di ruangan."); return; }
+        const at = list.findIndex((m) => m.id === id);
+        if (at < 0) { this.sendProtoError(ws, "not_found", "Pesan tidak ditemukan."); return; }
+        if (list[at].userId !== u.user.id) { this.sendProtoError(ws, "not_yours", "Kamu hanya bisa mengedit pesan sendiri."); return; }
+        if (now() - list[at].ts > 60 * 60 * 1000) { this.sendProtoError(ws, "edit_late", "Pesan hanya bisa diedit dalam 1 jam."); return; }
+        const edited = now();
+        const msg = list[at];
+        msg.text = text;
+        msg.edited = edited;
+        const quote = cleanChatQuote(text);
+        for (const m of list) if (m.reply && m.reply.id === id) m.reply.text = quote;
+        if (channel === "global") {
+            this.broadcastGlobalProto("chat_edited", new PbWriter().string(1, id).string(2, text).varintField(3, edited).result());
+            this.broadcastGlobalJson({ t: "chat.edited", ch: "global", id, text, edited });
+        } else {
+            const room = this.roomOf(ws);
+            this.broadcastProto(room, "chat_edited", new PbWriter().string(1, id).string(2, text).varintField(3, edited).result(), null);
+            this.broadcast(room, { t: "room.chat.edited", id, text, edited }, null);
+        }
     }
 
     protoChatDelete(ws, f) {
