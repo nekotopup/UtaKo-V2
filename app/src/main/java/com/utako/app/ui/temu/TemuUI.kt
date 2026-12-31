@@ -113,6 +113,7 @@ internal fun TemuListScreen(
     bottomInset: Dp,
 ) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val c = Au.colors
     val ui = rememberCoroutineScope()
     val state by TemuRepo.list.collectAsState()
@@ -138,7 +139,7 @@ internal fun TemuListScreen(
                 refreshing = true
                 ui.launch {
                     val p = TemuRepo.refreshList(app)
-                    if (p != null) Toasts.show(context.getString(TemuMessages.of(p, TemuPlace.OTHER)), failure = true)
+                    if (p != null) Toasts.show(appContext.getString(TemuMessages.of(p, TemuPlace.OTHER)), failure = true)
                     refreshing = false
                 }
             },
@@ -225,7 +226,7 @@ internal fun TemuListScreen(
                         TemuRepo.rename(app, v)
                         TemuRepo.refreshList(app)
                     } catch (e: TemuException) {
-                        Toasts.show(context.getString(TemuMessages.of(e.problem, TemuPlace.OTHER)), failure = true)
+                        Toasts.show(appContext.getString(TemuMessages.of(e.problem, TemuPlace.OTHER)), failure = true)
                     }
                 }
             },
@@ -359,6 +360,7 @@ private fun TemuPageContent(
     onSavePlaylist: suspend (String, List<Song>) -> Boolean,
 ) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val c = Au.colors
     val ui = rememberCoroutineScope()
     val model = remember(id) { TemuPageModel(app, id, ui) }
@@ -407,7 +409,7 @@ private fun TemuPageContent(
                 refreshing = true
                 ui.launch {
                     model.refresh()
-                    model.problem?.let { Toasts.show(context.getString(TemuMessages.of(it, TemuPlace.PAGE)), failure = true) }
+                    model.problem?.let { Toasts.show(appContext.getString(TemuMessages.of(it, TemuPlace.PAGE)), failure = true) }
                     refreshing = false
                 }
             },
@@ -485,7 +487,7 @@ private fun TemuPageContent(
                                                 menu = false
                                                 ui.launch {
                                                     val ok = onSavePlaylist(queueTitle, tracks)
-                                                    Toasts.show(context.getString(if (ok) R.string.temu_saved_playlist else R.string.social_err_later), failure = !ok)
+                                                    Toasts.show(appContext.getString(if (ok) R.string.temu_saved_playlist else R.string.social_err_later), failure = !ok)
                                                 }
                                             },
                                             icon = AuIcons.PlaylistAdd,
@@ -498,7 +500,7 @@ private fun TemuPageContent(
                                                 val i = info ?: return@AuMenuItem
                                                 ui.launch {
                                                     val ok = TemuCard.share(context, i, names, result?.match.takeIf { many }, result?.bridge.takeIf { many && result?.enough == true })
-                                                    if (!ok) Toasts.show(context.getString(R.string.temu_card_failed), failure = true)
+                                                    if (!ok) Toasts.show(appContext.getString(R.string.temu_card_failed), failure = true)
                                                 }
                                             },
                                             icon = AuIcons.Share,
@@ -562,7 +564,7 @@ private fun TemuPageContent(
                         TemuRepo.leave(app, id)
                         ui.launch { onBack() }
                     } catch (e: TemuException) {
-                        Toasts.show(context.getString(TemuMessages.of(e.problem, TemuPlace.PAGE)), failure = true)
+                        Toasts.show(appContext.getString(TemuMessages.of(e.problem, TemuPlace.PAGE)), failure = true)
                     }
                 }
             },
@@ -642,6 +644,7 @@ internal fun SheetButton(text: String, busy: Boolean = false, enabled: Boolean =
 @Composable
 internal fun InviteSheet(info: TemuInfo, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val c = Au.colors
     val link = TemuCodes.link(info.code)
     AuMenuSheet(onDismiss = onDismiss) {
@@ -752,10 +755,13 @@ internal fun JoinCodeAlert(busy: Boolean, error: String?, onSubmit: (String) -> 
     val invalid = typed == null && text.count { it.isLetterOrDigit() } >= TemuCodes.LENGTH
     val focus = remember { FocusRequester() }
     val context = LocalContext.current
+    val appContext = context.applicationContext
     var scanning by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    val denied = stringResource(R.string.temu_camera_denied)
+    val failed = stringResource(R.string.temu_camera_failed)
     val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { scanError = null; scanning = true } else scanError = context.getString(R.string.temu_camera_denied)
+        if (granted) { scanError = null; scanning = true } else scanError = denied
     }
     fun startScan() {
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -776,7 +782,7 @@ internal fun JoinCodeAlert(busy: Boolean, error: String?, onSubmit: (String) -> 
                     true
                 }
             },
-            onCameraError = { scanning = false; scanError = context.getString(R.string.temu_camera_failed) },
+            onCameraError = { scanning = false; scanError = failed },
             onCancel = { scanning = false },
             prompt = stringResource(R.string.temu_scan_prompt),
         )

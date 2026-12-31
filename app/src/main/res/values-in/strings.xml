@@ -172,6 +172,7 @@
     <string name="live_chat_edit_gone">Pesan ini sudah tidak ada.</string>
     <string name="live_chat_quote_gone">Pesan aslinya sudah tidak ada.</string>
     <string name="live_chat_you">Kamu</string>
+    <string name="live_msg_edit">Edit</string>
     <string name="live_msg_reply">Balas</string>
     <string name="live_msg_copy">Salin</string>
     <string name="live_msg_copied">Pesan disalin</string>

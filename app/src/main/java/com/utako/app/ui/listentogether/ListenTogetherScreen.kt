@@ -799,6 +799,7 @@ private fun InviteSheet(
     val context = LocalContext.current
     val url = "https://utako.biz.id/r/${state.roomCode}"
     val clipboard = LocalClipboardManager.current
+    val copied = stringResource(com.utako.app.R.string.temu_invite_copied)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface, contentColor = c.text,
@@ -831,7 +832,7 @@ private fun InviteSheet(
             OutlinedButton(
                 onClick = {
                     scope.launch { clipboard.setText(AnnotatedString(state.roomCode)) }
-                    Toast.makeText(context, context.getString(com.utako.app.R.string.temu_invite_copied), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
@@ -946,8 +947,10 @@ private fun JoinSheet(
     val context = LocalContext.current
     var scanning by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    val denied = stringResource(com.utako.app.R.string.temu_camera_denied)
+    val failed = stringResource(com.utako.app.R.string.temu_camera_failed)
     val askCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { scanError = null; scanning = true } else scanError = context.getString(com.utako.app.R.string.temu_camera_denied)
+        if (granted) { scanError = null; scanning = true } else scanError = denied
     }
     if (scanning) {
         com.utako.app.ui.qr.QrScanDialog(
@@ -956,7 +959,7 @@ private fun JoinSheet(
                 val found = m?.groupValues?.get(1)?.uppercase()
                 if (found == null || found.length != 8) false else { roomCode = found; onCode(found); scanning = false; true }
             },
-            onCameraError = { scanning = false; scanError = context.getString(com.utako.app.R.string.temu_camera_failed) },
+            onCameraError = { scanning = false; scanError = failed },
             onCancel = { scanning = false },
             prompt = stringResource(com.utako.app.R.string.live_scan_prompt),
         )
