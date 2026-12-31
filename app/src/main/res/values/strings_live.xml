@@ -115,15 +115,9 @@
     <string name="live_b57_queue_full">Antrean penuh (maks %1$d).</string>
     <string name="live_play_next">Putar berikutnya</string>
     <string name="live_add_to_queue">Tambah ke antrean</string>
-    <string name="look_ok">OK</string>
-    <string name="look_cancel">Batal</string>
     <string name="look_reorder">Urutkan ulang</string>
     <string name="look_skip">Lewati</string>
-    <string name="library_more">Lainnya</string>
     <string name="pages_back">Kembali</string>
-    <string name="temu_invite_share">Bagikan tautan</string>
-    <string name="temu_invite_copy">Salin kode</string>
-    <string name="temu_invite_copied">Disalin</string>
     <string name="temu_invite_to_global">Bagikan ke Obrolan umum</string>
     <string name="settings_live_title">Dengar Bersama</string>
 </resources>
