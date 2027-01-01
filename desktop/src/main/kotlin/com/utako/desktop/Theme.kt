@@ -117,6 +117,8 @@ internal fun appearanceWeight(font: AppFont, family: FontFamily?, requested: Int
         else -> requested
     }
     val adjusted = (base + shift.coerceIn(-200, 200)).coerceIn(100, 900)
+    // the system font has every weight; the bundled ones snap onto the nearest real cut
+    if (font == AppFont.SYSTEM) return adjusted
     // ponytail: desktop bundles static cuts only, so every weight maps onto the nearest real one.
     val supported = if (family == DefaultManrope || family == DefaultHeading) 700..800 step 100 else 400..800 step 100
     return supported.minBy { kotlin.math.abs(it - adjusted) }
