@@ -14,7 +14,7 @@ enum class ThemeMode { PHONE, LIGHT, DARK }
 enum class ThemeStyle(val label: String) { NORMAL("Normal"), PAPER("Paper"), SAKUGA("Sakuga VFX"), NEO("Neo Brutalism") }
 enum class EffectLevel(val label: String) { OFF("Off"), SOFT("Soft"), STRONG("Strong") }
 enum class IconStyle(val label: String) { LINE("Garis"), IOS("iOS"), ROUND("Bulat") }
-enum class AppFont(val label: String) { DEFAULT("Albert Sans (default)"), SYSTEM("System sans-serif"), ROUNDED("Tilt Neon (rounded)") }
+enum class AppFont(val label: String) { DEFAULT("Plus Jakarta Sans (default)"), ALBERT("Albert Sans"), SYSTEM("System sans-serif"), ROUNDED("Tilt Neon (rounded)") }
 enum class PlayerSliderStyle(val label: String) { CLASSIC("Classic"), SLIM("Slim"), WAVE("Wave") }
 /** Playback quality plan, like Auvalys: Saver / Balanced / Clear / Hi-Fi / Custom. */
 enum class QualityPlan(val label: String, val note: String) {
@@ -43,7 +43,7 @@ enum class PerformanceMode(val label: String, val note: String) {
     LITE("Lite", "No blur or heavy effects. For older phones."),
 }
 /** How the lyrics page draws its lines, like Auvalys' Gaya lirik. */
-enum class LyricsStyle(val label: String) { LINES("Baris"), CHAT("Chat") }
+enum class LyricsStyle(val label: String) { LINES("Baris"), CHAT("Chat kanan-kiri") }
 
 private inline fun <reified T : Enum<T>> settingChoice(value: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == value } ?: fallback

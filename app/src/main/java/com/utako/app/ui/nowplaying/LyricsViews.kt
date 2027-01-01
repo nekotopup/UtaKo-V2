@@ -232,9 +232,13 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
     val whole = remember(line) { wholeWords(line.words) }
     val near = remember { derivedStateOf { abs(i - focus.value) < .8f } }
     val scheme = MaterialTheme.colorScheme
-    // chat: semua gelembung rata kiri dengan nada gelap, seperti gaya chat Auvalys
-    val right = false
-    val chatBg = if (near.value) scheme.surfaceContainerHighest.copy(alpha = .92f) else scheme.surfaceContainerHigh.copy(alpha = .55f)
+    // chat: the sung line is the speaker on the right, the others the listeners on the left
+    val right = i == 0 || i % 2 == 1
+    val chatBg = when {
+        !near.value -> scheme.surfaceContainerHigh.copy(alpha = .55f)
+        right -> scheme.primary
+        else -> scheme.surfaceContainerHighest.copy(alpha = .92f)
+    }
     val bubble = if (chat) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(chatBg).padding(horizontal = 16.dp, vertical = 8.dp) else Modifier
     Box(
         Modifier.fillMaxWidth()
@@ -247,7 +251,7 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 renderEffect = if (blurOn && !reading()) blurOf(blurDp(d) * density) else null
             }
             .clickable(enabled = seekEnabled, onClickLabel = "Play from here", onClick = onClick),
-        contentAlignment = when { !chat -> Alignment.TopStart; else -> Alignment.CenterStart },
+        contentAlignment = when { !chat -> Alignment.TopStart; right -> Alignment.CenterEnd; else -> Alignment.CenterStart },
     ) {
         // the text is laid out (and read out by a screen reader) here, but drawn by hand below
     if (chat) {
@@ -264,8 +268,9 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 onTextLayout = { boxes.set(it, line, offsets) },
             )
+            val tone = if (near.value && right) scheme.onPrimary else ink
             val rom = romaji(line.text)
-            if (rom != null) Text(rom, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = ink.copy(alpha = .55f))
+            if (rom != null) Text(rom, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = tone.copy(alpha = .55f))
             if (rom != null) {
                 var translated by remember(line.text) { mutableStateOf<String?>(null) }
                 LaunchedEffect(line.text) {
@@ -282,7 +287,7 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                         }
                     }.getOrNull()
                 }
-                translated?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = ink.copy(alpha = .72f)) }
+                translated?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = (textSize * 0.55f).sp), color = tone.copy(alpha = .72f)) }
             }
         }
     } else {
@@ -293,7 +298,7 @@ private fun LyricRow(i: Int, line: LyricLine, focus: State<Float>, pos: State<Lo
                 val l = boxes.layout ?: return@drawWithContent
                 val d = if (calm) i - Math.round(focus.value).toFloat() else i - focus.value
                 val p = if (abs(d) < 2f) pos.value else if (d > 0) Long.MIN_VALUE / 2 else Long.MAX_VALUE / 2
-                drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, if (right) scheme.onPrimary else ink)
+                drawLyric(l, line, boxes.rects, whole, p, if (reading()) d.coerceIn(-1f, 1f) else d, calm, ink)
             },
             style = BigLine.copy(fontSize = textSize.sp, lineHeight = (textSize * 33f / 26f).sp, textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start),
             onTextLayout = { boxes.set(it, line, offsets) },

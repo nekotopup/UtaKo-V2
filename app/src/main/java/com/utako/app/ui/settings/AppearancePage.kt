@@ -189,8 +189,9 @@ internal fun AppearancePage(settings: Settings, onBack: () -> Unit, bottomInset:
                         settings.setAppFont(AppFont.entries[it])
                     }
                     Text(when (font) {
-                        AppFont.DEFAULT -> "Albert Sans is Utako's bundled default, not the phone font."
-                        AppFont.SYSTEM -> "Uses Android's sans-serif font, which depends on your device."
+                        AppFont.DEFAULT -> "Plus Jakarta Sans is Utako's bundled default, the font of Auvalys."
+                        AppFont.ALBERT -> "Albert Sans, a Helvetica-like font."
+                    AppFont.SYSTEM -> "Uses Android's sans-serif font, which depends on your device."
                         AppFont.ROUNDED -> "Tilt Neon gives text a rounded, fixed-weight look."
                     } + " Applies immediately across the app.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

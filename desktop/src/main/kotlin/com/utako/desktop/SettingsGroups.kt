@@ -373,7 +373,7 @@ internal fun LookGroup(services: Services, onEditName: () -> Unit, onPickColour:
         if (font != AppFont.ROUNDED) Slide("Text weight", "Lighter or heavier text", signed(weight), weight.toFloat(), -200f..200f,
             { settings.setFontWeight(it.toInt()) }, {})
         else Item("Text weight", "Tilt Neon has a fixed weight.")
-        Item("Reset text", "Albert Sans with default weight", onClick = { settings.setAppFont(AppFont.DEFAULT); settings.setFontWeight(0) }) { Action("Reset") }
+        Item("Reset text", "Default font with default weight", onClick = { settings.setAppFont(AppFont.DEFAULT); settings.setFontWeight(0) }) { Action("Reset") }
     }
     Section("Player") {
         Item("Slider style") {

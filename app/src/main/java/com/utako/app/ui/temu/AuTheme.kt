@@ -8,16 +8,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.utako.app.R
 import com.utako.app.ui.theme.isDark
 
 /**
@@ -78,51 +73,48 @@ object Au {
     val look: LookState @Composable get() = LocalLook.current
 }
 
-@OptIn(ExperimentalTextApi::class)
-private val Jakarta: FontFamily = FontFamily(
-    (100..900 step 100).map { w ->
-        Font(R.font.plus_jakarta_sans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-    },
-)
-
-private val JakartaType: AuType = AuType().let { t ->
-    fun TextStyle.j() = copy(fontFamily = Jakarta)
-    AuType(
-        display = t.display.j(), title = t.title.j(), item = t.item.j(), body = t.body.j(), small = t.small.j(),
-        label = t.label.j(), pageTitle = t.pageTitle.j(), itemSmall = t.itemSmall.j(), caption = t.caption.j(),
-        button = t.button.j(), chip = t.chip.j(), hero = t.hero.j(), headline = t.headline.j(),
-    )
-}
-
 /** Wraps Titik Temu screens: Auvalys metrics in UtaKo's MaterialTheme colours and accent. */
 @Composable
 fun ProvideAu(content: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+    val c = MaterialTheme.colorScheme
     val dark = isDark()
     val palette = Palette(
-        background = scheme.background,
-        surface = scheme.surface,
-        surfaceHigh = scheme.surfaceContainerHigh,
-        surfaceHigher = scheme.surfaceContainerHighest,
-        line = scheme.outlineVariant,
-        text = scheme.onBackground,
-        muted = scheme.onSurfaceVariant,
-        faint = scheme.onSurfaceVariant.copy(alpha = 0.72f),
-        accent = scheme.primary,
-        accentSoft = scheme.primary.copy(alpha = 0.14f),
-        onAccent = scheme.onPrimary,
+        background = c.background,
+        surface = c.surface,
+        surfaceHigh = c.surfaceContainerHigh,
+        surfaceHigher = c.surfaceContainerHighest,
+        line = c.outlineVariant,
+        text = c.onBackground,
+        muted = c.onSurfaceVariant,
+        faint = c.onSurfaceVariant.copy(alpha = 0.72f),
+        accent = c.primary,
+        accentSoft = c.primary.copy(alpha = 0.14f),
+        onAccent = c.onPrimary,
         scrim = Color.Black.copy(alpha = 0.45f),
-        error = scheme.error,
+        error = c.error,
         dark = dark,
-        tertiary = scheme.tertiary,
-        sheet = scheme.surface,
-        sheetGroup = scheme.surfaceContainerHigh,
-        onError = scheme.onError,
-        errorContainer = scheme.errorContainer,
+        tertiary = c.tertiary,
+        sheet = c.surface,
+        sheetGroup = c.surfaceContainerHigh,
+        onError = c.onError,
+        errorContainer = c.errorContainer,
     )
-    CompositionLocalProvider(LocalPalette provides palette, LocalType provides JakartaType, LocalLook provides LookState()) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalType provides MaterialType, LocalLook provides LookState()) {
         content()
     }
+}
+
+/** Auvalys' type scale in the app font: each role is the matching Material slot of the theme, in the page's ink. */
+private val MaterialType: AuType @Composable get() {
+    val t = MaterialTheme.typography
+    val ink = MaterialTheme.colorScheme.onBackground
+    fun androidx.compose.ui.text.TextStyle.role() = copy(color = ink)
+    return AuType(
+        display = t.displaySmall.role(), title = t.headlineSmall.copy(fontWeight = FontWeight.Bold).role(), item = t.titleMedium.role(),
+        body = t.bodyLarge.role(), small = t.bodyMedium.role(), label = t.labelSmall.role(), pageTitle = t.titleLarge.role(),
+        itemSmall = t.titleSmall.role(), caption = t.bodySmall.role(), button = t.labelLarge.role(), chip = t.labelMedium.role(),
+        hero = t.displaySmall.role(), headline = t.headlineMedium.role(),
+    )
 }
 
 object AuShape {

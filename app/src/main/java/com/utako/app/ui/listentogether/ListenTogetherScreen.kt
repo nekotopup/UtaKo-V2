@@ -151,7 +151,6 @@ fun ListenTogetherScreen(
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeaveHost by rememberSaveable { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
-    var kickWho by rememberSaveable { mutableStateOf<String?>(null) }
     var renameOpen by rememberSaveable { mutableStateOf(false) }
     var newCodeOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -309,8 +308,6 @@ fun ListenTogetherScreen(
                     manager = manager, state = state, ready = ready, current = current, options = options,
                     positionMs = player.position.collectAsStateWithLifecycle().value,
                     c = c, scope = scope, act = ::act, search = search,
-                    onSettings = { goSettings() },
-                    onKick = { kickWho = it },
                     onLeave = { if (state.isHost && state.users.size > 1) confirmLeaveHost = true else leave() },
                     onEnd = { confirmEnd = true },
                 )
@@ -380,17 +377,6 @@ fun ListenTogetherScreen(
             onConfirm = { act { manager.newRoomCode() }; newCodeOpen = false },
             onDismiss = { newCodeOpen = false },
         )
-        kickWho?.let { who ->
-            ConfirmDialog(
-                c = c,
-                title = "Keluarkan $who dari ruang?",
-                message = "Dia tidak bisa bergabung lagi selama 10 menit.",
-                confirm = stringResource(com.utako.app.R.string.live_kick),
-                destructive = true,
-                onConfirm = { act { manager.kick(who) }; kickWho = null },
-                onDismiss = { kickWho = null },
-            )
-        }
         if (confirmEnd) ConfirmDialog(
             c = c,
             title = stringResource(com.utako.app.R.string.live_end_question),
@@ -425,8 +411,6 @@ private fun RoomBody(
     scope: kotlinx.coroutines.CoroutineScope,
     act: (() -> Unit) -> Unit,
     search: suspend (String) -> List<Song>,
-    onSettings: () -> Unit,
-    onKick: (String) -> Unit,
     onLeave: () -> Unit,
     onEnd: () -> Unit,
 ) {
@@ -536,6 +520,7 @@ private fun RoomBody(
                 // Action row (round glass buttons, Auvalys style)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     RoomAction(Icons.Queue, stringResource(com.utako.app.R.string.live_next), Modifier.weight(1f), c) { queueOpen = true }
+                    RoomAction(Icons.Share, stringResource(com.utako.app.R.string.live_invite), Modifier.weight(1f), c) { inviting = true }
                     if (state.isHost || state.suggestions.isNotEmpty()) {
                         RoomAction(
                             Icons.Plus,
@@ -543,12 +528,6 @@ private fun RoomBody(
                             Modifier.weight(1f), c, badge = state.suggestions.size + state.joins.size,
                         ) { songQuery = ""; results = emptyList(); searchingNow = true }
                     }
-                    if (state.isHost) {
-                        RoomAction(Icons.Star, stringResource(com.utako.app.R.string.live_usulan_title), Modifier.weight(1f), c, badge = state.suggestions.size + state.joins.size) {
-                            queueOpen = true
-                        }
-                    }
-                    RoomAction(Icons.Share, stringResource(com.utako.app.R.string.live_invite), Modifier.weight(1f), c) { inviting = true }
                 }
                 // Host's pending joins and suggestions live in the queue sheet; a small hint when there are any.
                 if (state.isHost && (state.joins.isNotEmpty() || state.suggestions.isNotEmpty())) {
@@ -725,12 +704,6 @@ private fun QueueSheet(
                                     Text(song.artist, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (state.isHost) {
-                                    IconButton(onClick = { manager.moveQueueSong(index, index - 1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.Down, "Naikkan", tint = c.muted, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f })
-                                    }
-                                    IconButton(onClick = { manager.moveQueueSong(index, index + 1) }, enabled = index < state.queue.lastIndex, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.Down, "Turunkan", tint = c.muted, modifier = Modifier.size(18.dp))
-                                    }
                                     IconButton(onClick = { manager.removeQueueSong(index) }, modifier = Modifier.size(36.dp)) {
                                         Icon(Icons.Close, stringResource(com.utako.app.R.string.live_queue_remove), tint = c.muted, modifier = Modifier.size(18.dp))
                                     }
@@ -813,33 +786,34 @@ private fun InviteSheet(
             Spacer(Modifier.height(12.dp))
             com.utako.app.ui.qr.QrImage(url, Modifier.size(208.dp))
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    scope.launch {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "Dengar bersama aku di UtaKo: $url")
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Dengar bersama aku di UtaKo: $url")
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(send, null)) }
                         }
-                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
-                    }
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
-            ) { Text(stringResource(com.utako.app.R.string.temu_invite_share)) }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    scope.launch { clipboard.setText(AnnotatedString(state.roomCode)) }
-                    Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                border = BorderStroke(1.dp, c.line),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
-            ) { Text(stringResource(com.utako.app.R.string.temu_invite_copy)) }
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
+                ) { Text(stringResource(com.utako.app.R.string.temu_invite_share)) }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch { clipboard.setText(AnnotatedString(state.roomCode)) }
+                        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    border = BorderStroke(1.dp, c.line),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text),
+                ) { Text(stringResource(com.utako.app.R.string.temu_invite_copy)) }
+            }
         }
     }
 }
@@ -909,13 +883,13 @@ private fun CreateRoomSheet(
             OutlinedTextField(
                 value = name, onValueChange = { if (it.length <= 40) name = it }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                label = { Text(stringResource(com.utako.app.R.string.live_room_name)) },
+                label = { Text("Nama tampilan") },
                 shape = RoundedCornerShape(20.dp),
             )
             OutlinedTextField(
                 value = title, onValueChange = { if (it.length <= 40) title = it }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                label = { Text(stringResource(com.utako.app.R.string.live_room_name)) },
+                label = { Text(stringResource(com.utako.app.R.string.live_room_title)) },
                 shape = RoundedCornerShape(20.dp),
             )
             if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = c.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))

@@ -27,6 +27,7 @@
     <string name="live_rules_agree">Saya setuju</string>
     <string name="live_create_title">Buat ruang</string>
     <string name="live_room_name">Nama ruang</string>
+    <string name="live_room_title">Judul ruang</string>
     <string name="live_room_public">Tampilkan di Ruang aktif</string>
     <string name="live_room_control_all">Semua boleh mengatur musik</string>
     <string name="live_room_suggest">Anggota boleh minta lagu</string>

@@ -19,10 +19,18 @@ val Albert = FontFamily(
     }
 )
 
+/** Plus Jakarta Sans (variable), the font of Auvalys: the app's default. */
+@OptIn(ExperimentalTextApi::class)
+val Jakarta = FontFamily(
+    (200..900 step 100).map { w ->
+        Font(R.font.plus_jakarta_sans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    }
+)
+
 private fun bold(size: Int, line: Int) =
-    TextStyle(fontFamily = Albert, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = line.sp, letterSpacing = (-0.02f * size).sp)
+    TextStyle(fontFamily = Jakarta, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = line.sp, letterSpacing = (-0.02f * size).sp)
 private fun text(size: Int, line: Int, w: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = Albert, fontWeight = w, fontSize = size.sp, lineHeight = line.sp)
+    TextStyle(fontFamily = Jakarta, fontWeight = w, fontSize = size.sp, lineHeight = line.sp)
 
 val MusicTypography = Typography(
     displayLarge = bold(57, 60), displayMedium = bold(44, 48), displaySmall = bold(34, 40),
@@ -70,7 +78,8 @@ internal fun appTypography(font: AppFont, weight: Int): Typography {
     val base = MusicTypography
     if (font == AppFont.DEFAULT && weight == 0) return base
     val family = when (font) {
-        AppFont.DEFAULT -> Albert
+        AppFont.DEFAULT -> Jakarta
+        AppFont.ALBERT -> Albert
         AppFont.SYSTEM -> FontFamily.SansSerif
         AppFont.ROUNDED -> RoundedFont
     }
